@@ -61,6 +61,7 @@ body.dark-mode {
   --purple:#50b450;
   --purple-l:rgba(80,180,80,0.15);
   --purple-b:rgba(80,180,80,0.3);
+  --gold:#F59E0B;
 }
 
 /* ========== إعدادات الخط الأساسية ========== */
@@ -521,6 +522,11 @@ body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);dir
   color: var(--text);
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(26,26,26,0.1);
+}
+.btn-ghost.active{
+  background: var(--blue-l);
+  border-color: var(--blue-b) !important;
+  color: var(--blue);
 }
 .btn-danger{
   background: linear-gradient(135deg, rgba(139,0,0,0.1), rgba(139,0,0,0.05));

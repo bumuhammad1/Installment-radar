@@ -314,13 +314,13 @@
 
     <div class="sec-title" style="margin:13px 0 9px;font-size:12px;font-weight:800;color:var(--sub)">معاينة فورية</div>
     <div class="prev-box" style="background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:13px;margin-bottom:11px">
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">رأس المال</span><span id="pv_cost" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">إجمالي الصفقة</span><span id="pv_total" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
+      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">رأس المال</span><span id="pv_cost" style="color:var(--text)"><i class="fa-solid fa-minus"></i></span></div>
+      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">إجمالي الصفقة</span><span id="pv_total" style="color:var(--text)"><i class="fa-solid fa-minus"></i></span></div>
       <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">صافي ربحك</span><span id="pv_profit" style="color:#7C3AED"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">القسط الشهري</span><span id="pv_monthly" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
+      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">القسط الشهري</span><span id="pv_monthly" style="color:var(--text)"><i class="fa-solid fa-minus"></i></span></div>
       <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">ROI الكلي</span><span id="pv_roi" style="color:#8B0000"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">ربح/شهر</span><span id="pv_pct" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">تاريخ الانتهاء</span><span id="pv_expire" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
+      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">ربح/شهر</span><span id="pv_pct" style="color:var(--text)"><i class="fa-solid fa-minus"></i></span></div>
+      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">تاريخ الانتهاء</span><span id="pv_expire" style="color:var(--text)"><i class="fa-solid fa-minus"></i></span></div>
       <div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px"><span style="color:var(--sub)"><i class="fa-solid fa-hand-holding-heart" style="margin-left:4px"></i>الصدقة (1% من صافي ربحك)</span><span id="pv_sadaqa" style="color:var(--gold);font-weight:800">—</span></div>
       <div id="pv_partner" style="display:none;justify-content:space-between;padding:5px 0;font-size:12px;border-top:1px solid var(--amber-b);margin-top:4px;padding-top:8px"><span style="color:#B8860B"><i class="fa-solid fa-handshake" style="margin-left:4px"></i>نصيب الشريك</span><span id="pv_partner_val" style="color:#B8860B;font-weight:800">—</span></div>
     </div>
@@ -361,7 +361,7 @@
     <div class="confirm-sub" id="confirmSub">هذا الإجراء لا يمكن التراجع عنه</div>
     <div class="modal-acts" style="justify-content:center">
       <button class="btn btn-ghost btn-sm" onclick="closeModal('modalConfirm')">إلغاء</button>
-      <button class="btn btn-danger btn-sm" id="confirmBtn"><i class="fa-solid fa-trash"></i>️ حذف</button>
+      <button class="btn btn-danger btn-sm" id="confirmBtn"><i class="fa-solid fa-trash"></i> حذف</button>
     </div>
   </div>
 </div>
@@ -415,6 +415,9 @@ window.loginWithGoogle = async function() {
 let currentUser = null;
 let saveTimer = null;
 let isSaving = false;
+let pendingSync = false;
+let pendingCloudToast = false;
+let dataLoaded = false;
 
 window._db = db;
 window._doc = doc;
@@ -436,21 +439,46 @@ function updateUserUI(user) {
   document.getElementById('userName').textContent = user ? (user.displayName || user.email?.split('@')[0] || 'مستخدم') : 'مستخدم';
 }
 
-window._syncData = function() {
-  if(!currentUser || isSaving) return;
-  if(!persons || persons.length === 0) return;
+async function flushSync(showCloudToast) {
+  if(!currentUser || !dataLoaded || !Array.isArray(persons)) return;
+  if(isSaving) {
+    pendingSync = true;
+    if(showCloudToast) pendingCloudToast = true;
+    return;
+  }
+  isSaving = true;
+  try {
+    const cleanData = JSON.parse(JSON.stringify(persons));
+    const dataSize = new Blob([JSON.stringify(cleanData)]).size;
+    if(dataSize > 800000) showToast('⚠️ حجم البيانات كبير جداً', 'error');
+    await setDoc(doc(db, "users_data", currentUser.uid), { my_list: cleanData });
+    if(showCloudToast) {
+      showToast('☁️ تم رفع البيانات إلى السحابة', 'success', 2000, '<i class="fa-solid fa-cloud-arrow-up"></i>');
+    }
+  } catch(e) {
+    console.error("❌ خطأ في المزامنة:", e);
+    if(showCloudToast) {
+      showToast('❌ فشل رفع البيانات', 'error', 2000, '<i class="fa-solid fa-cloud-bolt"></i>');
+    }
+  } finally {
+    isSaving = false;
+    if(pendingSync) {
+      const nextToast = pendingCloudToast;
+      pendingSync = false;
+      pendingCloudToast = false;
+      flushSync(nextToast);
+    }
+  }
+}
+
+window._syncData = function(showCloudToast = false) {
+  if(!currentUser || !dataLoaded) return;
+  if(showCloudToast) pendingCloudToast = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    if(isSaving || !persons || persons.length === 0) return;
-    isSaving = true;
-    try {
-      const cleanData = JSON.parse(JSON.stringify(persons));
-      if(cleanData.length === 0) return;
-      const dataSize = new Blob([JSON.stringify(cleanData)]).size;
-      if(dataSize > 800000) showToast('⚠️ حجم البيانات كبير جداً', 'error');
-      await setDoc(doc(db, "users_data", currentUser.uid), { my_list: cleanData });
-    } catch(e) { console.error("❌ خطأ:", e); } 
-    finally { isSaving = false; }
+  saveTimer = setTimeout(() => {
+    const toastFlag = showCloudToast || pendingCloudToast;
+    pendingCloudToast = false;
+    flushSync(toastFlag);
   }, 300);
 };
 
@@ -459,15 +487,19 @@ setTimeout(() => { if(document.getElementById('loadingOverlay').style.display !=
 
 onAuthStateChanged(auth, async user => {
   if(user) {
-    currentUser = user; updateUserUI(user);
+    currentUser = user;
+    dataLoaded = false;
+    updateUserUI(user);
+    let shouldSyncLocalMigration = false;
     try {
       const snap = await getDoc(doc(db, "users_data", user.uid));
-      if(snap.exists() && snap.data().my_list) {
+      if(snap.exists() && Array.isArray(snap.data().my_list)) {
         persons = snap.data().my_list;
       } else {
         const local = loadLocalData();
         if(local && local.length > 0) {
           persons = local;
+          shouldSyncLocalMigration = true;
           showToast('📱 تم تحميل البيانات المحلية', 'info', 2000, '<i class="fa-solid fa-database"></i>');
         } else {
           persons = [];
@@ -482,10 +514,15 @@ onAuthStateChanged(auth, async user => {
         persons = [];
       }
     }
+    dataLoaded = true;
+    saveLocalData();
     hideLoading(); document.getElementById('authOverlay').style.display = 'none'; document.getElementById('btnLogout').style.display = 'flex';
     render();
+    if(shouldSyncLocalMigration) window._syncData();
+    if(window.checkDueAlerts) window.checkDueAlerts();
   } else {
     currentUser = null;
+    dataLoaded = false;
     const local = loadLocalData();
     persons = local && local.length > 0 ? local : [];
     updateUserUI(null);
@@ -502,16 +539,18 @@ window.login = async function() {
 };
 
 window.logout = async function() {
-  document.getElementById('logoutConfirmBtn').onclick = async () => { 
+  document.getElementById('logoutConfirmBtn').onclick = async () => {
     closeModal('modalLogout');
-    if(currentUser) try { await setDoc(doc(db, "users_data", currentUser.uid), { my_list: persons }); } catch(e) {}
+    if(currentUser && dataLoaded) {
+      try { await setDoc(doc(db, "users_data", currentUser.uid), { my_list: JSON.parse(JSON.stringify(persons)) }); } catch(e) {}
+    }
     await signOut(auth); showToast('تم تسجيل الخروج', 'info');
   };
   openModal('modalLogout');
 };
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js');
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 </script>
 

@@ -1,7 +1,7 @@
 {
   "name": "متتبع الأقساط",
   "short_name": "متتبع",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#F8F6F2",
   "theme_color": "#8B0000",
