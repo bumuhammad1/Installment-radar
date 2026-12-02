@@ -128,7 +128,7 @@ fun DashboardDialog(
 
                 if (totalPartner > 0.0) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DashTile("أرباح الشركاء", formatMoney(totalPartner), ext.navy, Modifier.weight(1f))
+                        DashTile("نصيب الشريك", formatMoney(totalPartner), ext.navy, Modifier.weight(1f))
                         DashTile("صافي أرباحك", formatMoney(totalNetProfit), ext.emerald, Modifier.weight(1f))
                     }
                 }
@@ -227,10 +227,7 @@ fun SadaqaDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.VolunteerActivism, contentDescription = null, tint = ext.emerald)
                         Spacer(Modifier.width(6.dp))
-                        Column {
-                            Text("تفاصيل الصدقة (1%)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                            Text("تُحسب من صافي أرباحك فقط (لا تُخصم من الشركاء)", style = MaterialTheme.typography.labelSmall, color = ext.mutedText)
-                        }
+                        Text("تفاصيل الصدقة (1%)", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
                     }
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "إغلاق") }
                 }
@@ -425,7 +422,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text("حول متتبع الأقساط", fontWeight = FontWeight.ExtraBold) },
         text = {
-            Text("متتبع الأقساط v3.1 · تطبيق لإدارة صفقات التقسيط بالريال القطري، تتبع الدفعات والمتأخرات، حاسبة توزيع أرباح الشركاء بنظام النسبة والتناسب (Pro-rata)، وحساب الصدقة (1% من صافي ربحك)، مع تصدير واستيراد النسخ الاحتياطية بصيغة JSON.")
+            Text("متتبع الأقساط v3.0 · تطبيق لإدارة صفقات التقسيط بالريال القطري، تتبع الدفعات والمتأخرات، حساب نصيب الشريك والصدقة (1%)، وتصدير/استيراد النسخ الاحتياطية بصيغة JSON.")
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("حسناً") }

@@ -1,0 +1,23 @@
+{
+  "name": "متتبع الأقساط",
+  "short_name": "الأقساط",
+  "description": "إدارة صفقات التقسيط والدفعات بالريال القطري",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1e3a5f",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "LOGO.PNG",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "LOGO.PNG",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

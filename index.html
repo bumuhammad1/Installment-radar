@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e3a5f" />
+  <title>متتبع الأقساط — الريال القطري</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="LOGO.PNG" />
+  <link rel="apple-touch-icon" href="LOGO.PNG" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --subtle: #475569;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #1e3a5f;
+      --primary-soft: #e0ecfa;
+      --accent: #8b0000;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --crimson: #dc2626;
+      --crimson-soft: #fef2f2;
+      --gold: #b45309;
+      --wa: #16a34a;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+    body.dark {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --text: #f8fafc;
+      --subtle: #cbd5e1;
+      --muted: #94a3b8;
+      --border: #273449;
+      --primary: #60a5fa;
+      --primary-soft: rgba(59, 130, 246, 0.16);
+      --emerald: #34d399;
+      --emerald-soft: rgba(16, 185, 129, 0.15);
+      --amber: #fbbf24;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --crimson: #f87171;
+      --crimson-soft: rgba(239, 68, 68, 0.15);
+      --gold: #fcd34d;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: 'Tajawal', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+    .num { font-family: 'Inter', 'Tajawal', sans-serif; direction: ltr; display: inline-block; }
+    .header {
+      position: sticky; top: 0; z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .header-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .logo-img { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; border: 1px solid var(--border); background: linear-gradient(135deg, #1e3a5f, #8b0000); }
+    .app-title { font-size: 17px; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .app-sub { font-size: 11px; color: var(--muted); }
+    .btn {
+      border: none; border-radius: 11px; padding: 9px 14px;
+      font-family: inherit; font-weight: 700; font-size: 13px;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: #1e3a5f; color: #fff; }
+    .btn-emerald { background: #059669; color: #fff; }
+    .btn-crimson { background: #dc2626; color: #fff; }
+    .btn-wa { background: var(--wa); color: #fff; }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .icon-btn {
+      background: transparent; border: none; color: var(--text);
+      width: 38px; height: 38px; border-radius: 10px; font-size: 18px;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .icon-btn:hover { background: var(--surface-2); }
+    .container { max-width: 720px; margin: 0 auto; padding: 10px 14px; }
+    .stats-bar {
+      display: flex; gap: 8px; overflow-x: auto; padding: 10px 14px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      scrollbar-width: none;
+    }
+    .stats-bar::-webkit-scrollbar { display: none; }
+    .stat-chip {
+      flex: 0 0 auto; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 12px; text-align: center; min-width: 84px;
+    }
+    .stat-chip .lbl { font-size: 11px; color: var(--muted); }
+    .stat-chip .val { font-size: 13px; font-weight: 800; margin-top: 2px; }
+    .toolbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 8px 14px 10px; }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 8px; }
+    .tab-btn {
+      flex: 0 0 auto; border: 1px solid transparent; background: transparent; color: var(--muted);
+      border-radius: 11px; padding: 7px 12px; font-family: inherit; font-weight: 700; font-size: 13px;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .tab-btn.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+    .badge { padding: 1px 7px; border-radius: 99px; font-size: 11px; font-weight: 800; }
+    .search-box {
+      width: 100%; padding: 10px 14px; border-radius: 99px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-family: inherit; font-size: 14px; outline: none;
+    }
+    .search-box:focus { border-color: var(--primary); }
+    .sort-row { display: flex; gap: 6px; align-items: center; overflow-x: auto; margin-top: 8px; scrollbar-width: none; }
+    .sort-chip {
+      flex: 0 0 auto; padding: 5px 11px; border-radius: 99px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--subtle);
+      font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .sort-chip.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+    .alert-card {
+      background: var(--crimson-soft); border: 1.5px solid rgba(220, 38, 38, 0.45);
+      border-radius: 16px; padding: 12px 14px; margin: 10px 14px 0;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; box-shadow: var(--shadow); margin-bottom: 10px; overflow: hidden;
+    }
+    .person-head {
+      padding: 12px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer;
+    }
+    .avatar {
+      width: 42px; height: 42px; border-radius: 50%; flex: 0 0 auto;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 800; font-size: 18px;
+    }
+    .person-body { padding: 0 10px 12px; border-top: 1px solid var(--border); }
+    .deal-card {
+      border-radius: 13px; border: 1px solid var(--border);
+      background: var(--surface-2); margin-top: 10px; overflow: hidden;
+    }
+    .deal-card.late { background: var(--crimson-soft); border-color: rgba(220, 38, 38, 0.4); }
+    .deal-card.done { background: var(--emerald-soft); border-color: rgba(5, 150, 105, 0.4); }
+    .late-strip {
+      background: rgba(220, 38, 38, 0.14); color: var(--crimson);
+      padding: 6px 12px; font-size: 12px; font-weight: 700;
+    }
+    .deal-head { padding: 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .progress-track { width: 100%; height: 6px; border-radius: 99px; background: rgba(148, 163, 184, 0.25); overflow: hidden; margin: 7px 0 4px; }
+    .progress-fill { height: 100%; border-radius: 99px; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 800; }
+    .deal-body { padding: 0 12px 12px; border-top: 1px solid var(--border); }
+    .tiles-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 10px; }
+    .tile {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px; text-align: center;
+    }
+    .tile .lbl { font-size: 11px; color: var(--muted); }
+    .tile .val { font-size: 12.5px; font-weight: 800; margin-top: 2px; }
+    .partner-box {
+      margin-top: 8px; background: var(--primary-soft); border: 1px solid rgba(30, 58, 95, 0.28);
+      border-radius: 12px; padding: 10px;
+    }
+    .partner-banner {
+      margin-top: 8px; background: #1e3a5f; color: #fff;
+      border-radius: 10px; padding: 10px; text-align: center;
+    }
+    .pmt-row {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 7px 10px; margin-top: 5px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .actions-row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 50; display: none;
+    }
+    .drawer-backdrop.open { display: block; }
+    .drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: 290px; max-width: 85vw;
+      background: var(--surface); z-index: 60; transform: translateX(100%);
+      transition: transform 0.22s ease; overflow-y: auto; padding-bottom: 24px;
+      box-shadow: -4px 0 24px rgba(0, 0, 0, 0.25);
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-item {
+      width: 100%; background: transparent; border: none; color: var(--text);
+      padding: 12px 18px; font-family: inherit; font-size: 14px; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: right;
+    }
+    .drawer-item:hover { background: var(--surface-2); }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 70;
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); color: var(--text); width: 100%; max-width: 520px;
+      max-height: 90vh; overflow-y: auto; border-radius: 20px; padding: 18px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--subtle); margin-bottom: 4px; }
+    .field input, .field textarea, .field select {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-family: inherit; font-size: 14px; outline: none;
+    }
+    .field input:focus, .field textarea:focus { border-color: var(--primary); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .seg-btn {
+      padding: 8px 6px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--subtle); font-family: inherit; font-weight: 700;
+      font-size: 12px; cursor: pointer; text-align: center;
+    }
+    .seg-btn.active { background: #1e3a5f; color: #fff; border-color: #1e3a5f; }
+    .preview-box {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 13px; padding: 12px; margin-top: 10px;
+    }
+    .preview-row { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; }
+    .empty-box {
+      background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: 18px; padding: 40px 20px; text-align: center; margin-top: 14px;
+    }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 99px;
+      font-size: 13px; font-weight: 700; z-index: 90; display: none; box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-right">
+      <button class="icon-btn" onclick="openDrawer()" aria-label="القائمة">☰</button>
+      <img src="LOGO.PNG" alt="الشعار" class="logo-img" onerror="this.style.display='none'" />
+      <div>
+        <div class="app-title">متتبع الأقساط</div>
+        <div class="app-sub">الريال القطري · إدارة الصفقات</div>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="openPersonModal()">+ إضافة شخص</button>
+  </header>
+
+  <div id="dueAlertsWrap"></div>
+  <div id="statsBar" class="stats-bar" style="display:none;"></div>
+  <div id="toolbarWrap" class="toolbar" style="display:none;"></div>
+  <main class="container" id="mainList"></main>
+
+  <div class="container">
+    <button class="btn btn-outline" style="width:100%;padding:12px;" onclick="openPersonModal()">+ إضافة شخص جديد</button>
+  </div>
+
+  <!-- Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop" onclick="closeDrawer()"></div>
+  <aside id="drawer" class="drawer">
+    <div style="padding:18px;background:var(--primary-soft);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;">
+      <img src="LOGO.PNG" alt="الشعار" class="logo-img" style="width:46px;height:46px;border-radius:50%;" onerror="this.style.display='none'" />
+      <div>
+        <div style="font-weight:800;font-size:16px;">متتبع الأقساط</div>
+        <div style="font-size:12px;color:var(--muted);">الريال القطري · حفظ محلي آمن</div>
+      </div>
+    </div>
+    <button class="drawer-item" onclick="exitFavorites();closeDrawer()"><span>🏠 الصفحة الرئيسية</span></button>
+    <button class="drawer-item" onclick="closeDrawer();openDashboard()"><span>📊 لوحة التحكم</span></button>
+    <button class="drawer-item" onclick="closeDrawer();openSadaqa()"><span>💚 تفاصيل الصدقة (1%)</span></button>
+    <button class="drawer-item" onclick="closeDrawer();openPersonModal()"><span>➕ إضافة شخص جديد</span></button>
+    <button class="drawer-item" onclick="closeDrawer();openFavorites()"><span>⭐ المفضلة</span><span id="drawerFavBadge" class="badge" style="background:var(--amber-soft);color:var(--amber);">0</span></button>
+    <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;" />
+    <button class="drawer-item" onclick="closeDrawer();exportJson(false)"><span>📤 تصدير البيانات (JSON)</span></button>
+    <button class="drawer-item" onclick="closeDrawer();document.getElementById('importFile').click()"><span>📥 استيراد البيانات (JSON)</span></button>
+    <button class="drawer-item" onclick="closeDrawer();openArchive()"><span>📦 الأرشيف</span></button>
+    <button class="drawer-item" onclick="closeDrawer();exportJson(true)"><span>💾 نسخ احتياطي</span></button>
+    <hr style="border:none;border-top:1px solid var(--border);margin:6px 0;" />
+    <button class="drawer-item" onclick="toggleDark()"><span id="darkModeLabel">🌙 الوضع الليلي</span></button>
+    <button class="drawer-item" onclick="closeDrawer();openAbout()"><span>ℹ️ حول التطبيق</span></button>
+  </aside>
+  <input id="importFile" type="file" accept=".json,application/json" style="display:none;" onchange="importJson(event)" />
+
+  <!-- Modal -->
+  <div id="modalBackdrop" class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+    <div id="modalContent" class="modal"></div>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'my_list';
+    const DARK_KEY = 'dark_mode';
+    const PALETTE = ['#1e3a5f','#8b0000','#059669','#7c3aed','#d97706','#0284c7','#be185d'];
+    const ARABIC_MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+
+    let persons = [];
+    let activeTab = 'ALL';
+    let activeSort = 'NEWEST';
+    let searchQuery = '';
+    let expandedPersonId = null;
+    let expandedDealId = null;
+    let expandedPartners = {};
+    let showingFavorites = false;
+    let favFilter = 'ALL';
+    let hideAlerts = false;
+    let dealDraftImage = null;
+
+    function uid() {
+      return (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('id-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9));
+    }
+    function todayStr() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function addMonths(dateStr, m) {
+      const p = (dateStr || todayStr()).split('-').map(Number);
+      const base = new Date(p[0] || new Date().getFullYear(), (p[1] || 1) - 1, p[2] || 1);
+      const day = base.getDate();
+      const target = new Date(base.getFullYear(), base.getMonth() + Math.max(1, m), 1);
+      const maxD = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+      target.setDate(Math.min(day, maxD));
+      return target.getFullYear() + '-' + String(target.getMonth() + 1).padStart(2, '0') + '-' + String(target.getDate()).padStart(2, '0');
+    }
+    function parseDayNum(dateStr) {
+      if (!dateStr) return null;
+      const p = dateStr.split('-').map(Number);
+      if (p.length < 3 || !p[0] || !p[1] || !p[2]) return null;
+      return Math.floor(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000);
+    }
+    function todayDayNum() {
+      const d = new Date();
+      return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+    }
+    function fmtArDate(s) {
+      if (!s) return '—';
+      const p = s.split('-').map(Number);
+      if (p.length < 3 || !p[1]) return s;
+      return `${p[2]} ${ARABIC_MONTHS[p[1] - 1] || ''} ${p[0]}`;
+    }
+    function fmtMoney(v) {
+      const n = Number.isFinite(+v) ? +v : 0;
+      return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ر.ق';
+    }
+    function fmtNum(v) {
+      const n = Number.isFinite(+v) ? +v : 0;
+      return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    }
+    function fmtPct(v) {
+      const n = Number.isFinite(+v) ? +v : 0;
+      return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+    }
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.style.display = 'block';
+      clearTimeout(t._tm); t._tm = setTimeout(() => t.style.display = 'none', 2600);
+    }
+
+    function dealTotal(d) { return ((+d.devicePrice || 0) + (+d.profit || 0)) * Math.max(1, +d.deviceCount || 1); }
+    function dealPaid(d) { return (d.payments || []).reduce((s, p) => s + (+p.amount || 0), 0); }
+    function dealRem(d) { return Math.max(0, dealTotal(d) - dealPaid(d)); }
+    function dealDone(d) { const t = dealTotal(d); return t > 0 ? dealPaid(d) >= t - 0.001 : dealPaid(d) >= 0; }
+    function dealFullyDone(d) {
+      if (!dealDone(d)) return false;
+      const end = parseDayNum(d.dateTo);
+      return end !== null && todayDayNum() >= end;
+    }
+    function dealDaysLate(d) {
+      if (d.archived || dealDone(d)) return 0;
+      const t = todayDayNum();
+      const s = parseDayNum(d.dateFrom);
+      if (s !== null && t < s) return 0;
+      const e = parseDayNum(d.dateTo);
+      return (e !== null && t > e) ? (t - e) : 0;
+    }
+    function dealDaysUntil(d) {
+      if (d.archived || dealDone(d)) return null;
+      const e = parseDayNum(d.dateTo);
+      return e === null ? null : (e - todayDayNum());
+    }
+    function dealPartnerShare(d) {
+      if (!d.hasPartner) return 0;
+      const profitAll = (+d.profit || 0) * Math.max(1, +d.deviceCount || 1);
+      if (d.partnerType === 'half') return profitAll / 2;
+      if (d.partnerType === 'percent') return profitAll * ((+d.partnerValue || 0) / 100);
+      return Math.min(+d.partnerValue || 0, profitAll);
+    }
+    function dealYourProfit(d) {
+      const profitAll = (+d.profit || 0) * Math.max(1, +d.deviceCount || 1);
+      return profitAll - dealPartnerShare(d);
+    }
+    function dealSadaqaReq(d) { return Math.max(0, dealYourProfit(d) * 0.01); }
+    function dealSadaqaPaid(d) { return (d.sadaqaPayments || []).reduce((s, p) => s + (+p.amount || 0), 0); }
+
+    function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(persons)); }
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) { persons = []; return; }
+        const parsed = JSON.parse(raw);
+        persons = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.data) ? parsed.data : (Array.isArray(parsed.my_list) ? parsed.my_list : []));
+      } catch { persons = []; }
+    }
+
+    function openDrawer() {
+      document.getElementById('drawer').classList.add('open');
+      document.getElementById('drawerBackdrop').classList.add('open');
+    }
+    function closeDrawer() {
+      document.getElementById('drawer').classList.remove('open');
+      document.getElementById('drawerBackdrop').classList.remove('open');
+    }
+    function openModal(html) {
+      document.getElementById('modalContent').innerHTML = html;
+      document.getElementById('modalBackdrop').classList.add('open');
+    }
+    function closeModal() { document.getElementById('modalBackdrop').classList.remove('open'); }
+
+    function toggleDark() {
+      const on = document.body.classList.toggle('dark');
+      localStorage.setItem(DARK_KEY, on ? '1' : '0');
+      document.getElementById('darkModeLabel').textContent = on ? '☀️ الوضع الفاتح' : '🌙 الوضع الليلي';
+    }
+
+    function openWhatsApp(phone, personName, deviceName, remaining) {
+      const clean = String(phone || '').replace(/\D/g, '');
+      if (!clean) return;
+      const msg = `مرحباً ${personName || 'العميل'}،\n\nباقي على قسط جهاز ${deviceName || 'الجهاز'} مبلغ ${fmtMoney(remaining)}.\n\nيرجى الدفع في أقرب وقت ممكن. شكراً لك.`;
+      window.open(`https://wa.me/${clean}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function sortDeals(list) {
+      const arr = [...list];
+      if (activeSort === 'NEWEST') arr.sort((a, b) => (parseDayNum(b.dateFrom) || 0) - (parseDayNum(a.dateFrom) || 0));
+      else if (activeSort === 'OLDEST') arr.sort((a, b) => (parseDayNum(a.dateFrom) || 0) - (parseDayNum(b.dateFrom) || 0));
+      else if (activeSort === 'LATE') arr.sort((a, b) => dealDaysLate(b) - dealDaysLate(a));
+      else if (activeSort === 'REMAINING') arr.sort((a, b) => dealRem(b) - dealRem(a));
+      else if (activeSort === 'PROGRESS') arr.sort((a, b) => (dealTotal(b) > 0 ? dealPaid(b)/dealTotal(b) : 0) - (dealTotal(a) > 0 ? dealPaid(a)/dealTotal(a) : 0));
+      return arr;
+    }
+
+    function countTab(tab) {
+      let c = 0;
+      persons.forEach(p => (p.deals || []).forEach(d => {
+        if (d.archived) return;
+        if (tab === 'ALL') c++;
+        else if (tab === 'LATE' && dealDaysLate(d) > 0) c++;
+        else if (tab === 'ACTIVE' && !dealDone(d) && dealDaysLate(d) === 0) c++;
+        else if (tab === 'DONE' && dealDone(d)) c++;
+      }));
+      return c;
+    }
+    function countFavorites() {
+      let c = 0;
+      persons.forEach(p => {
+        if (p.favorite) c++;
+        (p.deals || []).forEach(d => { if (!d.archived && d.favorite) c++; });
+      });
+      return c;
+    }
+
+    function getFilteredPersons() {
+      if (showingFavorites) {
+        return persons.map(p => {
+          const vis = sortDeals((p.deals || []).filter(d => !d.archived));
+          if (favFilter === 'PERSONS') return p.favorite ? { ...p, deals: vis } : null;
+          if (favFilter === 'DEALS') {
+            const fd = vis.filter(d => d.favorite);
+            return fd.length ? { ...p, deals: fd } : null;
+          }
+          if (p.favorite) return { ...p, deals: vis };
+          const fd = vis.filter(d => d.favorite);
+          return fd.length ? { ...p, deals: fd } : null;
+        }).filter(Boolean);
+      }
+      const q = searchQuery.trim().toLowerCase();
+      return persons.map(p => {
+        let deals = sortDeals((p.deals || []).filter(d => !d.archived));
+        if (activeTab === 'LATE') deals = deals.filter(d => dealDaysLate(d) > 0);
+        else if (activeTab === 'ACTIVE') deals = deals.filter(d => !dealDone(d) && dealDaysLate(d) === 0);
+        else if (activeTab === 'DONE') deals = deals.filter(d => dealDone(d));
+        if (q) {
+          const nameMatch = (p.name || '').toLowerCase().includes(q);
+          const dMatch = deals.filter(d => (d.deviceName || '').toLowerCase().includes(q));
+          if (nameMatch) return (activeTab !== 'ALL' && !deals.length) ? null : { ...p, deals };
+          return dMatch.length ? { ...p, deals: dMatch } : null;
+        }
+        return (activeTab !== 'ALL' && !deals.length) ? null : { ...p, deals };
+      }).filter(Boolean);
+    }
+
+    function render() {
+      document.getElementById('drawerFavBadge').textContent = fmtNum(countFavorites());
+
+      // Due alerts
+      const alerts = [];
+      persons.forEach(p => (p.deals || []).forEach(d => {
+        const dl = dealDaysUntil(d);
+        if (dl !== null && dl >= 0 && dl <= 3) alerts.push({ p, d, dl });
+      }));
+      const alertsWrap = document.getElementById('dueAlertsWrap');
+      if (!hideAlerts && alerts.length) {
+        alertsWrap.innerHTML = `<div class="container" style="padding-bottom:0;"><div class="alert-card" style="margin:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="color:var(--crimson);font-size:14px;">🔔 تنبيه الأقساط القريبة (${alerts.length})</strong>
+            <button class="icon-btn" style="color:var(--crimson);width:30px;height:30px;" onclick="hideAlerts=true;render()">✕</button>
+          </div>
+          ${alerts.slice(0, 4).map(a => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;">
+              <div>
+                <div style="font-weight:700;font-size:13px;">${esc(a.d.deviceName || 'جهاز')} · ${esc(a.p.name)}</div>
+                <div style="font-size:12px;color:var(--subtle);">${a.dl===0?'يستحق اليوم':(a.dl===1?'باقي يوم واحد':`باقي ${a.dl} أيام`)} · المتبقي: <span class="num">${fmtMoney(dealRem(a.d))}</span></div>
+              </div>
+              ${a.d.phone ? `<button class="btn btn-wa" style="padding:5px 10px;font-size:12px;" onclick="openWhatsApp('${esc(a.d.phone)}','${esc(a.p.name)}','${esc(a.d.deviceName)}',${dealRem(a.d)})">تذكير</button>` : ''}
+            </div>
+          `).join('')}
+        </div></div>`;
+      } else { alertsWrap.innerHTML = ''; }
+
+      // Stats Bar
+      const statsEl = document.getElementById('statsBar');
+      const toolbarEl = document.getElementById('toolbarWrap');
+      if (persons.length) {
+        const activeDeals = persons.flatMap(p => (p.deals || []).filter(d => !d.archived));
+        const total = activeDeals.reduce((s, d) => s + dealTotal(d), 0);
+        const paid = activeDeals.reduce((s, d) => s + dealPaid(d), 0);
+        const rem = Math.max(0, total - paid);
+        const lateCount = activeDeals.filter(d => dealDaysLate(d) > 0).length;
+        const pTotal = activeDeals.reduce((s, d) => s + dealPartnerShare(d), 0);
+        statsEl.style.display = 'flex';
+        statsEl.innerHTML = `
+          <div class="stat-chip"><div class="lbl">الأشخاص</div><div class="val num">${fmtNum(persons.length)}</div></div>
+          <div class="stat-chip"><div class="lbl">الصفقات</div><div class="val num">${fmtNum(activeDeals.length)}</div></div>
+          <div class="stat-chip"><div class="lbl">الإجمالي</div><div class="val num">${fmtMoney(total)}</div></div>
+          <div class="stat-chip" style="border-color:rgba(5,150,105,0.4);"><div class="lbl" style="color:var(--emerald);">مدفوع</div><div class="val num" style="color:var(--emerald);">${fmtMoney(paid)}</div></div>
+          <div class="stat-chip" style="border-color:rgba(217,119,6,0.4);"><div class="lbl" style="color:var(--amber);">متبقي</div><div class="val num" style="color:var(--amber);">${fmtMoney(rem)}</div></div>
+          ${lateCount ? `<div class="stat-chip" style="border-color:rgba(220,38,38,0.4);"><div class="lbl" style="color:var(--crimson);">متأخر</div><div class="val" style="color:var(--crimson);">${lateCount} صفقة</div></div>` : ''}
+          ${pTotal > 0 ? `<div class="stat-chip" style="border-color:rgba(30,58,95,0.4);"><div class="lbl" style="color:var(--primary);">الشريك</div><div class="val num" style="color:var(--primary);">${fmtMoney(pTotal)}</div></div>` : ''}
+        `;
+
+        toolbarEl.style.display = 'block';
+        if (showingFavorites) {
+          toolbarEl.innerHTML = `<div class="tabs" style="margin:0;">
+            <button class="tab-btn active" onclick="exitFavorites()">🏠 الرئيسية</button>
+            ${[['ALL','عرض الكل'],['PERSONS','الأشخاص'],['DEALS','الصفقات']].map(([k,l]) =>
+              `<button class="tab-btn ${favFilter===k?'active':''}" onclick="favFilter='${k}';render()">${l}</button>`
+            ).join('')}
+          </div>`;
+        } else {
+          const tabs = [
+            ['ALL','الكل','var(--primary-soft)','var(--primary)'],
+            ['LATE','متأخر','var(--crimson-soft)','var(--crimson)'],
+            ['ACTIVE','نشط','var(--amber-soft)','var(--amber)'],
+            ['DONE','مكتمل','var(--emerald-soft)','var(--emerald)']
+          ];
+          const sorts = [['NEWEST','الأحدث'],['OLDEST','الأقدم'],['LATE','الأكثر تأخراً'],['REMAINING','الأعلى متبقي'],['PROGRESS','الأقرب اكتمالاً']];
+          toolbarEl.innerHTML = `
+            <div class="tabs">
+              ${tabs.map(([k,l,bg,fg]) => `<button class="tab-btn ${activeTab===k?'active':''}" onclick="activeTab='${k}';render()">${l} <span class="badge num" style="background:${bg};color:${fg};">${fmtNum(countTab(k))}</span></button>`).join('')}
+            </div>
+            <input class="search-box" type="search" placeholder="بحث بالاسم أو الجهاز..." value="${esc(searchQuery)}" oninput="searchQuery=this.value;renderListOnly()" />
+            <div class="sort-row">
+              <span style="font-size:12px;color:var(--muted);">ترتيب:</span>
+              ${sorts.map(([k,l]) => `<button class="sort-chip ${activeSort===k?'active':''}" onclick="activeSort='${k}';render()">${l}</button>`).join('')}
+            </div>
+          `;
+        }
+      } else {
+        statsEl.style.display = 'none';
+        toolbarEl.style.display = 'none';
+      }
+      renderListOnly();
+    }
+
+    function renderListOnly() {
+      const listEl = document.getElementById('mainList');
+      if (!persons.length) {
+        listEl.innerHTML = `<div class="empty-box"><div style="font-size:40px;">👤</div><h3>لا يوجد أشخاص بعد</h3><p style="color:var(--muted);font-size:13px;">ابدأ بإضافة شخص لتتبع أقساطه ومدفوعاته بالريال القطري</p></div>`;
+        return;
+      }
+      const filtered = getFilteredPersons();
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="empty-box"><div style="font-size:40px;">🔍</div><h3>لا توجد نتائج</h3><p style="color:var(--muted);font-size:13px;">جرب تغيير كلمات البحث أو التبويب المحدد</p></div>`;
+        return;
+      }
+      listEl.innerHTML = filtered.map((p) => {
+        const idx = Math.max(0, persons.findIndex(x => x.id === p.id));
+        const color = PALETTE[idx % PALETTE.length];
+        const isExp = showingFavorites || expandedPersonId === p.id;
+        return `<div class="card">
+          <div class="person-head" onclick="expandedPersonId=(expandedPersonId==='${p.id}'?null:'${p.id}');render()">
+            <div class="avatar" style="background:linear-gradient(135deg,${color},#0f172a);">${esc((p.name || '؟')[0])}</div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.name)}</div>
+              <div style="font-size:12px;color:var(--subtle);">${p.deals.length} صفقات</div>
+            </div>
+            <button class="icon-btn" style="color:${p.favorite?'#f59e0b':'var(--muted)'};" onclick="event.stopPropagation();togglePersonFav('${p.id}')">${p.favorite?'★':'☆'}</button>
+            <button class="icon-btn" onclick="event.stopPropagation();openPersonModal('${p.id}')">✏️</button>
+            <button class="icon-btn" style="color:var(--crimson);" onclick="event.stopPropagation();deletePerson('${p.id}')">🗑️</button>
+          </div>
+          ${isExp ? `<div class="person-body">
+            ${!p.deals.length ? `<div style="text-align:center;color:var(--muted);padding:16px 0;font-size:13px;">لا توجد صفقات لهذا الشخص بعد</div>` : p.deals.map((d, di) => renderDealCard(p, d, PALETTE[(idx + di + 1) % PALETTE.length])).join('')}
+            <button class="btn btn-outline" style="width:100%;margin-top:10px;border-color:${color};color:${color};" onclick="openDealModal('${p.id}')">+ إضافة صفقة جديدة</button>
+          </div>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    function renderDealCard(p, d, color) {
+      const count = Math.max(1, +d.deviceCount || 1);
+      const priceAll = (+d.devicePrice || 0) * count;
+      const profitAll = (+d.profit || 0) * count;
+      const total = dealTotal(d);
+      const months = Math.max(1, +d.months || 1);
+      const monthly = total / months;
+      const roi = priceAll > 0 ? (profitAll / priceAll) * 100 : 0;
+      const profitMonthly = profitAll / months;
+      const paid = dealPaid(d);
+      const rem = dealRem(d);
+      const prog = total > 0 ? Math.min(100, Math.max(0, (paid / total) * 100)) : 0;
+      const done = dealDone(d);
+      const late = dealDaysLate(d);
+      const isLate = late > 0 && !done;
+      const pgColor = isLate ? 'var(--crimson)' : (done ? 'var(--emerald)' : color);
+      const isExp = expandedDealId === d.id;
+      const pShare = dealPartnerShare(d);
+      const netProfit = dealYourProfit(d);
+      const pTotal = (+d.partnerPaid || 0) + pShare;
+      const pTypeLbl = d.partnerType === 'half' ? 'نصف الربح' : (d.partnerType === 'percent' ? `نسبة ${fmtNum(d.partnerValue)}%` : 'مبلغ ثابت');
+      const pOpen = !!expandedPartners[d.id];
+
+      return `<div class="deal-card ${isLate?'late':(done?'done':'')}">
+        ${isLate ? `<div class="late-strip">⏰ متأخر منذ ${fmtNum(late)} يوم — المتبقي: <span class="num">${fmtMoney(rem)}</span></div>` : ''}
+        <div class="deal-head" onclick="expandedDealId=(expandedDealId==='${d.id}'?null:'${d.id}');render()">
+          <div style="width:10px;height:10px;border-radius:50%;background:${color};flex:0 0 auto;"></div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(d.deviceName || 'جهاز بدون اسم')}</div>
+            <div style="font-size:11px;color:var(--subtle);margin-top:3px;">${fmtArDate(d.dateFrom)} ← ${fmtArDate(d.dateTo)}</div>
+            <div class="progress-track"><div class="progress-fill" style="width:${prog}%;background:${pgColor};"></div></div>
+            <div style="display:flex;justify-content:space-between;font-size:10.5px;">
+              <span style="color:${pgColor};font-weight:700;">مدفوع: <span class="num">${fmtMoney(paid)}</span> (${prog.toFixed(1)}%)</span>
+              <span style="color:var(--muted);">الإجمالي: <span class="num">${fmtMoney(total)}</span></span>
+            </div>
+          </div>
+          <div style="text-align:left;">
+            <button class="icon-btn" style="width:28px;height:28px;color:${d.favorite?'#f59e0b':'var(--muted)'};" onclick="event.stopPropagation();toggleDealFav('${p.id}','${d.id}')">${d.favorite?'★':'☆'}</button>
+            <div><span class="pill" style="background:${done?'var(--emerald-soft)':(isLate?'var(--crimson-soft)':'var(--amber-soft)')};color:${done?'var(--emerald)':(isLate?'var(--crimson)':'var(--amber)')};">${done?'✓ مكتمل':(isLate?`متأخر ${late} ي`:'نشط')}</span></div>
+            ${!done ? `<div class="num" style="font-size:12px;font-weight:800;color:${isLate?'var(--crimson)':'var(--amber)'};margin-top:3px;">${fmtMoney(rem)}</div>` : ''}
+          </div>
+        </div>
+        ${isExp ? `<div class="deal-body">
+          <div class="tiles-grid">
+            <div class="tile"><div class="lbl">سعر الجهاز</div><div class="val num">${fmtMoney(d.devicePrice)}</div></div>
+            <div class="tile"><div class="lbl">مجموع الأسعار</div><div class="val num">${fmtMoney(priceAll)}</div></div>
+            <div class="tile"><div class="lbl">ربح الجهاز</div><div class="val num">${fmtMoney(d.profit)}</div></div>
+            <div class="tile"><div class="lbl">مجموع الأرباح</div><div class="val num">${fmtMoney(profitAll)}</div></div>
+            <div class="tile"><div class="lbl">الإجمالي</div><div class="val num">${fmtMoney(total)}</div></div>
+            <div class="tile"><div class="lbl">القسط الشهري</div><div class="val num">${fmtMoney(monthly)}</div></div>
+            <div class="tile"><div class="lbl">ROI</div><div class="val num">${fmtPct(roi)}</div></div>
+            <div class="tile"><div class="lbl">ربح/شهر</div><div class="val num">${fmtMoney(profitMonthly)}</div></div>
+            <div class="tile"><div class="lbl">المدة</div><div class="val">${months} شهر</div></div>
+            <div class="tile"><div class="lbl">العدد</div><div class="val num">${fmtNum(count)}</div></div>
+          </div>
+          ${d.hasPartner ? `
+            <button class="btn btn-outline" style="width:100%;margin-top:8px;color:var(--primary);border-color:var(--primary);" onclick="expandedPartners['${d.id}']=!expandedPartners['${d.id}'];render()">🤝 ${pOpen?'إخفاء الشريك':'إظهار الشريك'}</button>
+            ${pOpen ? `<div class="partner-box">
+              <div style="font-weight:800;color:var(--primary);margin-bottom:8px;">${esc(d.partnerName || 'شريك')} · ${pTypeLbl}</div>
+              <div class="grid-2">
+                <div class="tile"><div class="lbl">دفع الشريك</div><div class="val num" style="color:var(--primary);">${fmtMoney(d.partnerPaid)}</div></div>
+                <div class="tile"><div class="lbl">نصيبه من الربح</div><div class="val num" style="color:var(--primary);">${fmtMoney(pShare)}</div></div>
+              </div>
+              <div class="tile" style="margin-top:6px;"><div class="lbl">صافي ربحك بعد خصم الشريك</div><div class="val num" style="color:var(--emerald);">${fmtMoney(netProfit)}</div></div>
+              <div class="partner-banner">
+                <div style="font-size:12px;opacity:0.9;">إجمالي مستحقات الشريك</div>
+                <div class="num" style="font-size:18px;font-weight:800;">${fmtMoney(pTotal)}</div>
+              </div>
+            </div>` : ''}
+          ` : ''}
+          ${d.notes ? `<div class="tile" style="margin-top:8px;text-align:right;font-size:12.5px;color:var(--subtle);">📝 ${esc(d.notes)}</div>` : ''}
+          ${d.image ? `<button class="btn btn-outline" style="margin-top:8px;" onclick="previewImage('${p.id}','${d.id}')">🖼️ عرض صورة الشيك</button>` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13px;font-weight:700;">
+            <span>🧾 سجل الدفعات (${(d.payments || []).length})</span>
+            <span style="color:${done?'var(--emerald)':(isLate?'var(--crimson)':'var(--amber)')};">${done?'مكتمل بالكامل':`المتبقي: ${fmtMoney(rem)}`}</span>
+          </div>
+          ${!(d.payments || []).length ? `<div style="text-align:center;color:var(--muted);font-size:12px;padding:8px 0;">لا توجد دفعات مسجلة بعد</div>` :
+            [...d.payments].reverse().map(pm => `<div class="pmt-row">
+              <div><strong class="num" style="color:var(--emerald);">${fmtMoney(pm.amount)}</strong>${pm.note?` <span style="font-size:12px;color:var(--muted);">· ${esc(pm.note)}</span>`:''}</div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size:11px;color:var(--muted);">${fmtArDate(pm.date)}</span>
+                <button class="icon-btn" style="width:26px;height:26px;font-size:13px;color:var(--crimson);" onclick="deletePayment('${p.id}','${d.id}','${pm.id}')">✕</button>
+              </div>
+            </div>`).join('')}
+          <div class="actions-row">
+            ${done ? `<div class="btn" style="flex:1;background:var(--emerald-soft);color:var(--emerald);cursor:default;">✓ المبلغ مكتمل</div>`
+              : `<button class="btn btn-primary" style="flex:1;" onclick="openPaymentModal('${p.id}','${d.id}')">+ دفعة جديدة</button>`}
+            ${d.phone && !done ? `<button class="btn btn-wa" onclick="openWhatsApp('${esc(d.phone)}','${esc(p.name)}','${esc(d.deviceName)}',${rem})">واتساب</button>` : ''}
+            <button class="btn btn-outline" onclick="openDealModal('${p.id}','${d.id}')">✏️</button>
+            <button class="btn btn-outline" style="color:var(--crimson);border-color:rgba(220,38,38,0.4);" onclick="deleteDeal('${p.id}','${d.id}')">🗑️</button>
+          </div>
+          ${dealFullyDone(d) && !d.archived ? `<button class="btn btn-outline" style="width:100%;margin-top:8px;color:var(--emerald);border-color:var(--emerald);" onclick="setArchived('${p.id}','${d.id}',true)">📦 نقل إلى الأرشيف</button>` : ''}
+        </div>` : ''}
+      </div>`;
+    }
+
+    // CRUD Actions
+    function openPersonModal(personId) {
+      const p = personId ? persons.find(x => x.id === personId) : null;
+      openModal(`
+        <div class="modal-head"><h3 style="margin:0;">${p?'تعديل اسم الشخص':'إضافة شخص جديد'}</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <div class="field"><label>الاسم الكامل</label><input id="pNameInput" value="${esc(p?p.name:'')}" placeholder="أدخل الاسم..." /></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn btn-outline" onclick="closeModal()">إلغاء</button>
+          <button class="btn btn-primary" onclick="savePerson('${personId||''}')">حفظ</button>
+        </div>
+      `);
+      setTimeout(() => document.getElementById('pNameInput')?.focus(), 50);
+    }
+    function savePerson(personId) {
+      const name = (document.getElementById('pNameInput').value || '').trim();
+      if (!name) return;
+      if (personId) {
+        const p = persons.find(x => x.id === personId);
+        if (p) p.name = name;
+        showToast('تم تعديل الاسم بنجاح');
+      } else {
+        const np = { id: uid(), name, favorite: false, deals: [] };
+        persons.push(np);
+        expandedPersonId = np.id;
+        showToast('تمت إضافة الشخص بنجاح');
+      }
+      saveData(); closeModal(); render();
+    }
+    function deletePerson(id) {
+      const p = persons.find(x => x.id === id);
+      if (!p || !confirm(`حذف "${p.name}" وكل صفقاته (${(p.deals||[]).length}) نهائياً؟`)) return;
+      persons = persons.filter(x => x.id !== id);
+      saveData(); showToast('تم حذف الشخص وصفقاته'); render();
+    }
+    function togglePersonFav(id) {
+      const p = persons.find(x => x.id === id);
+      if (!p) return;
+      p.favorite = !p.favorite;
+      saveData(); showToast(p.favorite ? 'أضيف الشخص للمفضلة' : 'أزيل الشخص من المفضلة'); render();
+    }
+
+    function openDealModal(personId, dealId) {
+      const p = persons.find(x => x.id === personId);
+      const d = (p && dealId) ? (p.deals || []).find(x => x.id === dealId) : null;
+      dealDraftImage = d ? (d.image || null) : null;
+      const df = d?.dateFrom || todayStr();
+      const mo = Math.max(1, +(d?.months || 1));
+      const dt = d?.dateTo || addMonths(df, mo);
+      const pt = d?.partnerType || 'amount';
+      openModal(`
+        <div class="modal-head"><h3 style="margin:0;">${d?'تعديل الصفقة':'إضافة صفقة جديدة'}</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <div class="field"><label>اسم العميل / نوع الجهاز</label><input id="dName" value="${esc(d?.deviceName||'')}" placeholder="مثال: iPhone 15 Pro Max" /></div>
+        <div class="field"><label>رقم العميل (واتساب - اختياري)</label><input id="dPhone" type="tel" value="${esc(d?.phone||'')}" placeholder="974XXXXXXXX" /></div>
+        <div class="grid-2">
+          <div class="field"><label>سعر الجهاز (ر.ق)</label><input id="dPrice" type="number" step="any" value="${d&&d.devicePrice>0?d.devicePrice:''}" oninput="updateDealPreview()" /></div>
+          <div class="field"><label>الربح لكل جهاز</label><input id="dProfit" type="number" step="any" value="${d&&d.profit>0?d.profit:''}" oninput="updateDealPreview()" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>عدد الأجهزة</label><input id="dCount" type="number" value="${d?Math.max(1,+d.deviceCount||1):1}" oninput="updateDealPreview()" /></div>
+          <div class="field"><label>المدة (شهر)</label><input id="dMonths" type="number" value="${mo}" oninput="syncDealEndDate();updateDealPreview()" /></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>تاريخ الشراء</label><input id="dFrom" type="date" value="${df}" onchange="syncDealEndDate()" /></div>
+          <div class="field"><label>تاريخ الانتهاء</label><input id="dTo" type="date" value="${dt}" /></div>
+        </div>
+        <div class="field">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input id="dHasPartner" type="checkbox" style="width:auto;" ${d?.hasPartner?'checked':''} onchange="togglePartnerFields();updateDealPreview()" />
+            <span style="font-size:14px;color:var(--text);">يوجد شريك في الربح</span>
+          </label>
+        </div>
+        <div id="partnerFieldsWrap" style="display:${d?.hasPartner?'block':'none'};background:var(--amber-soft);border:1px solid rgba(217,119,6,0.4);border-radius:12px;padding:10px;margin-bottom:10px;">
+          <div class="field"><label>اسم الشريك</label><input id="dPName" value="${esc(d?.partnerName||'')}" /></div>
+          <div class="grid-3" style="margin-bottom:8px;">
+            <button type="button" class="seg-btn ${pt==='amount'?'active':''}" data-pt="amount" onclick="setPartnerType('amount')">مبلغ ثابت</button>
+            <button type="button" class="seg-btn ${pt==='percent'?'active':''}" data-pt="percent" onclick="setPartnerType('percent')">نسبة مئوية</button>
+            <button type="button" class="seg-btn ${pt==='half'?'active':''}" data-pt="half" onclick="setPartnerType('half')">نصف الربح</button>
+          </div>
+          <input id="dPType" type="hidden" value="${pt}" />
+          <div id="pValWrap" class="field" style="display:${pt==='half'?'none':'block'};">
+            <label id="pValLabel">${pt==='percent'?'النسبة (%)':'المبلغ (ر.ق)'}</label>
+            <input id="dPVal" type="number" step="any" value="${d&&d.partnerValue>0?d.partnerValue:''}" oninput="updateDealPreview()" />
+          </div>
+          <div class="field" style="margin-bottom:0;"><label>المبلغ الذي دفعه الشريك (ر.ق)</label><input id="dPPaid" type="number" step="any" value="${d&&d.partnerPaid>0?d.partnerPaid:''}" /></div>
+        </div>
+        <div class="field"><label>ملاحظات (اختياري)</label><textarea id="dNotes" rows="2">${esc(d?.notes||'')}</textarea></div>
+        <div class="field">
+          <label>صورة الشيك (اختياري)</label>
+          <input type="file" accept="image/*" onchange="handleDealImage(event)" />
+          <div id="imgStatus" style="font-size:12px;color:var(--emerald);margin-top:4px;">${dealDraftImage?'✓ توجد صورة مرفقة':''}</div>
+        </div>
+        <div id="dealPreview" class="preview-box"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+          <button class="btn btn-outline" onclick="closeModal()">إلغاء</button>
+          <button class="btn btn-emerald" onclick="saveDeal('${personId}','${dealId||''}')">حفظ الصفقة</button>
+        </div>
+      `);
+      updateDealPreview();
+    }
+    function syncDealEndDate() {
+      const f = document.getElementById('dFrom').value || todayStr();
+      const m = Math.max(1, parseInt(document.getElementById('dMonths').value) || 1);
+      document.getElementById('dTo').value = addMonths(f, m);
+    }
+    function togglePartnerFields() {
+      document.getElementById('partnerFieldsWrap').style.display = document.getElementById('dHasPartner').checked ? 'block' : 'none';
+    }
+    function setPartnerType(t) {
+      document.getElementById('dPType').value = t;
+      document.querySelectorAll('[data-pt]').forEach(b => b.classList.toggle('active', b.dataset.pt === t));
+      document.getElementById('pValWrap').style.display = t === 'half' ? 'none' : 'block';
+      document.getElementById('pValLabel').textContent = t === 'percent' ? 'النسبة (%)' : 'المبلغ (ر.ق)';
+      updateDealPreview();
+    }
+    function handleDealImage(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        dealDraftImage = reader.result;
+        document.getElementById('imgStatus').textContent = '✓ تم إرفاق صورة الشيك';
+      };
+      reader.readAsDataURL(file);
+    }
+    function updateDealPreview() {
+      const box = document.getElementById('dealPreview');
+      if (!box) return;
+      const count = Math.max(1, parseInt(document.getElementById('dCount').value) || 1);
+      const price = parseFloat(document.getElementById('dPrice').value) || 0;
+      const profit = parseFloat(document.getElementById('dProfit').value) || 0;
+      const months = Math.max(1, parseInt(document.getElementById('dMonths').value) || 1);
+      const priceAll = price * count, profitAll = profit * count, total = priceAll + profitAll;
+      const hasP = document.getElementById('dHasPartner').checked;
+      const pt = document.getElementById('dPType').value;
+      const pv = parseFloat(document.getElementById('dPVal').value) || 0;
+      const pShare = !hasP ? 0 : (pt === 'half' ? profitAll/2 : (pt === 'percent' ? profitAll*(pv/100) : Math.min(pv, profitAll)));
+      const net = profitAll - pShare;
+      const sadaqa = Math.max(0, net * 0.01);
+      const roi = priceAll > 0 ? (profitAll / priceAll) * 100 : 0;
+      box.innerHTML = `
+        <div style="font-size:12px;font-weight:700;color:var(--subtle);margin-bottom:4px;">معاينة فورية</div>
+        <div class="preview-row"><span>رأس المال</span><strong class="num">${fmtMoney(priceAll)}</strong></div>
+        <div class="preview-row"><span>إجمالي الصفقة</span><strong class="num">${fmtMoney(total)}</strong></div>
+        <div class="preview-row"><span>صافي ربحك</span><strong class="num" style="color:var(--emerald);">${fmtMoney(net)}</strong></div>
+        <div class="preview-row"><span>القسط الشهري</span><strong class="num">${fmtMoney(total / months)}</strong></div>
+        <div class="preview-row"><span>ROI الكلي</span><strong class="num" style="color:var(--crimson);">${fmtPct(roi)}</strong></div>
+        <div class="preview-row"><span>الصدقة (1%)</span><strong class="num" style="color:var(--emerald);">${fmtMoney(sadaqa)}</strong></div>
+        ${hasP && pShare > 0 ? `<div class="preview-row" style="border-top:1px solid var(--border);margin-top:4px;padding-top:6px;"><span>نصيب الشريك</span><strong class="num" style="color:var(--gold);">${fmtMoney(pShare)}</strong></div>` : ''}
+      `;
+    }
+    function saveDeal(personId, dealId) {
+      const p = persons.find(x => x.id === personId);
+      if (!p) return;
+      const count = Math.max(1, parseInt(document.getElementById('dCount').value) || 1);
+      const price = parseFloat(document.getElementById('dPrice').value) || 0;
+      const profit = parseFloat(document.getElementById('dProfit').value) || 0;
+      const months = Math.max(1, parseInt(document.getElementById('dMonths').value) || 1);
+      const existing = dealId ? (p.deals || []).find(x => x.id === dealId) : null;
+      const deal = {
+        id: existing ? existing.id : uid(),
+        deviceName: (document.getElementById('dName').value || '').trim(),
+        phone: (document.getElementById('dPhone').value || '').trim(),
+        deviceCount: count,
+        devicePrice: price,
+        profit: profit,
+        months: months,
+        dateFrom: document.getElementById('dFrom').value || todayStr(),
+        dateTo: document.getElementById('dTo').value || addMonths(todayStr(), months),
+        checkAmount: (price + profit) * count,
+        status: existing?.status || 'active',
+        notes: (document.getElementById('dNotes').value || '').trim(),
+        image: dealDraftImage,
+        hasPartner: document.getElementById('dHasPartner').checked,
+        partnerName: (document.getElementById('dPName').value || '').trim(),
+        partnerType: document.getElementById('dPType').value || 'amount',
+        partnerValue: parseFloat(document.getElementById('dPVal').value) || 0,
+        partnerPaid: parseFloat(document.getElementById('dPPaid').value) || 0,
+        payments: existing?.payments || [],
+        sadaqaPayments: existing?.sadaqaPayments || [],
+        favorite: existing?.favorite || false,
+        archived: existing?.archived || false
+      };
+      if (existing) {
+        p.deals = p.deals.map(x => x.id === deal.id ? deal : x);
+        showToast('تم تعديل الصفقة بنجاح');
+      } else {
+        p.deals = [...(p.deals || []), deal];
+        showToast('تمت إضافة الصفقة بنجاح');
+      }
+      expandedPersonId = p.id;
+      saveData(); closeModal(); render();
+    }
+    function deleteDeal(pid, did) {
+      const p = persons.find(x => x.id === pid);
+      if (!p || !confirm('حذف هذه الصفقة وكل دفعاتها نهائياً؟')) return;
+      p.deals = (p.deals || []).filter(d => d.id !== did);
+      saveData(); showToast('تم حذف الصفقة'); render();
+    }
+    function toggleDealFav(pid, did) {
+      const d = persons.find(x => x.id === pid)?.deals?.find(x => x.id === did);
+      if (!d) return;
+      d.favorite = !d.favorite;
+      saveData(); showToast(d.favorite ? 'أضيفت الصفقة للمفضلة' : 'أزيلت الصفقة من المفضلة'); render();
+    }
+    function setArchived(pid, did, flag) {
+      const d = persons.find(x => x.id === pid)?.deals?.find(x => x.id === did);
+      if (!d) return;
+      d.archived = flag;
+      saveData(); showToast(flag ? 'تمت أرشفة الصفقة' : 'تمت استعادة الصفقة'); render();
+    }
+
+    function openPaymentModal(pid, did) {
+      const d = persons.find(x => x.id === pid)?.deals?.find(x => x.id === did);
+      if (!d) return;
+      openModal(`
+        <div class="modal-head"><h3 style="margin:0;">تسجيل دفعة جديدة</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <div style="font-weight:700;color:var(--amber);margin-bottom:10px;">المتبقي: <span class="num">${fmtMoney(dealRem(d))}</span></div>
+        <div class="field"><label>تاريخ الدفع</label><input id="pmDate" type="date" value="${todayStr()}" /></div>
+        <div class="field"><label>المبلغ (ر.ق)</label><input id="pmAmt" type="number" step="any" placeholder="0.00" /></div>
+        <div class="field"><label>ملاحظة (اختياري)</label><input id="pmNote" placeholder="مثال: تحويل بنكي" /></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn btn-outline" onclick="closeModal()">إلغاء</button>
+          <button class="btn btn-primary" onclick="savePayment('${pid}','${did}')">تسجيل الدفعة</button>
+        </div>
+      `);
+    }
+    function savePayment(pid, did) {
+      const d = persons.find(x => x.id === pid)?.deals?.find(x => x.id === did);
+      if (!d) return;
+      const amt = parseFloat(document.getElementById('pmAmt').value) || 0;
+      if (amt <= 0) return;
+      if (amt > dealRem(d) + 0.01) { showToast('المبلغ المدخل أكبر من المتبقي'); return; }
+      d.payments = [...(d.payments || []), { id: uid(), date: document.getElementById('pmDate').value || todayStr(), amount: amt, note: (document.getElementById('pmNote').value || '').trim() }];
+      saveData(); closeModal(); showToast('تم تسجيل الدفعة بنجاح'); render();
+    }
+    function deletePayment(pid, did, pmid) {
+      const d = persons.find(x => x.id === pid)?.deals?.find(x => x.id === did);
+      if (!d || !confirm('حذف هذه الدفعة؟')) return;
+      d.payments = (d.payments || []).filter(x => x.id !== pmid);
+      saveData(); showToast('تم حذف الدفعة'); render();
+    }
+    function previewImage(pid, did) {
+      const d = persons.find(x => x.id === pid)?.deals?.find(x => x.id === did);
+      if (!d?.image) return;
+      openModal(`
+        <div class="modal-head"><h3 style="margin:0;">صورة الشيك</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <img src="${d.image}" alt="صورة الشيك" style="width:100%;max-height:65vh;object-fit:contain;border-radius:12px;" />
+      `);
+    }
+
+    function openDashboard() {
+      const all = persons.flatMap(p => p.deals || []);
+      const tot = all.reduce((s, d) => s + dealTotal(d), 0);
+      const paid = all.reduce((s, d) => s + dealPaid(d), 0);
+      const rem = Math.max(0, tot - paid);
+      const late = all.filter(d => dealDaysLate(d) > 0).length;
+      const pShare = all.reduce((s, d) => s + dealPartnerShare(d), 0);
+      const net = all.reduce((s, d) => s + dealYourProfit(d), 0);
+      const sadaqa = Math.max(0, net * 0.01);
+      openModal(`
+        <div class="modal-head"><h3 style="margin:0;">📊 لوحة التحكم</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <div class="tiles-grid">
+          <div class="tile"><div class="lbl">الصفقات</div><div class="val num">${fmtNum(all.length)}</div></div>
+          <div class="tile"><div class="lbl">الإجمالي</div><div class="val num">${fmtMoney(tot)}</div></div>
+          <div class="tile"><div class="lbl">المدفوع</div><div class="val num" style="color:var(--emerald);">${fmtMoney(paid)}</div></div>
+          <div class="tile"><div class="lbl">المتبقي</div><div class="val num" style="color:var(--amber);">${fmtMoney(rem)}</div></div>
+          <div class="tile"><div class="lbl">صافي ربحك</div><div class="val num" style="color:var(--emerald);">${fmtMoney(net)}</div></div>
+          <div class="tile" style="cursor:pointer;" onclick="openSadaqa()"><div class="lbl">الصدقة (1%) ←</div><div class="val num" style="color:var(--emerald);">${fmtMoney(sadaqa)}</div></div>
+          ${pShare > 0 ? `<div class="tile"><div class="lbl">نصيب الشريك</div><div class="val num" style="color:var(--primary);">${fmtMoney(pShare)}</div></div><div class="tile"><div class="lbl">صافي أرباحك</div><div class="val num" style="color:var(--emerald);">${fmtMoney(net)}</div></div>` : ''}
+        </div>
+        ${late ? `<div style="margin-top:10px;background:var(--crimson-soft);color:var(--crimson);padding:10px;border-radius:10px;text-align:center;font-weight:700;">⚠️ يوجد ${late} صفقات متأخرة</div>` : ''}
+      `);
+    }
+
+    function openSadaqa() {
+      const entries = persons.flatMap(p => (p.deals || []).map(d => ({ pName: p.name, d })));
+      const req = entries.reduce((s, e) => s + dealSadaqaReq(e.d), 0);
+      const paid = entries.reduce((s, e) => s + dealSadaqaPaid(e.d), 0);
+      const rem = Math.max(0, req - paid);
+      openModal(`
+        <div class="modal-head"><h3 style="margin:0;">💚 تفاصيل الصدقة (1%)</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <div class="grid-3" style="margin-bottom:10px;">
+          <div class="tile"><div class="lbl">المطلوب</div><div class="val num" style="color:var(--emerald);">${fmtMoney(req)}</div></div>
+          <div class="tile"><div class="lbl">مدفوعة</div><div class="val num" style="color:var(--emerald);">${fmtMoney(paid)}</div></div>
+          <div class="tile"><div class="lbl">متبقية</div><div class="val num" style="color:var(--crimson);">${fmtMoney(rem)}</div></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>المبلغ</label><input id="sqAmt" type="number" step="any" /></div>
+          <div class="field"><label>ملاحظة</label><input id="sqNote" /></div>
+        </div>
+        <button class="btn btn-emerald" style="width:100%;margin-bottom:12px;" onclick="paySadaqa()">تسجيل دفعة صدقة</button>
+        <div style="font-weight:700;font-size:13px;color:var(--subtle);margin-bottom:6px;">المتبقي على كل صفقة</div>
+        ${entries.map(e => {
+          const r = dealSadaqaReq(e.d), rm = Math.max(0, r - dealSadaqaPaid(e.d));
+          return `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:13px;">
+            <div><strong>${esc(e.d.deviceName||'بدون اسم')}</strong><div style="font-size:11px;color:var(--muted);">${esc(e.pName)}</div></div>
+            <div style="text-align:left;"><strong class="num" style="color:${rm>0.005?'var(--crimson)':'var(--emerald)'};">${rm>0.005?fmtMoney(rm):'مكتملة'}</strong><div style="font-size:11px;color:var(--muted);">من ${fmtMoney(r)}</div></div>
+          </div>`;
+        }).join('')}
+      `);
+    }
+    function paySadaqa() {
+      let amt = parseFloat(document.getElementById('sqAmt').value) || 0;
+      const note = (document.getElementById('sqNote').value || '').trim();
+      if (amt <= 0) { showToast('أدخل مبلغاً صحيحاً'); return; }
+      const all = persons.flatMap(p => p.deals || []);
+      const rem = Math.max(0, all.reduce((s, d) => s + dealSadaqaReq(d), 0) - all.reduce((s, d) => s + dealSadaqaPaid(d), 0));
+      if (amt > rem + 0.01) { showToast('المبلغ أكبر من المتبقي للصدقة'); return; }
+      let left = amt;
+      persons.forEach(p => (p.deals || []).forEach(d => {
+        if (left <= 0.001) return;
+        const dr = Math.max(0, dealSadaqaReq(d) - dealSadaqaPaid(d));
+        if (dr > 0.001) {
+          const pay = Math.min(left, dr);
+          left -= pay;
+          d.sadaqaPayments = [...(d.sadaqaPayments || []), { id: uid(), date: todayStr(), amount: pay, note }];
+        }
+      }));
+      saveData(); showToast('تم تسجيل دفعة الصدقة'); openSadaqa();
+    }
+
+    function openFavorites() {
+      if (!countFavorites()) { showToast('لا توجد عناصر في المفضلة'); return; }
+      showingFavorites = true; favFilter = 'ALL'; render();
+    }
+    function exitFavorites() { showingFavorites = false; render(); }
+
+    function openArchive() {
+      const arch = persons.flatMap(p => (p.deals || []).filter(d => d.archived).map(d => ({ p, d })));
+      openModal(`
+        <div class="modal-head"><h3 style="margin:0;">📦 الأرشيف (${arch.length})</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        ${!arch.length ? `<div style="text-align:center;color:var(--muted);padding:24px 0;">لا توجد صفقات مؤرشفة</div>` :
+          arch.map(a => `<div class="tile" style="text-align:right;margin-bottom:8px;">
+            <div style="font-weight:800;">${esc(a.d.deviceName||'بدون اسم')}</div>
+            <div style="font-size:12px;color:var(--muted);">${esc(a.p.name)} · ${fmtMoney(dealTotal(a.d))}</div>
+            <button class="btn btn-outline" style="width:100%;margin-top:8px;" onclick="setArchived('${a.p.id}','${a.d.id}',false);openArchive()">استعادة</button>
+          </div>`).join('')}
+      `);
+    }
+
+    function openAbout() {
+      openModal(`
+        <div class="modal-head"><h3 style="margin:0;">حول متتبع الأقساط</h3><button class="icon-btn" onclick="closeModal()">✕</button></div>
+        <p style="line-height:1.7;color:var(--subtle);">متتبع الأقساط v3.0 · تطبيق لإدارة صفقات التقسيط بالريال القطري، تتبع الدفعات والمتأخرات، حساب نصيب الشريك والصدقة (1%)، وتصدير/استيراد النسخ الاحتياطية بصيغة JSON.</p>
+        <div style="text-align:left;"><button class="btn btn-primary" onclick="closeModal()">حسناً</button></div>
+      `);
+    }
+
+    function exportJson(asBackup) {
+      if (!persons.length) { showToast('لا توجد بيانات للتصدير'); return; }
+      const payload = asBackup ? { date: Date.now(), data: persons } : persons;
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = asBackup ? `backup-${todayStr()}.json` : 'installment-data.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast(asBackup ? 'تم تنزيل النسخة الاحتياطية' : 'تم تصدير البيانات');
+    }
+
+    function importJson(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.data) ? parsed.data : (Array.isArray(parsed.my_list) ? parsed.my_list : null));
+          if (!list) { showToast('الملف غير صالح'); return; }
+          persons = list;
+          saveData(); showToast('تم استيراد البيانات بنجاح'); render();
+        } catch { showToast('خطأ في قراءة الملف'); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    // Init
+    if (localStorage.getItem(DARK_KEY) === '1') {
+      document.body.classList.add('dark');
+      document.getElementById('darkModeLabel').textContent = '☀️ الوضع الفاتح';
+    }
+    loadData();
+    render();
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>

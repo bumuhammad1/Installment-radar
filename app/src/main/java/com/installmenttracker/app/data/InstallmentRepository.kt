@@ -7,7 +7,7 @@ import android.net.Uri
 import android.util.Base64
 import com.installmenttracker.app.model.Deal
 import com.installmenttracker.app.model.DealStatus
-import com.installmenttracker.app.model.PartnerEntry
+import com.installmenttracker.app.model.PartnerType
 import com.installmenttracker.app.model.Payment
 import com.installmenttracker.app.model.Person
 import com.installmenttracker.app.model.SadaqaPayment
@@ -92,20 +92,13 @@ class InstallmentRepository(private val context: Context) {
                         put("notes", d.notes)
                         if (d.image != null) put("image", d.image) else put("image", JSONObject.NULL)
                         put("phone", d.phone)
-                        put("hasPartner", d.hasPartner && d.partners.isNotEmpty())
+                        put("hasPartner", d.hasPartner)
+                        put("partnerName", d.partnerName)
+                        put("partnerType", d.partnerType)
+                        put("partnerValue", d.partnerValue)
+                        put("partnerPaid", d.partnerPaid)
                         put("favorite", d.favorite)
                         put("archived", d.archived)
-
-                        val partnersArr = JSONArray()
-                        d.partners.forEach { partner ->
-                            partnersArr.put(JSONObject().apply {
-                                put("id", partner.id)
-                                put("name", partner.name)
-                                put("contribution", partner.contribution)
-                                put("isAutoRemaining", partner.isAutoRemaining)
-                            })
-                        }
-                        put("partners", partnersArr)
 
                         val pmtsArr = JSONArray()
                         d.payments.forEach { pm ->
@@ -198,54 +191,13 @@ class InstallmentRepository(private val context: Context) {
                         )
                     }
 
-                    val deviceCount = dObj.optInt("deviceCount", 1).coerceAtLeast(1)
-                    val devicePrice = dObj.optDouble("devicePrice", 0.0)
-                    val totalCost = devicePrice * deviceCount
-
-                    // Parse new multi-partner list, or gracefully migrate legacy single-partner fields
-                    val partners = mutableListOf<PartnerEntry>()
-                    val partnersArr = dObj.optJSONArray("partners")
-                    if (partnersArr != null) {
-                        for (k in 0 until partnersArr.length()) {
-                            val ptObj = partnersArr.optJSONObject(k) ?: continue
-                            partners.add(
-                                PartnerEntry(
-                                    id = ptObj.optString("id").ifBlank { UUID.randomUUID().toString() },
-                                    name = ptObj.optString("name", ""),
-                                    contribution = ptObj.optDouble("contribution", 0.0).coerceAtLeast(0.0),
-                                    isAutoRemaining = ptObj.optBoolean("isAutoRemaining", false)
-                                )
-                            )
-                        }
-                    } else if (dObj.optBoolean("hasPartner", false)) {
-                        val legacyName = dObj.optString("partnerName", "شريك").ifBlank { "شريك" }
-                        val legacyPaid = dObj.optDouble("partnerPaid", 0.0).coerceAtLeast(0.0)
-                        val legacyType = dObj.optString("partnerType", "amount")
-                        val legacyVal = dObj.optDouble("partnerValue", 0.0).coerceAtLeast(0.0)
-                        val migratedContrib = when {
-                            legacyPaid > 0.0 -> legacyPaid.coerceAtMost(totalCost)
-                            legacyType == "half" -> totalCost / 2.0
-                            legacyType == "percent" -> (totalCost * (legacyVal.coerceIn(0.0, 100.0) / 100.0))
-                            else -> 0.0
-                        }
-                        partners.add(
-                            PartnerEntry(
-                                name = legacyName,
-                                contribution = migratedContrib,
-                                isAutoRemaining = false
-                            )
-                        )
-                    }
-
-                    val hasPartner = dObj.optBoolean("hasPartner", false) && partners.isNotEmpty()
                     val imageVal = if (dObj.isNull("image")) null else dObj.optString("image").ifBlank { null }
-
                     deals.add(
                         Deal(
                             id = dObj.optString("id").ifBlank { UUID.randomUUID().toString() },
                             deviceName = dObj.optString("deviceName", ""),
-                            deviceCount = deviceCount,
-                            devicePrice = devicePrice,
+                            deviceCount = dObj.optInt("deviceCount", 1).coerceAtLeast(1),
+                            devicePrice = dObj.optDouble("devicePrice", 0.0),
                             profit = dObj.optDouble("profit", 0.0),
                             dateFrom = dObj.optString("dateFrom", ""),
                             dateTo = dObj.optString("dateTo", ""),
@@ -255,8 +207,11 @@ class InstallmentRepository(private val context: Context) {
                             notes = dObj.optString("notes", ""),
                             image = imageVal,
                             phone = dObj.optString("phone", ""),
-                            hasPartner = hasPartner,
-                            partners = partners,
+                            hasPartner = dObj.optBoolean("hasPartner", false),
+                            partnerName = dObj.optString("partnerName", ""),
+                            partnerType = dObj.optString("partnerType", PartnerType.AMOUNT.key),
+                            partnerValue = dObj.optDouble("partnerValue", 0.0),
+                            partnerPaid = dObj.optDouble("partnerPaid", 0.0),
                             payments = payments,
                             sadaqaPayments = sadaqaPayments,
                             favorite = dObj.optBoolean("favorite", false),

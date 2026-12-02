@@ -6,11 +6,8 @@ import java.text.DecimalFormatSymbols
 import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
-import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToLong
 
 enum class FilterTab(val label: String) {
     ALL("الكل"),
@@ -33,6 +30,16 @@ enum class FavoritesFilter(val label: String) {
     DEALS("الصفقات")
 }
 
+enum class PartnerType(val key: String, val label: String) {
+    AMOUNT("amount", "مبلغ ثابت"),
+    PERCENT("percent", "نسبة مئوية"),
+    HALF("half", "نصف الربح");
+
+    companion object {
+        fun fromKey(key: String?): PartnerType = entries.find { it.key == key } ?: AMOUNT
+    }
+}
+
 enum class DealStatus(val key: String, val label: String) {
     ACTIVE("active", "نشطة"),
     PENDING("pending", "انتظار شيك"),
@@ -42,40 +49,6 @@ enum class DealStatus(val key: String, val label: String) {
         fun fromKey(key: String?): DealStatus = entries.find { it.key == key } ?: ACTIVE
     }
 }
-
-@Immutable
-data class PartnerEntry(
-    val id: String = UUID.randomUUID().toString(),
-    val name: String = "",
-    val contribution: Double = 0.0,
-    val isAutoRemaining: Boolean = false
-)
-
-@Immutable
-data class PartnerShareResult(
-    val partnerId: String,
-    val name: String,
-    val contribution: Double,
-    val percentage: Double,
-    val profitShare: Double,
-    val totalDue: Double,
-    val isAutoRemaining: Boolean
-)
-
-@Immutable
-data class ProRataDistribution(
-    val totalCost: Double,
-    val totalProfit: Double,
-    val partnerResults: List<PartnerShareResult>,
-    val totalPartnersContribution: Double,
-    val totalPartnersProfit: Double,
-    val totalPartnersDue: Double,
-    val yourContribution: Double,
-    val yourPercentage: Double,
-    val yourProfit: Double,
-    val yourTotalDue: Double,
-    val exceedsTotalCost: Boolean
-)
 
 @Immutable
 data class Payment(
@@ -109,7 +82,10 @@ data class Deal(
     val image: String? = null,
     val phone: String = "",
     val hasPartner: Boolean = false,
-    val partners: List<PartnerEntry> = emptyList(),
+    val partnerName: String = "",
+    val partnerType: String = PartnerType.AMOUNT.key,
+    val partnerValue: Double = 0.0,
+    val partnerPaid: Double = 0.0,
     val payments: List<Payment> = emptyList(),
     val sadaqaPayments: List<SadaqaPayment> = emptyList(),
     val favorite: Boolean = false,
@@ -162,148 +138,6 @@ fun formatNumber(value: Number): String {
 fun formatPercent(value: Double): String {
     val safe = if (value.isNaN() || value.isInfinite()) 0.0 else value
     return "${moneyFormatter.get()!!.format(safe)}%"
-}
-
-/**
- * Calculates exact Pro-rata profit distribution across any number of partners plus
- * the owner's remaining capital share, using the Largest Remainder Method (Hamilton's method)
- * in halalas (0.01 QAR) so the sum of all allocated profits matches totalProfit identically.
- */
-fun calculateProRataDistribution(
-    totalCost: Double,
-    totalProfit: Double,
-    partners: List<PartnerEntry>
-): ProRataDistribution {
-    val safeCost = max(0.0, totalCost)
-    val safeProfit = totalProfit
-    if (partners.isEmpty()) {
-        return ProRataDistribution(
-            totalCost = safeCost,
-            totalProfit = safeProfit,
-            partnerResults = emptyList(),
-            totalPartnersContribution = 0.0,
-            totalPartnersProfit = 0.0,
-            totalPartnersDue = 0.0,
-            yourContribution = safeCost,
-            yourPercentage = if (safeCost > 0.0) 100.0 else 0.0,
-            yourProfit = safeProfit,
-            yourTotalDue = safeCost + safeProfit,
-            exceedsTotalCost = false
-        )
-    }
-
-    val fixedSum = partners.filter { !it.isAutoRemaining }.sumOf { max(0.0, it.contribution) }
-    val exceeds = fixedSum > safeCost + 0.001
-
-    var autoRemainingAssigned = false
-    val effectiveContribs = partners.map { p ->
-        if (p.isAutoRemaining && !autoRemainingAssigned) {
-            autoRemainingAssigned = true
-            max(0.0, safeCost - fixedSum)
-        } else {
-            max(0.0, p.contribution)
-        }
-    }
-
-    val totalPartnersContrib = effectiveContribs.sum()
-    val finalExceeds = exceeds || (totalPartnersContrib > safeCost + 0.001)
-    val yourContrib = max(0.0, safeCost - totalPartnersContrib)
-
-    if (safeCost <= 0.0 || finalExceeds) {
-        val zeroResults = partners.mapIndexed { idx, p ->
-            val c = effectiveContribs[idx]
-            PartnerShareResult(
-                partnerId = p.id,
-                name = p.name.ifBlank { "شريك ${idx + 1}" },
-                contribution = c,
-                percentage = if (safeCost > 0.0) (c / safeCost) * 100.0 else 0.0,
-                profitShare = 0.0,
-                totalDue = c,
-                isAutoRemaining = p.isAutoRemaining
-            )
-        }
-        return ProRataDistribution(
-            totalCost = safeCost,
-            totalProfit = safeProfit,
-            partnerResults = zeroResults,
-            totalPartnersContribution = totalPartnersContrib,
-            totalPartnersProfit = 0.0,
-            totalPartnersDue = totalPartnersContrib,
-            yourContribution = yourContrib,
-            yourPercentage = 0.0,
-            yourProfit = 0.0,
-            yourTotalDue = yourContrib,
-            exceedsTotalCost = finalExceeds
-        )
-    }
-
-    // Participants: indices 0..partners.lastIndex are partners; last index (partners.size) is owner ("أنت") if yourContrib > 0
-    val includeOwner = yourContrib > 0.0001
-    val participantContribs = ArrayList<Double>(partners.size + if (includeOwner) 1 else 0)
-    participantContribs.addAll(effectiveContribs)
-    if (includeOwner) {
-        participantContribs.add(yourContrib)
-    }
-
-    // Largest Remainder Method in halalas (0.01 QAR units)
-    val profitSign = if (safeProfit < 0.0) -1L else 1L
-    val totalProfitHalalas = abs(safeProfit * 100.0).roundToLong()
-
-    val floors = LongArray(participantContribs.size)
-    val remainders = DoubleArray(participantContribs.size)
-    var floorSum = 0L
-
-    for (i in participantContribs.indices) {
-        val exact = (participantContribs[i] / safeCost) * totalProfitHalalas.toDouble()
-        val fl = floor(exact).toLong()
-        floors[i] = fl
-        remainders[i] = exact - fl
-        floorSum += fl
-    }
-
-    val leftover = (totalProfitHalalas - floorSum).toInt()
-    if (leftover > 0 && participantContribs.isNotEmpty()) {
-        val order = participantContribs.indices.sortedWith(
-            compareByDescending<Int> { remainders[it] }
-                .thenByDescending { participantContribs[it] }
-                .thenBy { it }
-        )
-        for (k in 0 until min(leftover, order.size)) {
-            floors[order[k]] += 1L
-        }
-    }
-
-    val partnerResults = partners.mapIndexed { idx, p ->
-        val c = effectiveContribs[idx]
-        val pProfit = (floors[idx] * profitSign) / 100.0
-        PartnerShareResult(
-            partnerId = p.id,
-            name = p.name.ifBlank { "شريك ${idx + 1}" },
-            contribution = c,
-            percentage = (c / safeCost) * 100.0,
-            profitShare = pProfit,
-            totalDue = c + pProfit,
-            isAutoRemaining = p.isAutoRemaining
-        )
-    }
-
-    val yourProfit = if (includeOwner) (floors[partners.size] * profitSign) / 100.0 else 0.0
-    val totalPartnersProfit = partnerResults.sumOf { it.profitShare }
-    val totalPartnersDue = partnerResults.sumOf { it.totalDue }
-
-    return ProRataDistribution(
-        totalCost = safeCost,
-        totalProfit = safeProfit,
-        partnerResults = partnerResults,
-        totalPartnersContribution = totalPartnersContrib,
-        totalPartnersProfit = totalPartnersProfit,
-        totalPartnersDue = totalPartnersDue,
-        yourContribution = yourContrib,
-        yourPercentage = (yourContrib / safeCost) * 100.0,
-        yourProfit = yourProfit,
-        yourTotalDue = yourContrib + yourProfit,
-        exceedsTotalCost = false
-    )
 }
 
 /**
@@ -414,10 +248,6 @@ fun formatArabicDate(dateStr: String?): String {
     return "${ymd[2]} $month ${ymd[0]}"
 }
 
-fun Deal.totalCost(): Double = devicePrice * max(1, deviceCount)
-
-fun Deal.totalProfit(): Double = profit * max(1, deviceCount)
-
 fun Deal.totalAmount(): Double = (devicePrice + profit) * max(1, deviceCount)
 
 fun Deal.paidAmount(): Double = payments.sumOf { it.amount }
@@ -451,18 +281,20 @@ fun Deal.daysUntilDue(): Int? {
     return endDay - todayDayNumber()
 }
 
-fun Deal.proRataDistribution(): ProRataDistribution {
-    val activePartners = if (hasPartner) partners else emptyList()
-    return calculateProRataDistribution(
-        totalCost = totalCost(),
-        totalProfit = totalProfit(),
-        partners = activePartners
-    )
+fun Deal.partnerShare(): Double {
+    if (!hasPartner) return 0.0
+    val profitAll = profit * max(1, deviceCount)
+    return when (PartnerType.fromKey(partnerType)) {
+        PartnerType.HALF -> profitAll / 2.0
+        PartnerType.AMOUNT -> min(partnerValue, profitAll)
+        PartnerType.PERCENT -> profitAll * (partnerValue / 100.0)
+    }
 }
 
-fun Deal.partnerShare(): Double = proRataDistribution().totalPartnersProfit
-
-fun Deal.yourNetProfit(): Double = proRataDistribution().yourProfit
+fun Deal.yourNetProfit(): Double {
+    val profitAll = profit * max(1, deviceCount)
+    return profitAll - partnerShare()
+}
 
 fun Deal.sadaqaRequired(): Double = max(0.0, yourNetProfit() * 0.01)
 

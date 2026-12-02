@@ -64,9 +64,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.installmenttracker.app.model.Deal
+import com.installmenttracker.app.model.PartnerType
 import com.installmenttracker.app.model.Payment
 import com.installmenttracker.app.model.Person
-import com.installmenttracker.app.model.ProRataDistribution
 import com.installmenttracker.app.model.daysLate
 import com.installmenttracker.app.model.effectiveMonths
 import com.installmenttracker.app.model.formatArabicDate
@@ -76,9 +76,10 @@ import com.installmenttracker.app.model.formatPercent
 import com.installmenttracker.app.model.isDone
 import com.installmenttracker.app.model.isFullyDone
 import com.installmenttracker.app.model.paidAmount
-import com.installmenttracker.app.model.proRataDistribution
+import com.installmenttracker.app.model.partnerShare
 import com.installmenttracker.app.model.remainingAmount
 import com.installmenttracker.app.model.totalAmount
+import com.installmenttracker.app.model.yourNetProfit
 import com.installmenttracker.app.ui.theme.DealPalette
 import com.installmenttracker.app.ui.theme.InterFontFamily
 import com.installmenttracker.app.ui.theme.LocalExtendedColors
@@ -264,8 +265,7 @@ private data class DealMetrics(
     val isLate: Boolean,
     val dateFromFormatted: String,
     val dateToFormatted: String,
-    val tiles: List<Pair<String, String>>,
-    val distribution: ProRataDistribution
+    val tiles: List<Pair<String, String>>
 )
 
 @Composable
@@ -327,8 +327,7 @@ private fun DealCard(
                 "ربح/شهر" to formatMoney(profitMonthly),
                 "المدة" to "$months شهر",
                 "العدد" to formatNumber(count)
-            ),
-            distribution = deal.proRataDistribution()
+            )
         )
     }
     val total = m.total
@@ -525,10 +524,16 @@ private fun DealCard(
                         }
                     }
 
-                    // Dynamic Multi-Partner Pro-rata Collapsible Section (no Sadaqa on partners)
-                    if (deal.hasPartner && m.distribution.partnerResults.isNotEmpty()) {
-                        val dist = m.distribution
-                        val partnerCount = dist.partnerResults.size
+                    // Partner Collapsible Section
+                    if (deal.hasPartner) {
+                        val pShare = deal.partnerShare()
+                        val netProfit = deal.yourNetProfit()
+                        val partnerTotal = deal.partnerPaid + pShare
+                        val pTypeLabel = when (PartnerType.fromKey(deal.partnerType)) {
+                            PartnerType.HALF -> "نصف الربح"
+                            PartnerType.AMOUNT -> "مبلغ ثابت"
+                            PartnerType.PERCENT -> "نسبة ${formatNumber(deal.partnerValue)}%"
+                        }
                         Spacer(Modifier.height(6.dp))
                         OutlinedButton(
                             onClick = { partnerExpanded = !partnerExpanded },
@@ -539,7 +544,7 @@ private fun DealCard(
                             Icon(Icons.Default.Handshake, contentDescription = null, tint = ext.navy, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = if (partnerExpanded) "إخفاء الشركاء ($partnerCount)" else "إظهار الشركاء ($partnerCount)",
+                                text = if (partnerExpanded) "إخفاء الشريك" else "إظهار الشريك",
                                 color = ext.navy,
                                 fontWeight = FontWeight.Bold
                             )
@@ -553,127 +558,21 @@ private fun DealCard(
                                     .fillMaxWidth()
                                     .padding(top = 6.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "توزيع الأرباح النسبي (Pro-rata)",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = ext.navy
-                                        )
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.surface,
-                                            border = BorderStroke(1.dp, ext.navy.copy(alpha = 0.25f))
-                                        ) {
-                                            Text(
-                                                text = if (partnerCount == 1) "شريك واحد" else "$partnerCount شركاء",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = ext.navy,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                            )
-                                        }
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        text = "${deal.partnerName.ifBlank { "شريك" }} · $pTypeLabel",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = ext.navy
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        MiniInfoBox("دفع الشريك", formatMoney(deal.partnerPaid), ext.navy, Modifier.weight(1f))
+                                        MiniInfoBox("نصيبه من الربح", formatMoney(pShare), ext.navy, Modifier.weight(1f))
                                     }
-
-                                    // Individual partner cards
-                                    dist.partnerResults.forEach { pr ->
-                                        Surface(
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = MaterialTheme.colorScheme.surface,
-                                            border = BorderStroke(1.dp, ext.navy.copy(alpha = 0.2f)),
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.padding(10.dp),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                        modifier = Modifier.weight(1f)
-                                                    ) {
-                                                        Text(
-                                                            text = pr.name,
-                                                            style = MaterialTheme.typography.titleSmall,
-                                                            fontWeight = FontWeight.ExtraBold,
-                                                            color = MaterialTheme.colorScheme.onSurface,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                        if (pr.isAutoRemaining) {
-                                                            Surface(
-                                                                shape = CircleShape,
-                                                                color = ext.amberSoft
-                                                            ) {
-                                                                Text(
-                                                                    text = "المتبقي",
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    fontWeight = FontWeight.Bold,
-                                                                    color = ext.amber,
-                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                    Surface(
-                                                        shape = CircleShape,
-                                                        color = ext.navySoft
-                                                    ) {
-                                                        Text(
-                                                            text = formatPercent(pr.percentage),
-                                                            fontFamily = InterFontFamily,
-                                                            fontWeight = FontWeight.ExtraBold,
-                                                            fontSize = 11.sp,
-                                                            color = ext.navy,
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                                        )
-                                                    }
-                                                }
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    MiniInfoBox("المشاركة", formatMoney(pr.contribution), ext.subtleText, Modifier.weight(1f))
-                                                    MiniInfoBox("الربح", formatMoney(pr.profitShare), ext.emerald, Modifier.weight(1f))
-                                                    MiniInfoBox("المستحق", formatMoney(pr.totalDue), ext.navy, Modifier.weight(1f))
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    // Owner share summary
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        MiniInfoBox(
-                                            label = "مشاركتك (${formatPercent(dist.yourPercentage)})",
-                                            value = formatMoney(dist.yourContribution),
-                                            color = ext.navy,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        MiniInfoBox(
-                                            label = "صافي ربحك",
-                                            value = formatMoney(dist.yourProfit),
-                                            color = ext.emerald,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-
-                                    // Highlighted total partners due banner
+                                    Spacer(Modifier.height(6.dp))
+                                    MiniInfoBox("صافي ربحك بعد خصم الشريك", formatMoney(netProfit), ext.emerald, Modifier.fillMaxWidth())
+                                    Spacer(Modifier.height(8.dp))
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
                                         color = Color(0xFF1E3A5F),
@@ -683,22 +582,13 @@ private fun DealCard(
                                             modifier = Modifier.padding(10.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
+                                            Text("إجمالي مستحقات الشريك", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.labelMedium)
                                             Text(
-                                                text = "إجمالي مستحقات الشركاء",
-                                                color = Color.White.copy(alpha = 0.9f),
-                                                style = MaterialTheme.typography.labelMedium
-                                            )
-                                            Text(
-                                                text = formatMoney(dist.totalPartnersDue),
+                                                text = formatMoney(partnerTotal),
                                                 fontFamily = InterFontFamily,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 18.sp,
                                                 color = Color.White
-                                            )
-                                            Text(
-                                                text = "رأس مال الشركاء: ${formatMoney(dist.totalPartnersContribution)} + أرباحهم: ${formatMoney(dist.totalPartnersProfit)}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = Color.White.copy(alpha = 0.8f)
                                             )
                                         }
                                     }

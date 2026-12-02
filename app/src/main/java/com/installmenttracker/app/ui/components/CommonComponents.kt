@@ -225,7 +225,7 @@ fun StatsSummaryBar(persons: List<Person>) {
             add(StatChipData("متأخر", "${summary.lateCount} صفقة", ext.crimson, ext.crimson.copy(alpha = 0.35f)))
         }
         if (summary.partnerTotal > 0.0) {
-            add(StatChipData("أرباح الشركاء", formatMoney(summary.partnerTotal), ext.navy, ext.navy.copy(alpha = 0.35f)))
+            add(StatChipData("الشريك", formatMoney(summary.partnerTotal), ext.navy, ext.navy.copy(alpha = 0.35f)))
         }
     }
 

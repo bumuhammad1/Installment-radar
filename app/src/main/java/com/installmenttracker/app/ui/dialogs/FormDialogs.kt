@@ -22,13 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -64,9 +61,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.installmenttracker.app.data.InstallmentRepository
 import com.installmenttracker.app.model.Deal
 import com.installmenttracker.app.model.DealStatus
-import com.installmenttracker.app.model.PartnerEntry
+import com.installmenttracker.app.model.PartnerType
 import com.installmenttracker.app.model.addMonthsToDateString
-import com.installmenttracker.app.model.calculateProRataDistribution
 import com.installmenttracker.app.model.calendarToDateString
 import com.installmenttracker.app.model.effectiveMonths
 import com.installmenttracker.app.model.formatArabicDate
@@ -82,6 +78,7 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.UUID
 import kotlin.math.max
+import kotlin.math.min
 
 @Composable
 fun PersonFormDialog(
@@ -153,23 +150,11 @@ fun DealFormDialog(
     var notes by remember(initialDeal) { mutableStateOf(initialDeal?.notes ?: "") }
     var imageDataUrl by remember(initialDeal) { mutableStateOf(initialDeal?.image) }
 
-    var hasPartner by remember(initialDeal) {
-        mutableStateOf(initialDeal?.hasPartner == true && initialDeal.partners.isNotEmpty())
-    }
-    var partnerDrafts by remember(initialDeal) {
-        mutableStateOf<List<PartnerDraft>>(
-            initialDeal?.partners?.map { p ->
-                PartnerDraft(
-                    id = p.id,
-                    name = p.name,
-                    contributionText = if (p.contribution > 0.0 && !p.isAutoRemaining) {
-                        if (p.contribution % 1.0 == 0.0) p.contribution.toLong().toString() else p.contribution.toString()
-                    } else "",
-                    isAutoRemaining = p.isAutoRemaining
-                )
-            } ?: emptyList()
-        )
-    }
+    var hasPartner by remember(initialDeal) { mutableStateOf(initialDeal?.hasPartner ?: false) }
+    var partnerName by remember(initialDeal) { mutableStateOf(initialDeal?.partnerName ?: "") }
+    var partnerType by remember(initialDeal) { mutableStateOf(PartnerType.fromKey(initialDeal?.partnerType)) }
+    var partnerValueText by remember(initialDeal) { mutableStateOf(if (initialDeal != null && initialDeal.partnerValue > 0) initialDeal.partnerValue.toString() else "") }
+    var partnerPaidText by remember(initialDeal) { mutableStateOf(if (initialDeal != null && initialDeal.partnerPaid > 0) initialDeal.partnerPaid.toString() else "") }
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var isEncodingImage by remember { mutableStateOf(false) }
@@ -199,29 +184,13 @@ fun DealFormDialog(
     val installment = total / months
     val monthlyProfit = profitAll / months
     val roi = if (priceAll > 0.0) (profitAll / priceAll) * 100.0 else 0.0
-
-    val activePartnerEntries = remember(hasPartner, partnerDrafts) {
-        if (!hasPartner) emptyList()
-        else partnerDrafts.map { d ->
-            PartnerEntry(
-                id = d.id,
-                name = d.name,
-                contribution = if (d.isAutoRemaining) 0.0 else max(0.0, d.contributionText.toDoubleOrNull() ?: 0.0),
-                isAutoRemaining = d.isAutoRemaining
-            )
-        }
+    val pVal = partnerValueText.toDoubleOrNull() ?: 0.0
+    val partnerShare = if (!hasPartner) 0.0 else when (partnerType) {
+        PartnerType.HALF -> profitAll / 2.0
+        PartnerType.AMOUNT -> min(pVal, profitAll)
+        PartnerType.PERCENT -> profitAll * (pVal / 100.0)
     }
-    val distribution = remember(priceAll, profitAll, activePartnerEntries) {
-        calculateProRataDistribution(
-            totalCost = priceAll,
-            totalProfit = profitAll,
-            partners = activePartnerEntries
-        )
-    }
-    val hasPartnerError = hasPartner && distribution.exceedsTotalCost
-    val excessAmount = max(0.0, distribution.totalPartnersContribution - priceAll)
-    val netYourProfit = if (hasPartner && partnerDrafts.isNotEmpty()) distribution.yourProfit else profitAll
-    // Sadaqa (1%) applies strictly to the owner's net profit only — never to partners.
+    val netYourProfit = profitAll - partnerShare
     val sadaqa = max(0.0, netYourProfit * 0.01)
 
     fun showDatePicker(current: String, onPicked: (String) -> Unit) {
@@ -391,330 +360,80 @@ fun DealFormDialog(
                         }
                     }
 
-                    // Dynamic Multi-Partner Pro-rata Toggle
+                    // Partner toggle
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                val next = !hasPartner
-                                hasPartner = next
-                                if (next && partnerDrafts.isEmpty()) {
-                                    partnerDrafts = listOf(PartnerDraft())
-                                }
-                            }
-                            .testTag("toggle_partners_row")
+                            .clickable { hasPartner = !hasPartner }
                     ) {
-                        Checkbox(
-                            checked = hasPartner,
-                            onCheckedChange = { checked ->
-                                hasPartner = checked
-                                if (checked && partnerDrafts.isEmpty()) {
-                                    partnerDrafts = listOf(PartnerDraft())
-                                }
-                            }
+                        Checkbox(checked = hasPartner, onCheckedChange = { hasPartner = it })
+                        Text(
+                            text = "يوجد شريك في الربح",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
                         )
-                        Column {
-                            Text(
-                                text = "يوجد شركاء في الصفقة (توزيع نسبي Pro-rata)",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "توزيع الأرباح تلقائياً حسب مبلغ مشاركة كل شريك",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ext.mutedText
-                            )
-                        }
                     }
 
                     if (hasPartner) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = ext.navySoft.copy(alpha = 0.65f),
-                            border = BorderStroke(
-                                1.dp,
-                                if (hasPartnerError) ext.crimson else ext.navy.copy(alpha = 0.35f)
-                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            color = ext.amberSoft,
+                            border = BorderStroke(1.dp, ext.amber.copy(alpha = 0.4f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                // Capital Allocation Summary Strip
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, ext.cardBorder),
+                                OutlinedTextField(
+                                    value = partnerName,
+                                    onValueChange = { partnerName = it },
+                                    label = { Text("اسم الشريك") },
+                                    singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        PreviewRow(
-                                            "التكلفة الإجمالية (رأس المال)",
-                                            formatMoney(priceAll),
-                                            MaterialTheme.colorScheme.onSurface
-                                        )
-                                        PreviewRow(
-                                            "مجموع مشاركات الشركاء",
-                                            formatMoney(distribution.totalPartnersContribution),
-                                            if (hasPartnerError) ext.crimson else ext.navy
-                                        )
-                                        PreviewRow(
-                                            "المتبقي (مشاركتك أنت · ${formatPercent(distribution.yourPercentage)})",
-                                            formatMoney(distribution.yourContribution),
-                                            ext.emerald
-                                        )
-                                    }
-                                }
-
-                                // Over-cost validation error banner
-                                if (hasPartnerError) {
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = ext.crimsonSoft,
-                                        border = BorderStroke(1.dp, ext.crimson.copy(alpha = 0.5f)),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("partners_exceed_cost_error")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                    PartnerType.entries.forEach { pt ->
+                                        val selected = pt == partnerType
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { partnerType = pt }
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Warning,
-                                                contentDescription = "تنبيه تجاوز التكلفة",
-                                                tint = ext.crimson,
-                                                modifier = Modifier.size(18.dp)
-                                            )
                                             Text(
-                                                text = "مجموع مبالغ الشركاء يتجاوز التكلفة الإجمالية بمقدار ${formatMoney(excessAmount)} — يرجى تعديل المبالغ للحفظ",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = ext.crimson
+                                                text = pt.label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.padding(vertical = 8.dp),
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                             )
                                         }
                                     }
                                 }
-
-                                // Open list of partners (supports 1 to 100+ partners)
-                                partnerDrafts.forEachIndexed { idx, draft ->
-                                    val shareRes = distribution.partnerResults.getOrNull(idx)
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (draft.isAutoRemaining) ext.amber.copy(alpha = 0.6f) else ext.cardBorder
-                                        ),
+                                if (partnerType != PartnerType.HALF) {
+                                    OutlinedTextField(
+                                        value = partnerValueText,
+                                        onValueChange = { partnerValueText = it },
+                                        label = {
+                                            Text(if (partnerType == PartnerType.AMOUNT) "المبلغ (ر.ق)" else "النسبة (%)")
+                                        },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = "شريك #${idx + 1}",
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = ext.navy
-                                                )
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(8.dp),
-                                                        color = if (draft.isAutoRemaining) ext.amberSoft else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                                        border = BorderStroke(
-                                                            1.dp,
-                                                            if (draft.isAutoRemaining) ext.amber else ext.cardBorder
-                                                        ),
-                                                        modifier = Modifier
-                                                            .clip(RoundedCornerShape(8.dp))
-                                                            .clickable {
-                                                                val enableAuto = !draft.isAutoRemaining
-                                                                partnerDrafts = partnerDrafts.mapIndexed { i, item ->
-                                                                    if (i == idx) {
-                                                                        item.copy(
-                                                                            isAutoRemaining = enableAuto,
-                                                                            contributionText = if (enableAuto) "" else item.contributionText
-                                                                        )
-                                                                    } else {
-                                                                        if (enableAuto) item.copy(isAutoRemaining = false) else item
-                                                                    }
-                                                                }
-                                                            }
-                                                            .testTag("partner_auto_remaining_$idx")
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.AutoAwesome,
-                                                                contentDescription = null,
-                                                                tint = if (draft.isAutoRemaining) ext.amber else ext.mutedText,
-                                                                modifier = Modifier.size(13.dp)
-                                                            )
-                                                            Text(
-                                                                text = "المبلغ المتبقي",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = if (draft.isAutoRemaining) ext.amber else ext.subtleText
-                                                            )
-                                                        }
-                                                    }
-                                                    IconButton(
-                                                        onClick = {
-                                                            val updated = partnerDrafts.filterIndexed { i, _ -> i != idx }
-                                                            partnerDrafts = updated
-                                                            if (updated.isEmpty()) {
-                                                                hasPartner = false
-                                                            }
-                                                        },
-                                                        modifier = Modifier
-                                                            .size(34.dp)
-                                                            .testTag("delete_partner_$idx")
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Default.Delete,
-                                                            contentDescription = "حذف الشريك",
-                                                            tint = ext.crimson,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-
-                                            OutlinedTextField(
-                                                value = draft.name,
-                                                onValueChange = { newName ->
-                                                    partnerDrafts = partnerDrafts.mapIndexed { i, item ->
-                                                        if (i == idx) item.copy(name = newName) else item
-                                                    }
-                                                },
-                                                label = { Text("اسم الشريك") },
-                                                placeholder = { Text("مثال: محمد / أحمد") },
-                                                singleLine = true,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .testTag("partner_name_input_$idx")
-                                            )
-
-                                            if (draft.isAutoRemaining) {
-                                                OutlinedTextField(
-                                                    value = formatMoney(shareRes?.contribution ?: 0.0),
-                                                    onValueChange = {},
-                                                    enabled = false,
-                                                    label = { Text("مبلغ المشاركة (تلقائي من المتبقي)") },
-                                                    singleLine = true,
-                                                    modifier = Modifier.fillMaxWidth()
-                                                )
-                                            } else {
-                                                OutlinedTextField(
-                                                    value = draft.contributionText,
-                                                    onValueChange = { newVal ->
-                                                        partnerDrafts = partnerDrafts.mapIndexed { i, item ->
-                                                            if (i == idx) item.copy(contributionText = newVal) else item
-                                                        }
-                                                    },
-                                                    label = { Text("مبلغ مشاركة الشريك (ر.ق)") },
-                                                    singleLine = true,
-                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .testTag("partner_contribution_input_$idx")
-                                                )
-                                            }
-
-                                            // Live Pro-rata breakdown per partner (no Sadaqa shown on partners)
-                                            if (shareRes != null && priceAll > 0.0 && !hasPartnerError) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = ext.navySoft.copy(alpha = 0.7f),
-                                                    modifier = Modifier.fillMaxWidth()
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                                                        horizontalArrangement = Arrangement.SpaceBetween
-                                                    ) {
-                                                        PartnerMiniMetric("النسبة", formatPercent(shareRes.percentage), ext.navy)
-                                                        PartnerMiniMetric("الربح", formatMoney(shareRes.profitShare), ext.emerald)
-                                                        PartnerMiniMetric("المستحق", formatMoney(shareRes.totalDue), MaterialTheme.colorScheme.onSurface)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
+                                    )
                                 }
-
-                                // Add Partner Buttons
-                                val hasAutoPartner = partnerDrafts.any { it.isAutoRemaining }
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                OutlinedTextField(
+                                    value = partnerPaidText,
+                                    onValueChange = { partnerPaidText = it },
+                                    label = { Text("المبلغ الذي دفعه الشريك (ر.ق)") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            partnerDrafts = partnerDrafts + PartnerDraft()
-                                        },
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, ext.navy.copy(alpha = 0.5f)),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("add_partner_button")
-                                    ) {
-                                        Icon(Icons.Default.Add, contentDescription = null, tint = ext.navy, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("إضافة شريك", color = ext.navy, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                    }
-
-                                    OutlinedButton(
-                                        onClick = {
-                                            partnerDrafts = partnerDrafts + PartnerDraft(
-                                                name = "شريك المتبقي",
-                                                isAutoRemaining = true
-                                            )
-                                        },
-                                        enabled = !hasAutoPartner,
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (!hasAutoPartner) ext.amber.copy(alpha = 0.7f) else ext.cardBorder
-                                        ),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("add_auto_remaining_partner_button")
-                                    ) {
-                                        Icon(
-                                            Icons.Default.AutoAwesome,
-                                            contentDescription = null,
-                                            tint = if (!hasAutoPartner) ext.amber else ext.mutedText,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = "شريك المتبقي",
-                                            color = if (!hasAutoPartner) ext.amber else ext.mutedText,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
+                                )
                             }
                         }
                     }
@@ -768,24 +487,16 @@ fun DealFormDialog(
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("معاينة فورية", style = MaterialTheme.typography.labelLarge, color = ext.subtleText)
-                            PreviewRow("التكلفة الإجمالية (رأس المال)", formatMoney(priceAll), MaterialTheme.colorScheme.onSurface)
+                            PreviewRow("رأس المال", formatMoney(priceAll), MaterialTheme.colorScheme.onSurface)
                             PreviewRow("إجمالي الصفقة", formatMoney(total), MaterialTheme.colorScheme.onSurface)
-                            if (hasPartner && partnerDrafts.isNotEmpty()) {
-                                PreviewRow(
-                                    "مشاركتك أنت (${formatPercent(distribution.yourPercentage)})",
-                                    formatMoney(distribution.yourContribution),
-                                    MaterialTheme.colorScheme.onSurface
-                                )
-                            }
                             PreviewRow("صافي ربحك", formatMoney(netYourProfit), ext.emerald)
                             PreviewRow("القسط الشهري", formatMoney(installment), MaterialTheme.colorScheme.onSurface)
                             PreviewRow("ROI الكلي", formatPercent(roi), ext.crimson)
                             PreviewRow("ربح/شهر", formatMoney(monthlyProfit), MaterialTheme.colorScheme.onSurface)
-                            PreviewRow("الصدقة (1% من صافي ربحك)", formatMoney(sadaqa), ext.emerald)
-                            if (hasPartner && distribution.partnerResults.isNotEmpty() && !hasPartnerError) {
-                                HorizontalDivider(color = ext.navy.copy(alpha = 0.25f), modifier = Modifier.padding(vertical = 3.dp))
-                                PreviewRow("إجمالي أرباح الشركاء (${distribution.partnerResults.size})", formatMoney(distribution.totalPartnersProfit), ext.navy)
-                                PreviewRow("إجمالي مستحقات الشركاء", formatMoney(distribution.totalPartnersDue), ext.gold)
+                            PreviewRow("الصدقة (1%)", formatMoney(sadaqa), ext.emerald)
+                            if (hasPartner && partnerShare > 0.0) {
+                                HorizontalDivider(color = ext.amber.copy(alpha = 0.4f), modifier = Modifier.padding(vertical = 2.dp))
+                                PreviewRow("نصيب الشريك", formatMoney(partnerShare), ext.gold)
                             }
                         }
                     }
@@ -800,20 +511,6 @@ fun DealFormDialog(
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            if (hasPartnerError) return@Button
-                            val cleanedPartners = if (hasPartner) {
-                                partnerDrafts.mapNotNull { d ->
-                                    val amt = if (d.isAutoRemaining) 0.0 else max(0.0, d.contributionText.toDoubleOrNull() ?: 0.0)
-                                    if (!d.isAutoRemaining && d.name.isBlank() && amt <= 0.0) null
-                                    else PartnerEntry(
-                                        id = d.id,
-                                        name = d.name.trim(),
-                                        contribution = amt,
-                                        isAutoRemaining = d.isAutoRemaining
-                                    )
-                                }
-                            } else emptyList()
-
                             val deal = Deal(
                                 id = initialDeal?.id ?: UUID.randomUUID().toString(),
                                 deviceName = deviceName.trim(),
@@ -828,12 +525,14 @@ fun DealFormDialog(
                                 notes = notes.trim(),
                                 image = imageDataUrl,
                                 phone = phone.trim(),
-                                hasPartner = hasPartner && cleanedPartners.isNotEmpty(),
-                                partners = cleanedPartners
+                                hasPartner = hasPartner,
+                                partnerName = partnerName.trim(),
+                                partnerType = partnerType.key,
+                                partnerValue = pVal,
+                                partnerPaid = partnerPaidText.toDoubleOrNull() ?: 0.0
                             )
                             onSave(deal)
                         },
-                        enabled = !hasPartnerError,
                         colors = ButtonDefaults.buttonColors(containerColor = ext.emerald, contentColor = Color.White),
                         modifier = Modifier.testTag("save_deal_button")
                     ) {
@@ -865,27 +564,6 @@ private fun DateFieldButton(label: String, value: String, modifier: Modifier = M
             Spacer(Modifier.height(4.dp))
             Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
         }
-    }
-}
-
-private data class PartnerDraft(
-    val id: String = UUID.randomUUID().toString(),
-    val name: String = "",
-    val contributionText: String = "",
-    val isAutoRemaining: Boolean = false
-)
-
-@Composable
-private fun PartnerMiniMetric(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = LocalExtendedColors.current.mutedText, fontSize = 10.sp)
-        Text(
-            text = value,
-            fontFamily = InterFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
-            color = color
-        )
     }
 }
 
