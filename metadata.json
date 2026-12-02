@@ -1,0 +1,6 @@
+{
+  "name": "متتبع الأقساط",
+  "description": "تطبيق لإدارة وتتبع الأقساط والصفقات والمدفوعات والشركاء والصدقة بالريال القطري",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
