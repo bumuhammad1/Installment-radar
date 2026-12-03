@@ -653,6 +653,9 @@ function previewDeal() {
   updatePreviewElement('pv_cost',fmtMoney(priceAll),'#1a1a1a');
   updatePreviewElement('pv_total',fmtMoney(total),'#1a1a1a');
   updatePreviewElement('pv_profit',fmtMoney(netYourProfit),'#059669');
+  updatePreviewElement('pv_owner_capital',fmtMoney(ownerCapital),'#1E3A5F');
+  updatePreviewElement('pv_owner_profit',fmtMoney(netYourProfit),'#059669');
+  updatePreviewElement('pv_owner_total',fmtMoney(ownerCapital+netYourProfit),'#1E3A5F');
   updatePreviewElement('pv_monthly',`<b style="color:#1a1a1a">${fmtMoney(installment)}</b> <small>(قسط)</small>`,null,'html');
   updatePreviewElement('pv_roi',fmtPct(roi),'#1a1a1a');
   updatePreviewElement('pv_pct',fmtMoney(monthlyProfit),'#1a1a1a');
@@ -822,7 +825,7 @@ window.togglePartnerCard = function(uid){
 };
 
 // ========== عرض البطاقات ==========
-function renderDealCard(deal, ci, pid, pci) {
+function renderDealCard(deal, ci, personName, pid, pci) {
   const color     = PALETTE[(pci+ci+1)%PALETTE.length];
   const cnt       = Math.max(1, Number(deal.deviceCount||1));
   const price1    = Number(deal.devicePrice||0);
@@ -859,6 +862,15 @@ function renderDealCard(deal, ci, pid, pci) {
   const sadaqaStatus = sadaqaRemaining <= 0 ? 'مدفوعة بالكامل' : sadaqaPaid > 0 ? 'مدفوعة جزئيًا' : 'غير مدفوعة';
   const sadaqaStatusColor = sadaqaRemaining <= 0 ? '#059669' : sadaqaPaid > 0 ? '#D97706' : '#DC2626';
   const sadaqaBadge = sadaqa > 0 ? `<span class="status-badge" style="background:${sadaqaStatusColor}15;color:${sadaqaStatusColor};border:1px solid ${sadaqaStatusColor}40">🤲 ${sadaqaStatus}</span>` : '';
+  const ownerSummaryHtml = `
+    <section class="owner-share-card" aria-label="ملخص حصتك من الصفقة">
+      <div class="owner-share-title"><i class="fa-solid fa-wallet"></i> حصتك من الصفقة</div>
+      <div class="owner-share-grid">
+        <div class="owner-share-item"><span>مساهمتك في رأس المال</span><strong>${fmtMoney(ownerCapital)}</strong></div>
+        <div class="owner-share-item"><span>صافي ربحك</span><strong>${fmtMoney(netProfit)}</strong></div>
+        <div class="owner-share-item owner-share-total"><span>إجمالي مستحقاتك</span><strong>${fmtMoney(yourExpectedReceivable)}</strong></div>
+      </div>
+    </section>`;
   const charityHtml = sadaqa > 0 ? `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:rgba(5,150,105,0.06);border:1px solid rgba(5,150,105,0.18);border-radius:10px;padding:10px;margin-bottom:10px">
       <div>
@@ -937,11 +949,6 @@ function renderDealCard(deal, ci, pid, pci) {
   </button>
   <div id="partnerCard_${uid}" style="display:none;background:rgba(30,58,95,0.05);border:1px solid rgba(30,58,95,0.2);border-radius:14px;padding:14px;margin-top:8px">
     ${partnerRowsHtml}
-    ${partners.some(partner => partner.type === 'capital') ? `<div style="font-size:11px;color:#1E3A5F;text-align:center;margin:0 0 10px">مساهمتك المقدرة في رأس المال: <strong>${fmtMoney(ownerCapital)}</strong></div>` : ''}
-    <div style="background:rgba(5,150,105,0.08);border:1px solid rgba(5,150,105,0.2);border-radius:10px;padding:10px;text-align:center;margin-bottom:10px">
-      <div style="font-size:10px;color:#059669;margin-bottom:3px">صافي ربحك بعد خصم حصص الشركاء</div>
-      <div style="font-weight:800;color:#059669;font-size:15px;font-family:'Inter',sans-serif">${fmtMoney(netProfit)}</div>
-    </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <div style="background:linear-gradient(135deg,#1E3A5F,#3B82F6);color:#fff;border-radius:10px;padding:12px;text-align:center;font-weight:800">
         <span style="font-size:10px">إجمالي ما أدخله الشركاء</span>
@@ -957,7 +964,7 @@ function renderDealCard(deal, ci, pid, pci) {
 
   const dateFromBadge = deal.dateFrom ? `<span class="date-badge"><i class="fa-solid fa-calendar-days"></i> ${fmtDate(deal.dateFrom)}</span>` : '';
   const dateToBadge = deal.dateTo ? `<span class="date-badge"><i class="fa-solid fa-hourglass-end"></i> ${fmtDate(deal.dateTo)}</span>` : '';
-  const whatsappBtn = deal.phone ? `<button class="btn btn-whatsapp btn-sm" onclick="shareWhatsApp(${jsArg(deal.phone)},${jsArg(deal.deviceName)},${jsArg(deal.deviceName)},${jsArg(fmtMoney(rem))})" title="واتساب" aria-label="إرسال تذكير واتساب" style="width:40px;height:40px;border-radius:8px;padding:0;justify-content:center;flex:0;min-width:40px"><i class="fa-brands fa-whatsapp" style="font-size:16px"></i></button>` : '';
+  const whatsappBtn = deal.phone ? `<button class="btn btn-whatsapp btn-sm" onclick="shareWhatsApp(${jsArg(deal.phone)},${jsArg(personName)},${jsArg(deal.deviceName)},${jsArg(fmtMoney(rem))})" title="واتساب" aria-label="إرسال تذكير واتساب" style="width:40px;height:40px;border-radius:8px;padding:0;justify-content:center;flex:0;min-width:40px"><i class="fa-brands fa-whatsapp" style="font-size:16px"></i></button>` : '';
   const payBtn = done
     ? `<button class="btn btn-sm" style="flex:1;justify-content:center;background:rgba(5,150,105,0.08);border:1px solid rgba(5,150,105,0.2)!important;color:#059669;cursor:default" disabled><i class="fa-solid fa-circle-check" style="margin-left:4px"></i>المبلغ مكتمل</button>`
     : `<button class="btn btn-pay btn-sm" onclick="openAddPayment('${pid}','${uid}')"><i class="fa-solid fa-plus" style="margin-left:4px"></i>دفعة جديدة</button>`;
@@ -995,6 +1002,7 @@ function renderDealCard(deal, ci, pid, pci) {
   </div>
   <div class="deal-detail${isOpen ? ' open' : ''}" id="det_${uid}">
     <div class="stat-grid">${statsHtml}</div>
+    ${ownerSummaryHtml}
     ${charityHtml}
     ${partnerHtml}
     ${deal.notes ? `<div class="deal-notes-box"><span><i class="fa-solid fa-note-sticky"></i></span><span>${escapeHTML(deal.notes)}</span></div>` : ''}
@@ -1002,7 +1010,7 @@ function renderDealCard(deal, ci, pid, pci) {
     <div class="pmts-section">
       <div class="pmts-head">
         <span class="pmts-title"><i class="fa-solid fa-receipt" style="margin-left:4px"></i>سجل الدفعات (<span class="num">${(deal.payments||[]).length}</span>)</span>
-        ${!done ? `<span class="pmts-rem" style="color:${isLate ? '#DC2626' : '#D97706'}"><i class="fa-solid fa-coins" style="margin-left:4px"></i>المتبقي: ${fmtMoney(rem)}</span>` : `<span class="pmts-rem" style="color:#059669"><i class="fa-solid fa-circle-check" style="margin-left:4px"></i>مكتمل بالكامل</span>`}
+        ${!done ? `<span class="pmts-rem" style="color:${isLate ? '#DC2626' : '#D97706'}"><i class="fa-solid fa-coins" style="margin-left:4px"></i>المتبقي على العميل: ${fmtMoney(rem)}</span>` : `<span class="pmts-rem" style="color:#059669"><i class="fa-solid fa-circle-check" style="margin-left:4px"></i>مكتمل بالكامل</span>`}
       </div>
       ${pmtsHtml}
     </div>
@@ -1027,7 +1035,7 @@ function renderPersonBlock(p, ci) {
   const deals = p.deals||[];
   const dealsHtml = deals.length===0
     ? `<div style="text-align:center; padding:15px; color:#5c3d2e; font-size:12px;"><i class="fa-solid fa-file-circle-question" style="font-size:30px;display:block;margin-bottom:8px;opacity:0.5"></i>لا توجد صفقات</div>`
-    : deals.map((d,i)=>renderDealCard(d,i,p.id,ci)).join('');
+    : deals.map((d,i)=>renderDealCard(d,i,p.name,p.id,ci)).join('');
 
   return `
 <div class="person-block">
@@ -1232,6 +1240,13 @@ function validateImportedPersons(data){
       const deviceCount=Number(rawDeal.deviceCount??1),months=Number(rawDeal.months??1);
       if(![devicePrice,profit,deviceCount,months].every(Number.isFinite)||devicePrice<0||profit<0||!Number.isInteger(deviceCount)||deviceCount<1||!Number.isInteger(months)||months<1)throw new Error('توجد صفقة تحتوي على مبالغ أو مدة غير صالحة');
       for(const date of [rawDeal.dateFrom,rawDeal.dateTo])if(date&&!parseISODate(date))throw new Error('توجد صفقة تحتوي على تاريخ غير صالح');
+      if(rawDeal.partners!==undefined&&!Array.isArray(rawDeal.partners))throw new Error('قائمة الشركاء في إحدى الصفقات غير صالحة');
+      const partners=Array.isArray(rawDeal.partners)?rawDeal.partners.map(partner=>{
+        if(!partner||typeof partner!=='object'||Array.isArray(partner)||partner.name!==undefined&&typeof partner.name!=='string')throw new Error('توجد بيانات شريك غير صالحة');
+        const type=partner.type||'percent',value=Number(partner.value??0),paid=Number(partner.paid??0);
+        if(!['capital','percent','amount','half'].includes(type)||![value,paid].every(Number.isFinite)||value<0||paid<0)throw new Error('توجد بيانات شريك غير صالحة');
+        return {...partner,name:(partner.name||'').trim(),type,value,paid};
+      }):undefined;
       let dealId=typeof rawDeal.id==='string'&&/^[\w-]{1,100}$/.test(rawDeal.id)?rawDeal.id:genId();
       if(seenDeals.has(dealId))dealId=genId();
       seenDeals.add(dealId);
@@ -1241,7 +1256,7 @@ function validateImportedPersons(data){
         return {...payment,id:typeof payment.id==='string'&&/^[\w-]{1,100}$/.test(payment.id)?payment.id:genId(),amount};
       });
       const tags=[...new Set((Array.isArray(rawDeal.tags)?rawDeal.tags:[]).map(tag=>String(tag).trim().slice(0,40)).filter(Boolean))].slice(0,12);
-      return {...rawDeal,id:dealId,deviceName:String(rawDeal.deviceName||''),devicePrice,profit,deviceCount,months,tags,payments};
+      return {...rawDeal,id:dealId,deviceName:String(rawDeal.deviceName||''),devicePrice,profit,deviceCount,months,tags,payments,...(partners?{partners}:{})};
     });
     return {...rawPerson,id:personId,name:rawPerson.name.trim(),deals};
   });

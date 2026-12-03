@@ -390,15 +390,23 @@
 
     <div class="sec-title" style="margin:13px 0 9px;font-size:12px;font-weight:800;color:var(--sub)">معاينة فورية</div>
     <div class="prev-box" style="background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:13px;margin-bottom:11px">
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">رأس المال</span><span id="pv_cost" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">إجمالي الصفقة</span><span id="pv_total" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">صافي ربحك</span><span id="pv_profit" style="color:#7C3AED"><i class="fa-solid fa-minus"></i></span></div>
+      <div class="owner-preview-card">
+        <div class="owner-preview-title"><i class="fa-solid fa-wallet"></i> حصتك المتوقعة</div>
+        <div class="owner-preview-grid">
+          <div><span>مساهمتي</span><strong id="pv_owner_capital">—</strong></div>
+          <div><span>ربحي الصافي</span><strong id="pv_owner_profit">—</strong></div>
+          <div class="owner-preview-total"><span>الإجمالي لي</span><strong id="pv_owner_total">—</strong></div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">رأس مال الصفقة الكلي</span><span id="pv_cost" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
+      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">إجمالي المطلوب من العميل</span><span id="pv_total" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
+      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">صافي ربحك بعد الشركاء</span><span id="pv_profit" style="color:#7C3AED"><i class="fa-solid fa-minus"></i></span></div>
       <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">القسط الشهري</span><span id="pv_monthly" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
       <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">ROI الكلي</span><span id="pv_roi" style="color:#8B0000"><i class="fa-solid fa-minus"></i></span></div>
       <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">ربح/شهر</span><span id="pv_pct" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
       <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">تاريخ الانتهاء</span><span id="pv_expire" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
       <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:12px"><span style="color:var(--sub)"><i class="fa-solid fa-hand-holding-heart" style="margin-left:4px"></i>الصدقة (1% من صافي ربحك)</span><span style="text-align:left"><b id="pv_sadaqa" style="color:var(--gold)">—</b><small id="pv_sadaqa_status" style="display:block;color:var(--muted);font-size:10px"></small></span></div>
-      <div id="pv_partner" style="display:none;justify-content:space-between;padding:5px 0;font-size:12px;border-top:1px solid var(--amber-b);margin-top:4px;padding-top:8px"><span style="color:#B8860B"><i class="fa-solid fa-handshake" style="margin-left:4px"></i>رأس مال الشركاء + أرباحهم</span><span id="pv_partner_val" style="color:#B8860B;font-weight:800">—</span></div>
+      <div id="pv_partner" style="display:none;justify-content:space-between;padding:5px 0;font-size:12px;border-top:1px solid var(--amber-b);margin-top:4px;padding-top:8px"><span style="color:#B8860B"><i class="fa-solid fa-handshake" style="margin-left:4px"></i>إجمالي مستحقات الشركاء</span><span id="pv_partner_val" style="color:#B8860B;font-weight:800">—</span></div>
     </div>
 
     <div class="modal-acts">

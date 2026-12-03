@@ -585,6 +585,12 @@ body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);dir
 .inp[type="date"]{font-family:'Inter',sans-serif}
 textarea.inp{resize:vertical;min-height:58px}
 .inp-ro{background:var(--green-l);border-color:var(--green-b);color:var(--green);font-family:'Inter',sans-serif;font-weight:700;cursor:default;display:flex;align-items:center}
+#modalDeal .field{margin-bottom:15px}
+#modalDeal .field-lbl{font-size:12px}
+#modalDeal .inp,#modalDeal .date-picker select{min-height:44px;border-radius:11px}
+#modalDeal .inp:not(.inp-ro){background:var(--surface);border-color:var(--border2)}
+#modalDeal .inp:not(.inp-ro):hover{border-color:var(--blue-b)}
+#modalDeal .inp:focus,#modalDeal .date-picker select:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-l)}
 .modal-acts{display:flex;gap:9px;justify-content:flex-end;margin-top:6px}
 
 /* ========== منتقي التاريخ ========== */
@@ -837,10 +843,65 @@ body.dark-mode .search-input{
   text-align:center;
   margin-top:6px;
 }
+.owner-share-card,.owner-preview-card{
+  background:var(--blue-l);
+  border:1px solid var(--blue-b);
+  border-radius:12px;
+  padding:12px;
+}
+.owner-share-card{margin:10px 0}
+.owner-share-title,.owner-preview-title{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  color:var(--blue);
+  font-size:12px;
+  font-weight:800;
+  margin-bottom:9px;
+}
+.owner-share-grid,.owner-preview-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:7px;
+}
+.owner-share-item,.owner-preview-grid>div{
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:5px;
+  padding:9px 6px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  background:var(--surface);
+  text-align:center;
+}
+.owner-share-item span,.owner-preview-grid span{
+  color:var(--muted);
+  font-size:10px;
+  line-height:1.4;
+}
+.owner-share-item strong,.owner-preview-grid strong{
+  color:var(--blue);
+  font-family:'Inter',sans-serif;
+  font-size:clamp(11px,3vw,14px);
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.owner-share-total,.owner-preview-total{
+  background:var(--green-l)!important;
+  border-color:var(--green-b)!important;
+}
+.owner-share-total strong,.owner-preview-total strong{color:var(--green)}
+.owner-preview-card{margin-bottom:10px}
+.owner-preview-title{margin-bottom:8px}
 #pv_partner{
   border-top:1px solid var(--amber-b);
   margin-top:4px;
   padding-top:8px;
+}
+@media(max-width:360px){
+  .owner-share-grid,.owner-preview-grid{grid-template-columns:1fr}
 }
 
 /* ========== منتقي التاريخ ========== */
