@@ -1,12 +1,11 @@
-const CACHE_NAME = 'installment-tracker-v1';
+const CACHE_NAME = 'installment-tracker-v2';
 const ASSETS = [
-  '/',
-  '/index.html',
-  '/script.js',
-  '/style.css',
-  '/manifest.json',
-  'https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&family=Inter:wght@400;500;600;700&display=swap',
-  'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css'
+  './',
+  './index.html',
+  './script.js',
+  './style.css',
+  './manifest.json',
+  './LOGO.PNG'
 ];
 
 self.addEventListener('install', event => {
@@ -24,6 +23,7 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
+  if(event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
     caches.match(event.request).then(response => response || fetch(event.request))
   );

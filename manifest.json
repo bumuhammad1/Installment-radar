@@ -3,8 +3,8 @@
   "short_name": "متتبع",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F8F6F2",
-  "theme_color": "#8B0000",
+  "background_color": "#f4f6fa",
+  "theme_color": "#174ea6",
   "icons": [
     {
       "src": "LOGO.PNG",

@@ -473,6 +473,8 @@ body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);dir
 .pmt-amt{font-size:13px;font-weight:700;color:var(--green);font-family:'Inter',sans-serif}
 .pmt-note{font-size:11px;color:var(--muted)}
 .pmt-right{display:flex;align-items:center;gap:9px}
+.pmt-print{background:none;border:none;cursor:pointer;color:var(--muted);font-size:14px;padding:4px;min-width:32px;min-height:32px}
+.pmt-print:hover{color:var(--blue)}
 .pmt-date{font-size:11px;color:var(--muted);font-family:'Inter',sans-serif}
 .pmt-del{background:none;border:none;cursor:pointer;color:var(--faint);font-size:14px;padding:2px 4px;transition:color .15s;line-height:1}
 .pmt-del:hover{color:var(--red)}
@@ -830,4 +832,147 @@ body.dark-mode .search-input{
 
 /* ========== زر خطر ========== */
 .danger-btn{color:#e11d48 !important}
+
+/* Readable, high-contrast defaults for the refreshed interface. */
+:root{
+  --bg:#f4f6fa;
+  --surface:#fff;
+  --card:#fff;
+  --panel:#f8fafc;
+  --border:#dce2ea;
+  --border2:#c3ccd8;
+  --text:#172033;
+  --sub:#475569;
+  --muted:#64748b;
+  --faint:#e9eef5;
+  --blue:#174ea6;
+  --blue-l:#eaf1ff;
+  --blue-b:#bfd2ff;
+  --shadow:0 2px 10px rgba(15,23,42,.06);
+  --shadow-md:0 8px 24px rgba(15,23,42,.1);
+  --shadow-lg:0 18px 48px rgba(15,23,42,.18);
+}
+body{background:var(--bg);line-height:1.55}
+body.dark-mode{
+  --bg:#111827;
+  --surface:#1f2937;
+  --card:#1f2937;
+  --panel:#273449;
+  --border:#39475c;
+  --border2:#52627a;
+  --text:#f1f5f9;
+  --sub:#d0d9e6;
+  --muted:#aab8ca;
+  --faint:#344258;
+  --blue:#8db4ff;
+  --blue-l:#24385a;
+  --blue-b:#45669d;
+}
+.header,.stats-bar,.tabs-bar,.person-block,.deal-card,.modal-box,.login-card,.sidebar,
+.stat-chip,.stat-tile,.pmt-item{
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+.header{background:var(--surface)}
+.person-block,.deal-card,.modal-box,.login-card,.sidebar{background:var(--surface)!important}
+.deal-card{background:var(--panel)!important}
+.deal-card.is-late{background:var(--red-l)!important}
+.deal-card.is-done{background:var(--green-l)!important}
+.stat-chip,.stat-tile,.pmt-item{background:var(--panel)!important}
+.btn-ghost{background:var(--panel);color:var(--text)}
+.search-input{background:var(--panel)!important}
+.stat-chip-label,.sort-label,.empty-sub,.field-hint{color:var(--muted)}
+.deal-name,.modal-title,.empty-title,.sidebar-item{color:var(--text)}
+.stat-val,.deal-prog-labels,.deal-notes-box,.pmt-note{color:var(--sub)}
+.sync-status{font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
+.sync-status[data-state="saved"]{color:var(--green)}
+.sync-status[data-state="error"]{color:var(--red)}
+.data-error-banner{position:sticky;top:62px;z-index:350;display:flex;align-items:center;justify-content:center;gap:12px;padding:12px;background:var(--red-l);border-bottom:1px solid var(--red-b);color:var(--red);font-weight:700;font-size:13px}
+.period-filter{margin:0 0 0 auto;min-width:170px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:600 12px 'Tajawal',sans-serif}
+.tag-filter{min-width:140px}
+.deal-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.deal-tag{padding:2px 8px;border-radius:99px;background:var(--blue-l);color:var(--blue);font-size:10px;font-weight:700}
+.section-heading{font-size:14px;margin:18px 0 8px;color:var(--text)}
+.tab,.sort-btn,.btn,.btn-header,.btn-logout,.sidebar-item,.sidebar-quick-btn,.modal-close{min-height:40px}
+.modal-close{width:36px;height:36px}
+.person-head,.deal-row{min-height:64px}
+.deal-name{font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.deal-prog-labels{font-size:11px;gap:8px}
+.stat-lbl{font-size:11px;color:var(--muted)}
+.stat-val{font-size:13px;color:var(--text)}
+.inp,.fsel,.date-picker select{min-height:44px;background:var(--surface);color:var(--text)}
+.btn:focus-visible,.btn-header:focus-visible,.btn-logout:focus-visible,.tab:focus-visible,
+.sort-btn:focus-visible,.sidebar-item:focus-visible,.modal-close:focus-visible,
+.search-clear:focus-visible,.person-head:focus-visible,.deal-row:focus-visible,
+input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:3px solid #f59e0b;
+  outline-offset:2px;
+}
+.settings-box{max-width:560px}
+.settings-card{border:1px solid var(--border);border-radius:14px;background:var(--panel);padding:16px;margin-bottom:12px}
+.settings-card h3{font-size:14px;margin-bottom:10px;color:var(--text)}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid var(--border);font-size:13px;font-weight:600;color:var(--text)}
+.setting-row input[type="checkbox"]{width:20px;height:20px;accent-color:var(--blue);flex:0 0 auto}
+.setting-select{width:auto;min-width:120px;padding:7px 10px}
+.settings-note,.info-content{font-size:13px;line-height:1.8;color:var(--sub)}
+.info-content ul{padding-right:20px}
+.info-content li{margin:5px 0}
+.dashboard-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.dashboard-filters label{font-size:12px;font-weight:700;color:var(--sub)}
+.dashboard-filters select{min-height:40px;min-width:140px;padding:7px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);font:600 12px 'Tajawal',sans-serif}
+.dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:16px}
+.dashboard-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center}
+.dashboard-card-label{font-size:12px;color:var(--muted)}
+.dashboard-card-value{font-size:18px;font-weight:900;color:var(--text);overflow-wrap:anywhere}
+.report-chart{display:flex;align-items:flex-end;gap:8px;min-height:150px;padding:12px 6px;border-bottom:1px solid var(--border)}
+.report-month{flex:1;min-width:28px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:140px;font-size:10px;color:var(--muted)}
+.report-bar{width:min(28px,80%);min-height:3px;background:var(--blue);border-radius:6px 6px 0 0}
+.report-list{border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.report-row{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text)}
+.report-row:last-child{border-bottom:0}
+.receipt-print{display:none}
+.person-head[role="button"],.deal-row[role="button"]{cursor:pointer}
+@media(max-width:640px){
+  .header-inner{gap:6px}
+  .header-actions{gap:4px}
+  .sync-status{display:none}
+  .header-actions .btn-header{padding:7px 9px}
+  .header-actions .btn-text{display:none}
+  .period-filter{width:100%;margin:0 0 8px}
+  .tag-filter{min-width:0}
+  .tabs-inner{gap:2px}
+  .stats-inner{gap:7px}
+  .stat-chip{min-width:82px;padding:8px 7px}
+  .stat-chip-label{font-size:11px}
+  .stat-chip-val{font-size:13px}
+  .content{padding:14px 10px}
+  .person-block{border-radius:14px;margin-bottom:12px}
+  .person-head{gap:8px}
+  .deal-row{align-items:flex-start;padding:12px 10px;gap:8px}
+  .deal-right{max-width:100px}
+  .deal-rem{font-size:12px;white-space:normal;text-align:left}
+  .deal-prog-labels{flex-direction:column;gap:2px}
+  .modal-overlay{padding:8px}
+  .modal-box{padding:16px;border-radius:16px;max-height:96dvh}
+  .field-row{grid-template-columns:1fr}
+  .report-month{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+@media print{
+  body *{visibility:hidden!important}
+  .receipt-print,.receipt-print *{visibility:visible!important}
+  .receipt-print{display:block!important;position:absolute;inset:0;padding:24px;color:#111;background:#fff;font:14px/1.7 sans-serif}
+  body.print-dashboard #modalDashboard,
+  body.print-dashboard #modalDashboard *{visibility:visible!important}
+  body.print-dashboard #modalDashboard{position:absolute;inset:0;display:block!important;background:#fff;padding:0}
+  body.print-dashboard #modalDashboard .modal-box{position:static;max-width:none;max-height:none;overflow:visible;box-shadow:none;border:0}
+  body.print-dashboard #modalDashboard .modal-head .modal-close,
+  body.print-dashboard #modalDashboard .dashboard-filters button{display:none!important}
+}
+body.dark-mode [style*="color:#1a1a1a"],
+body.dark-mode [style*="color: #1a1a1a"]{color:var(--text)!important}
 .danger-btn:hover{background:var(--red-l) !important}
+.form-section-heading{margin:18px 0 10px;padding-bottom:7px;border-bottom:1px solid var(--border);font-size:13px;font-weight:800;color:var(--text)}
+.form-section-heading:first-of-type{margin-top:4px}
