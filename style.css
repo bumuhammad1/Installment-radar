@@ -660,6 +660,27 @@ textarea.inp{resize:vertical;min-height:58px}
   .sort-bar{max-width:100% !important;padding:12px 50px 0 !important}
 }
 
+.profit-calculator-box{max-width:760px}
+.profit-calculator-help{font-size:12px;color:var(--muted);line-height:1.7;margin:-8px 0 16px}
+.profit-partners-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 8px}
+.profit-partner-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border)}
+.profit-partner-row .field{margin:0}
+.profit-remainder-option{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:11px;white-space:nowrap;cursor:pointer}
+.profit-remainder-option input{accent-color:var(--blue)}
+.profit-remove-partner{width:34px;height:34px;border:1px solid var(--red-b);border-radius:9px;background:var(--red-l);color:var(--red);cursor:pointer}
+.profit-calc-status{margin-top:12px;padding:9px 11px;border:1px solid var(--green-b);border-radius:10px;background:var(--green-l);color:var(--green);font-size:12px;font-weight:700}
+.profit-calc-status:empty{display:none}
+.profit-calc-status.is-error{border-color:var(--amber-b);background:var(--amber-l);color:var(--amber)}
+.profit-calc-results{margin-top:12px}
+.profit-result-heading{font-size:13px;font-weight:800;margin-bottom:8px}
+.profit-result-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 11px;border:1px solid var(--border);border-radius:10px;background:var(--panel);margin-bottom:6px}
+.profit-result-row>div:first-child,.profit-result-values{display:flex;flex-direction:column;gap:3px}
+.profit-result-row strong{font-size:12px}
+.profit-result-row small{font-size:10px;color:var(--muted)}
+.profit-result-values{text-align:left;white-space:nowrap}
+.profit-result-total{display:flex;justify-content:space-between;gap:12px;padding:8px 2px;font-size:12px}
+.profit-result-total:last-child{border-top:1px solid var(--border);font-weight:800}
+
 /* ========== إشعار احترافي من الأعلى ========== */
 #alertOverlay{
   position:fixed;
@@ -933,6 +954,11 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{
 .receipt-print{display:none}
 .person-head[role="button"],.deal-row[role="button"]{cursor:pointer}
 @media(max-width:640px){
+  .profit-partner-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px}
+  .profit-remainder-option{grid-column:1/3;grid-row:2;white-space:normal}
+  .profit-remove-partner{grid-column:3;grid-row:1}
+  .profit-result-row{align-items:flex-start}
+  .profit-result-values{font-size:11px}
   .header-inner{gap:6px}
   .header-actions{gap:4px}
   .sync-status{display:none}

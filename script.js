@@ -431,6 +431,155 @@ window.togglePartnerFields = function() {
   previewDeal();
 };
 
+function moneyInputToCents(input) {
+  const raw = input.value.trim();
+  if(!raw) return null;
+  const amount = Number(raw);
+  if(!Number.isFinite(amount) || amount < 0 || amount > Number.MAX_SAFE_INTEGER / 100) return NaN;
+  const cents = Math.round(amount * 100);
+  return Number.isSafeInteger(cents) ? cents : NaN;
+}
+
+function allocateProRataProfitCents(partners, profitCents, capitalCents) {
+  const allocations = partners.map((partner, index) => {
+    const weightedProfit = BigInt(profitCents) * BigInt(partner.amountCents);
+    return {
+      ...partner,
+      index,
+      profitCents: Number(weightedProfit / BigInt(capitalCents)),
+      remainder: weightedProfit % BigInt(capitalCents)
+    };
+  });
+  const undistributedCents = profitCents - allocations.reduce((sum, partner) => sum + partner.profitCents, 0);
+  const remainderOrder = [...allocations].sort((a, b) => a.remainder === b.remainder ? a.index - b.index : (a.remainder > b.remainder ? -1 : 1));
+  for(let i = 0; i < undistributedCents; i++) remainderOrder[i % remainderOrder.length].profitCents++;
+  return allocations;
+}
+
+let profitPartnerRowId = 0;
+function profitCalculatorPartnerTemplate(index) {
+  return `
+    <div class="profit-partner-row" data-profit-partner>
+      <div class="field">
+        <div class="field-lbl-row"><label class="field-lbl" for="profitPartnerName${index}">اسم الشريك</label></div>
+        <input class="inp profit-partner-name" id="profitPartnerName${index}" placeholder="اسم الشريك..." oninput="updateProfitCalculator()"/>
+      </div>
+      <div class="field">
+        <div class="field-lbl-row"><label class="field-lbl" for="profitPartnerAmount${index}">المساهمة (ر.ق)</label></div>
+        <input class="inp profit-partner-amount" id="profitPartnerAmount${index}" type="number" min="0" step="0.01" placeholder="0.00" oninput="updateProfitCalculator()"/>
+      </div>
+      <label class="profit-remainder-option"><input class="profit-partner-remainder" type="checkbox" onchange="toggleProfitRemainder(this)"/> احسب المبلغ المتبقي لهذا الشريك</label>
+      <button type="button" class="profit-remove-partner" onclick="removeProfitPartnerRow(this)" aria-label="حذف الشريك"><i class="fa-solid fa-trash"></i></button>
+    </div>`;
+}
+
+function addProfitPartnerRow() {
+  const container = document.getElementById('profitCalcPartners');
+  container.insertAdjacentHTML('beforeend', profitCalculatorPartnerTemplate(++profitPartnerRowId));
+  updateProfitCalculator();
+}
+
+function removeProfitPartnerRow(button) {
+  button.closest('[data-profit-partner]').remove();
+  updateProfitCalculator();
+}
+
+function toggleProfitRemainder(checkbox) {
+  document.querySelectorAll('.profit-partner-remainder').forEach(item => {
+    if(item !== checkbox && checkbox.checked && item.checked) {
+      item.checked = false;
+      const previousAmount = item.closest('[data-profit-partner]').querySelector('.profit-partner-amount');
+      previousAmount.readOnly = false;
+      previousAmount.value = '';
+      previousAmount.classList.remove('inp-ro');
+    }
+  });
+  const row = checkbox.closest('[data-profit-partner]');
+  const amount = row.querySelector('.profit-partner-amount');
+  amount.readOnly = checkbox.checked;
+  amount.classList.toggle('inp-ro', checkbox.checked);
+  updateProfitCalculator();
+}
+
+function openProfitCalculator() {
+  document.getElementById('profitCalcCost').value = '';
+  document.getElementById('profitCalcProfit').value = '';
+  document.getElementById('profitCalcPartners').innerHTML = '';
+  addProfitPartnerRow();
+  openModal('modalProfitCalculator');
+}
+
+function updateProfitCalculator() {
+  const status = document.getElementById('profitCalcStatus');
+  const results = document.getElementById('profitCalcResults');
+  const costCents = moneyInputToCents(document.getElementById('profitCalcCost'));
+  const profitCents = moneyInputToCents(document.getElementById('profitCalcProfit'));
+  const rows = [...document.querySelectorAll('#profitCalcPartners [data-profit-partner]')];
+  const autoRow = rows.find(row => row.querySelector('.profit-partner-remainder').checked);
+  const partners = [];
+  let validationMessage = '';
+
+  if(Number.isNaN(costCents) || costCents === null || costCents <= 0) validationMessage = 'أدخل تكلفة إجمالية صحيحة أكبر من صفر.';
+  else if(Number.isNaN(profitCents) || profitCents === null) validationMessage = 'أدخل إجمالي ربح صحيحاً (يمكن أن يكون صفراً).';
+
+  let fixedTotalCents = 0;
+  rows.forEach(row => {
+    const name = row.querySelector('.profit-partner-name').value.trim();
+    const amountInput = row.querySelector('.profit-partner-amount');
+    const isRemainder = row.querySelector('.profit-partner-remainder').checked;
+    const enteredCents = isRemainder ? 0 : moneyInputToCents(amountInput);
+    if(!name && !amountInput.value.trim() && !isRemainder) return;
+    if(!name) validationMessage ||= 'أدخل اسم كل شريك لديه مساهمة.';
+    if(!isRemainder && (Number.isNaN(enteredCents) || enteredCents === null)) validationMessage ||= 'أدخل مبلغاً صحيحاً لكل شريك.';
+    if(!isRemainder && Number.isSafeInteger(enteredCents)) {
+      fixedTotalCents += enteredCents;
+      if(!Number.isSafeInteger(fixedTotalCents)) validationMessage ||= 'إجمالي المساهمات أكبر من النطاق المدعوم.';
+    }
+    partners.push({ name, amountCents: enteredCents, isRemainder });
+  });
+
+  if(costCents !== null && Number.isSafeInteger(costCents) && fixedTotalCents > costCents) {
+    validationMessage = 'مجموع مساهمات الشركاء يتجاوز التكلفة الإجمالية.';
+  }
+
+  if(autoRow && costCents !== null && Number.isSafeInteger(costCents)) {
+    const remainderCents = costCents - fixedTotalCents;
+    const amountInput = autoRow.querySelector('.profit-partner-amount');
+    amountInput.value = remainderCents >= 0 ? (remainderCents / 100).toFixed(2) : '0.00';
+    const partner = partners.find(item => item.isRemainder);
+    if(partner) partner.amountCents = Math.max(0, remainderCents);
+  }
+
+  const totalContributionsCents = partners.reduce((sum, partner) => sum + (Number.isSafeInteger(partner.amountCents) ? partner.amountCents : 0), 0);
+  if(!Number.isSafeInteger(totalContributionsCents)) validationMessage ||= 'إجمالي المساهمات أكبر من النطاق المدعوم.';
+  if(!validationMessage && partners.length === 0) validationMessage = 'أضف شريكاً واحداً على الأقل.';
+  if(!validationMessage && partners.some(partner => !partner.name)) validationMessage = 'أدخل اسم كل شريك لديه مساهمة.';
+  if(!validationMessage && totalContributionsCents > costCents) validationMessage = 'مجموع مساهمات الشركاء يتجاوز التكلفة الإجمالية.';
+  if(!validationMessage && totalContributionsCents < costCents) {
+    validationMessage = `باقي ${fmtMoney((costCents - totalContributionsCents) / 100)} من التكلفة. أكمل توزيعه أو فعّل حساب المتبقي لشريك.`;
+  }
+
+  if(validationMessage) {
+    status.textContent = validationMessage;
+    status.classList.add('is-error');
+    results.innerHTML = '';
+    return;
+  }
+
+  status.textContent = `تم توزيع كامل رأس المال: ${fmtMoney(totalContributionsCents / 100)}`;
+  status.classList.remove('is-error');
+  const allocations = allocateProRataProfitCents(partners, profitCents, costCents);
+  results.innerHTML = `
+    <div class="profit-result-heading">التوزيع حسب مساهمة كل شريك</div>
+    ${allocations.map(partner => `
+      <div class="profit-result-row">
+        <div><strong>${escapeHTML(partner.name)}</strong><small>${fmtPct(partner.amountCents / costCents * 100)} من التكلفة · رأس المال ${fmtMoney(partner.amountCents / 100)}</small></div>
+        <div class="profit-result-values"><strong>الربح ${fmtMoney(partner.profitCents / 100)}</strong><small>المستحق ${fmtMoney((partner.amountCents + partner.profitCents) / 100)}</small></div>
+      </div>`).join('')}
+    <div class="profit-result-total"><span>إجمالي الأرباح الموزعة</span><strong>${fmtMoney(allocations.reduce((sum, partner) => sum + partner.profitCents, 0) / 100)}</strong></div>
+    <div class="profit-result-total"><span>إجمالي المستحق للشركاء</span><strong>${fmtMoney((totalContributionsCents + profitCents) / 100)}</strong></div>`;
+}
+
 function setDateSelects(prefix, date) { document.getElementById(prefix+'_d').value=date.getDate(); document.getElementById(prefix+'_m').value=date.getMonth()+1; document.getElementById(prefix+'_y').value=date.getFullYear(); const preview=document.getElementById(prefix+'_preview'); if(preview) preview.textContent=fmtDate(`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`); }
 function getDateFromSelects(prefix) { const d=document.getElementById(prefix+'_d').value; const m=document.getElementById(prefix+'_m').value; const y=document.getElementById(prefix+'_y').value; if(!d||!m||!y) return ''; return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
 function autoSetEndDate() { const from=getDateFromSelects('d_from'); const months=parseInt(document.getElementById('d_months').value,10); const start=parseISODate(from); if(start&&Number.isInteger(months)&&months>0){const day=start.getDate(); const end=new Date(start.getFullYear(),start.getMonth()+months,1); end.setDate(Math.min(day,new Date(end.getFullYear(),end.getMonth()+1,0).getDate())); setDateSelects('d_to',end); previewDeal();} }

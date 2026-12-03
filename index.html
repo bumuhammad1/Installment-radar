@@ -159,6 +159,7 @@
   </div>
   <div class="sidebar-menu" id="sec1" style="display:none">
     <button class="sidebar-item" onclick="closeSidebar(); openDashboard()"><span class="item-icon"><i class="fa-solid fa-chart-pie"></i></span><span class="item-label">لوحة التحكم</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); openProfitCalculator()"><span class="item-icon"><i class="fa-solid fa-scale-balanced"></i></span><span class="item-label">حاسبة توزيع الأرباح</span></button>
     <button class="sidebar-item" onclick="closeSidebar(); openAddPerson()"><span class="item-icon"><i class="fa-solid fa-user-plus"></i></span><span class="item-label">إضافة شخص</span><span class="item-badge">+</span></button>
     <button class="sidebar-item" onclick="closeSidebar(); showFavorites()"><span class="item-icon"><i class="fa-solid fa-star" style="color:#FFD700"></i></span><span class="item-label">المفضلة</span><span class="item-badge" id="cnt-fav">0</span></button>
   </div>
@@ -199,6 +200,33 @@
     <button class="sidebar-quick-btn" onclick="closeSidebar(); openAddPerson()" title="إضافة شخص"><i class="fa-solid fa-user-plus"></i></button>
     <button class="sidebar-quick-btn" onclick="closeSidebar(); exportData()" title="تصدير"><i class="fa-solid fa-file-export"></i></button>
     <button class="sidebar-quick-btn danger-btn" onclick="closeSidebar(); logout()" title="تسجيل الخروج"><i class="fa-solid fa-right-from-bracket"></i></button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalProfitCalculator" role="dialog" aria-modal="true" aria-labelledby="profitCalculatorTitle">
+  <div class="modal-box profit-calculator-box">
+    <div class="modal-head">
+      <span class="modal-title" id="profitCalculatorTitle"><i class="fa-solid fa-scale-balanced" style="margin-left:6px"></i>حاسبة توزيع الأرباح</span>
+      <button class="modal-close" onclick="closeModal('modalProfitCalculator')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <p class="profit-calculator-help">وزّع رأس المال بالكامل على الشركاء، وسيُحسب نصيب كل شريك من الربح تناسبياً مع مساهمته.</p>
+    <div class="field-row">
+      <div class="field">
+        <div class="field-lbl-row"><label class="field-lbl" for="profitCalcCost">التكلفة الإجمالية (ر.ق)</label></div>
+        <input class="inp" type="number" id="profitCalcCost" min="0.01" step="0.01" placeholder="0.00" oninput="updateProfitCalculator()"/>
+      </div>
+      <div class="field">
+        <div class="field-lbl-row"><label class="field-lbl" for="profitCalcProfit">إجمالي الربح (ر.ق)</label></div>
+        <input class="inp" type="number" id="profitCalcProfit" min="0" step="0.01" placeholder="0.00" oninput="updateProfitCalculator()"/>
+      </div>
+    </div>
+    <div class="profit-partners-head">
+      <span class="field-lbl">الشركاء ومساهماتهم</span>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="addProfitPartnerRow()"><i class="fa-solid fa-plus"></i> إضافة شريك</button>
+    </div>
+    <div id="profitCalcPartners"></div>
+    <div class="profit-calc-status" id="profitCalcStatus" role="status" aria-live="polite"></div>
+    <div class="profit-calc-results" id="profitCalcResults" aria-live="polite"></div>
   </div>
 </div>
 
