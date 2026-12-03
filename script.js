@@ -525,6 +525,7 @@ function openProfitCalculator() {
 }
 
 function updateProfitCalculator() {
+  const capitalStatus = document.getElementById('profitCalcCapitalStatus');
   const status = document.getElementById('profitCalcStatus');
   const results = document.getElementById('profitCalcResults');
   const costCents = moneyInputToCents(document.getElementById('profitCalcCost'));
@@ -533,6 +534,7 @@ function updateProfitCalculator() {
   const autoRow = rows.find(row => row.querySelector('.profit-partner-remainder').checked);
   const partners = [];
   let validationMessage = '';
+  let hasInvalidPartnerAmount = false;
 
   if(Number.isNaN(costCents) || costCents === null || costCents <= 0) validationMessage = 'أدخل تكلفة إجمالية صحيحة أكبر من صفر.';
   else if(Number.isNaN(profitCents) || profitCents === null) validationMessage = 'أدخل إجمالي ربح صحيحاً (يمكن أن يكون صفراً).';
@@ -545,7 +547,10 @@ function updateProfitCalculator() {
     const enteredCents = isRemainder ? 0 : moneyInputToCents(amountInput);
     if(!name && !amountInput.value.trim() && !isRemainder) return;
     if(!name) validationMessage ||= 'أدخل اسم كل شريك لديه مساهمة.';
-    if(!isRemainder && (Number.isNaN(enteredCents) || enteredCents === null)) validationMessage ||= 'أدخل مبلغاً صحيحاً لكل شريك.';
+    if(!isRemainder && (Number.isNaN(enteredCents) || enteredCents === null)) {
+      validationMessage ||= 'أدخل مبلغاً صحيحاً لكل شريك.';
+      hasInvalidPartnerAmount = true;
+    }
     if(!isRemainder && Number.isSafeInteger(enteredCents)) {
       fixedTotalCents += enteredCents;
       if(!Number.isSafeInteger(fixedTotalCents)) validationMessage ||= 'إجمالي المساهمات أكبر من النطاق المدعوم.';
@@ -567,6 +572,18 @@ function updateProfitCalculator() {
 
   const totalContributionsCents = partners.reduce((sum, partner) => sum + (Number.isSafeInteger(partner.amountCents) ? partner.amountCents : 0), 0);
   if(!Number.isSafeInteger(totalContributionsCents)) validationMessage ||= 'إجمالي المساهمات أكبر من النطاق المدعوم.';
+  capitalStatus.classList.remove('is-error');
+  if(Number.isNaN(costCents) || costCents === null || !Number.isSafeInteger(costCents) || costCents <= 0) {
+    capitalStatus.textContent = 'أدخل تكلفة إجمالية صحيحة لعرض المبلغ المتبقي.';
+  } else if(hasInvalidPartnerAmount || !Number.isSafeInteger(totalContributionsCents)) {
+    capitalStatus.textContent = 'أكمل مبالغ المساهمات أو صححها لعرض المبلغ المتبقي بدقة.';
+  } else if(totalContributionsCents > costCents) {
+    const excessCents = totalContributionsCents - costCents;
+    capitalStatus.textContent = `تحذير: تجاوزت المساهمات التكلفة بمقدار ${fmtMoney(excessCents / 100)}؛ المتبقي للتوزيع ${fmtMoney(-excessCents / 100)}.`;
+    capitalStatus.classList.add('is-error');
+  } else {
+    capitalStatus.textContent = `المبلغ المتبقي للتوزيع: ${fmtMoney((costCents - totalContributionsCents) / 100)}`;
+  }
   if(!validationMessage && partners.length === 0) validationMessage = 'أضف شريكاً واحداً على الأقل.';
   if(!validationMessage && partners.some(partner => !partner.name)) validationMessage = 'أدخل اسم كل شريك لديه مساهمة.';
   if(!validationMessage && totalContributionsCents > costCents) validationMessage = 'مجموع مساهمات الشركاء يتجاوز التكلفة الإجمالية.';

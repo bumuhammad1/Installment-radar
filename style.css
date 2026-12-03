@@ -674,7 +674,7 @@ textarea.inp{resize:vertical;min-height:58px}
 .profit-remove-partner{width:34px;height:34px;border:1px solid var(--red-b);border-radius:9px;background:var(--red-l);color:var(--red);cursor:pointer}
 .profit-calc-status{margin-top:12px;padding:9px 11px;border:1px solid var(--green-b);border-radius:10px;background:var(--green-l);color:var(--green);font-size:12px;font-weight:700}
 .profit-calc-status:empty{display:none}
-.profit-calc-status.is-error{border-color:var(--amber-b);background:var(--amber-l);color:var(--amber)}
+.profit-calc-status.is-error{border-color:var(--red-b);background:var(--red-l);color:var(--red)}
 .profit-calc-results{margin-top:12px}
 .profit-result-heading{font-size:13px;font-weight:800;margin-bottom:8px}
 .profit-result-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 11px;border:1px solid var(--border);border-radius:10px;background:var(--panel);margin-bottom:6px}
