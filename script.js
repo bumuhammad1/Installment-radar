@@ -88,18 +88,71 @@ function isDueWithinDays(deal, days) {
 }
 
 function calcPartnerShare(d) {
-  if(!d.hasPartner || !d.partnerType) return 0;
   const profit = Number(d.profit || 0) * Number(d.deviceCount || 1);
-  if(d.partnerType === 'half') return profit / 2;
-  else if(d.partnerType === 'amount') return Math.min(Number(d.partnerValue || 0), profit);
-  else if(d.partnerType === 'percent') return profit * (Number(d.partnerValue || 0) / 100);
-  return 0;
+  const capital = Number(d.devicePrice || 0) * Number(d.deviceCount || 1);
+  return Math.min(Math.max(0, calcPartnerProfitShares(normalizePartners(d), profit, capital)
+    .reduce((sum, item) => sum + item.share, 0)), Math.max(0, profit));
+}
+
+function calcPartnerProfitShares(partners, profit, capital) {
+  return partners.map(partner => {
+    let share = 0;
+    const contribution= Math.max(0,Number(partner.paid||0));
+    const value=Math.max(0,Number(partner.value||0));
+    if(partner.type === 'half') share = profit / 2;
+    else if(partner.type === 'amount') share = Math.min(value, profit);
+    else if(partner.type === 'percent') share = profit * (value / 100);
+    else if(partner.type === 'capital' && capital > 0) share = profit * (contribution / capital);
+    return { partner, share };
+  });
+}
+
+function allocatePartnerProfitShares(partners, profit, capital) {
+  const shares=calcPartnerProfitShares(partners,profit,capital);
+  const total=shares.reduce((sum,item)=>sum+item.share,0);
+  const available=Math.max(0,profit);
+  return total>available&&total>0
+    ? shares.map(item=>({...item,share:item.share*available/total}))
+    : shares;
+}
+
+function normalizePartners(d) {
+  if(Array.isArray(d?.partners)) {
+    const partners = d.partners.map(partner => ({
+      name: String(partner.name || '').trim(),
+      type: partner.type || 'percent',
+      value: Number(partner.value || 0),
+      paid: Number(partner.paid || 0)
+    })).filter(partner => partner.name || partner.type === 'percent' || partner.type === 'half');
+    if(partners.length > 0) return partners;
+  }
+  if(d?.hasPartner) {
+    return [{
+      name: String(d.partnerName || '').trim(),
+      type: d.partnerType || 'amount',
+      value: Number(d.partnerValue || 0),
+      paid: Number(d.partnerPaid || 0)
+    }];
+  }
+  return [];
 }
 
 function calcYourNetProfit(d) {
   const profitAll = Number(d.profit || 0) * Number(d.deviceCount || 1);
   const partnerShare = calcPartnerShare(d);
   return profitAll - partnerShare;
+}
+
+function calcSadaqaAmount(deal) {
+  return Math.max(0, calcYourNetProfit(deal) * 0.01);
+}
+
+function calcSadaqaPaid(deal) {
+  return (deal.sadaqaPayments || []).reduce((sum, payment) => sum + Math.max(0, Number(payment.amount) || 0), 0);
+}
+
+function calcSadaqaRemaining(deal) {
+  return Math.max(0, calcSadaqaAmount(deal) - calcSadaqaPaid(deal));
 }
 
 function monthsBetween(from, to) {
@@ -198,7 +251,7 @@ function getFiltered() {
     }
     if(tagFilter!=='all')deals=deals.filter(deal=>(deal.tags||[]).includes(tagFilter));
     const nameMatch = p.name.toLocaleLowerCase('ar').includes(q);
-    const dealMatch = deals.filter(d => [d.deviceName, d.phone, d.notes, d.partnerName, ...(d.tags||[])].some(value => String(value||'').toLocaleLowerCase('ar').includes(q)));
+    const dealMatch = deals.filter(d => [d.deviceName, d.phone, d.notes, ...normalizePartners(d).map(partner => partner.name), ...(d.tags||[])].some(value => String(value||'').toLocaleLowerCase('ar').includes(q)));
     if(q) { if(nameMatch) { if(deals.length === 0) return null; return {...p, deals}; } else { if(dealMatch.length === 0) return null; return {...p, deals: dealMatch}; } }
     if(activeTab !== 'all' && deals.length === 0) return null;
     return {...p, deals};
@@ -260,6 +313,80 @@ function togglePerson(pid) {
 }
 
 // ========== إدارة الصفقات ==========
+function partnerRowTemplate(partner = {}, index = 0) {
+  const type = partner.type || 'capital';
+  const value = Number(partner.value || 0);
+  const paid = Number(partner.paid || 0);
+  return `
+    <div class="partner-row" data-partner-row style="border-top:1px solid var(--amber-b);padding:10px 0">
+      <div class="field">
+        <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-user" style="margin-left:4px"></i>اسم الشريك ${index + 1}</span></div>
+        <input class="inp partner-name" placeholder="اسم الشريك..." value="${escapeHTML(partner.name || '')}"/>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="field">
+          <div class="field-lbl-row"><span class="field-lbl">نوع الحصة</span></div>
+          <select class="inp partner-type" onchange="togglePartnerRowValue(this); previewDeal()" style="appearance:menulist">
+            <option value="capital" ${type === 'capital' ? 'selected' : ''}>💹 حسب رأس المال</option>
+            <option value="percent" ${type === 'percent' ? 'selected' : ''}>📊 نسبة ربح يدوية</option>
+            <option value="amount" ${type === 'amount' ? 'selected' : ''}>💰 مبلغ ربح ثابت</option>
+            <option value="half" ${type === 'half' ? 'selected' : ''}>🤝 نصف الربح</option>
+          </select>
+        </div>
+        <div class="field partner-value-field" ${type === 'half' || type === 'capital' ? 'style="display:none"' : ''}>
+          <div class="field-lbl-row"><span class="field-lbl partner-value-label">${type === 'percent' ? 'النسبة (%)' : 'المبلغ (ر.ق)'}</span></div>
+          <input class="inp partner-value" type="number" min="0" step="0.01" value="${value}" oninput="previewDeal()"/>
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-money-bill-wave" style="margin-left:4px"></i>مساهمة الشريك في رأس المال (ر.ق)</span></div>
+        <input class="inp partner-paid" type="number" min="0" step="0.01" value="${paid}" oninput="previewDeal()"/>
+      </div>
+      <div class="partner-capital-preview" style="font-size:11px;color:#1E3A5F;margin:-4px 0 8px"></div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="removePartnerRow(this)" style="color:#DC2626;min-height:34px">
+        <i class="fa-solid fa-trash" style="margin-left:4px"></i> حذف الشريك
+      </button>
+    </div>`;
+}
+
+function getPartnerRowsData() {
+  return [...document.querySelectorAll('#partnerRows [data-partner-row]')].map(row => ({
+    name: row.querySelector('.partner-name').value.trim(),
+    type: row.querySelector('.partner-type').value,
+    value: Number(row.querySelector('.partner-value')?.value || 0),
+    paid: Number(row.querySelector('.partner-paid')?.value || 0)
+  }));
+}
+
+window.addPartnerRow = function(partner) {
+  const container = document.getElementById('partnerRows');
+  container.insertAdjacentHTML('beforeend', partnerRowTemplate(partner || {}, container.querySelectorAll('[data-partner-row]').length));
+  const row = container.lastElementChild;
+  row.querySelector('.partner-name').addEventListener('input', previewDeal);
+  previewDeal();
+};
+
+window.removePartnerRow = function(button) {
+  button.closest('[data-partner-row]').remove();
+  [...document.querySelectorAll('#partnerRows [data-partner-row]')].forEach((row, index) => {
+    const label = row.querySelector('.field-lbl');
+    if(label) label.innerHTML = `<i class="fa-solid fa-user" style="margin-left:4px"></i>اسم الشريك ${index + 1}`;
+  });
+  previewDeal();
+};
+
+window.togglePartnerRowValue = function(select) {
+  const row = select.closest('[data-partner-row]');
+  const field = row.querySelector('.partner-value-field');
+  const label = row.querySelector('.partner-value-label');
+  if(select.value === 'half' || select.value === 'capital') {
+    field.style.display = 'none';
+  } else {
+    field.style.display = 'block';
+    label.textContent = select.value === 'percent' ? 'النسبة (%)' : 'المبلغ (ر.ق)';
+  }
+};
+
 function openAddDeal(pid) {
   ctx = { mode:'add', pid };
   document.getElementById('dealModalTitle').textContent = 'إضافة صفقة جديدة';
@@ -270,8 +397,8 @@ function openAddDeal(pid) {
   document.getElementById('d_status').value='active'; document.getElementById('d_image').value='';
   document.getElementById('d_img_preview').style.display='none'; document.getElementById('d_img_section').style.display='none'; document.getElementById('d_img_size_warn').style.display='none';
   document.getElementById('d_hasPartner').checked=false; document.getElementById('partnerFields').style.display='none';
-  document.getElementById('d_partnerName').value=''; document.getElementById('d_partnerType').value='amount'; document.getElementById('d_partnerValue').value=''; document.getElementById('d_partnerPaid').value='';
-  document.getElementById('partnerValueLabel').textContent='💰 المبلغ (ر.ق)'; document.getElementById('partnerSharePreview').textContent=''; document.getElementById('partnerValueField').style.display='block';
+  document.getElementById('partnerRows').innerHTML='';
+  document.getElementById('partnerSharePreview').textContent='';
   ctx.currentImage=null;
   const today=new Date(); setDateSelects('d_from',today); const end=new Date(today); end.setMonth(end.getMonth()+1); setDateSelects('d_to',end);
   previewDeal(); openModal('modalDeal');
@@ -287,16 +414,22 @@ function openEditDeal(pid, did) {
   document.getElementById('d_check_amount').value=d.checkAmount||''; document.getElementById('d_status').value=d.status||'active'; document.getElementById('d_notes').value=d.notes||'';
   ctx.currentImage=d.image||null; document.getElementById('d_img_section').style.display=d.image?'block':'none'; document.getElementById('d_img_preview').style.display='none';
   document.getElementById('d_phone').value=d.phone||''; document.getElementById('d_tags').value=(d.tags||[]).join('، '); document.getElementById('d_img_size_warn').style.display='none'; document.getElementById('d_image').value='';
-  document.getElementById('d_hasPartner').checked=d.hasPartner||false; document.getElementById('partnerFields').style.display=d.hasPartner?'block':'none';
-  document.getElementById('d_partnerName').value=d.partnerName||''; document.getElementById('d_partnerType').value=d.partnerType||'amount';
-  document.getElementById('d_partnerValue').value=d.partnerValue||''; document.getElementById('d_partnerPaid').value=d.partnerPaid||'';
-  togglePartnerValueLabel();
+  const savedPartners=normalizePartners(d);
+  const hasSavedPartners=d.hasPartner||savedPartners.length>0;
+  document.getElementById('d_hasPartner').checked=hasSavedPartners; document.getElementById('partnerFields').style.display=hasSavedPartners?'block':'none';
+  document.getElementById('partnerRows').innerHTML='';
+  savedPartners.forEach(partner => addPartnerRow(partner));
+  if(d.hasPartner && savedPartners.length === 0) addPartnerRow();
   if(d.dateFrom) setDateSelects('d_from',new Date(d.dateFrom)); if(d.dateTo) setDateSelects('d_to',new Date(d.dateTo));
   previewDeal(); openModal('modalDeal');
 }
 
-window.togglePartnerFields = function() { const checked = document.getElementById('d_hasPartner').checked; document.getElementById('partnerFields').style.display = checked ? 'block' : 'none'; previewDeal(); };
-window.togglePartnerValueLabel = function() { const type = document.getElementById('d_partnerType').value; const label = document.getElementById('partnerValueLabel'); const valueField = document.getElementById('partnerValueField'); if(type === 'half') { valueField.style.display = 'none'; } else if(type === 'amount') { valueField.style.display = 'block'; label.textContent = '💰 المبلغ (ر.ق)'; } else if(type === 'percent') { valueField.style.display = 'block'; label.textContent = '📊 النسبة (%)'; } previewDeal(); };
+window.togglePartnerFields = function() {
+  const checked = document.getElementById('d_hasPartner').checked;
+  document.getElementById('partnerFields').style.display = checked ? 'block' : 'none';
+  if(checked && document.querySelectorAll('#partnerRows [data-partner-row]').length === 0) addPartnerRow();
+  previewDeal();
+};
 
 function setDateSelects(prefix, date) { document.getElementById(prefix+'_d').value=date.getDate(); document.getElementById(prefix+'_m').value=date.getMonth()+1; document.getElementById(prefix+'_y').value=date.getFullYear(); const preview=document.getElementById(prefix+'_preview'); if(preview) preview.textContent=fmtDate(`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`); }
 function getDateFromSelects(prefix) { const d=document.getElementById(prefix+'_d').value; const m=document.getElementById(prefix+'_m').value; const y=document.getElementById(prefix+'_y').value; if(!d||!m||!y) return ''; return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
@@ -312,11 +445,28 @@ function previewDeal() {
   const installment=total/months; const monthlyProfit=profitAll/months;
   const roi=priceAll>0?(profitAll/priceAll)*100:0;
   const hasPartner=document.getElementById('d_hasPartner').checked;
-  const partnerType=document.getElementById('d_partnerType').value;
-  const partnerValue=Number(document.getElementById('d_partnerValue').value||0);
-  let partnerShare=0;
-  if(hasPartner){if(partnerType==='half')partnerShare=profitAll/2;else if(partnerType==='amount')partnerShare=Math.min(partnerValue,profitAll);else if(partnerType==='percent')partnerShare=profitAll*(partnerValue/100);}
+  const partnerRows = hasPartner ? getPartnerRowsData() : [];
+  const partnerShares = allocatePartnerProfitShares(partnerRows, profitAll, priceAll);
+  const partnerShare = Math.min(partnerShares.reduce((sum, item) => sum + item.share, 0), profitAll);
+  const requestedPartnerShare=calcPartnerProfitShares(partnerRows,profitAll,priceAll).reduce((sum,item)=>sum+item.share,0);
+  const partnersPaid = partnerRows.reduce((sum, partner) => sum + partner.paid, 0);
+  const partnersEntitled = partnersPaid + partnerShare;
+  const ownerCapital = Math.max(0, priceAll - partnersPaid);
   const netYourProfit=profitAll-partnerShare; const sadaqa=netYourProfit*0.01;
+  const editingDeal=ctx.mode==='edit'?findDealById(ctx.did):null;
+  const paidSadaqa=editingDeal?calcSadaqaPaid(editingDeal):0;
+  const remainingSadaqa=Math.max(0,sadaqa-paidSadaqa);
+  const sadaqaStatus=sadaqa<=0?'غير مستحقة':remainingSadaqa<=0?'مدفوعة بالكامل':paidSadaqa>0?'مدفوعة جزئيًا':'غير مدفوعة';
+  partnerShares.forEach(({partner, share}, index) => {
+    const row = document.querySelectorAll('#partnerRows [data-partner-row]')[index];
+    if(!row) return;
+    const capitalShare = priceAll > 0 ? partner.paid / priceAll * 100 : 0;
+    const rate = partner.type === 'capital' ? capitalShare : partner.type === 'percent' ? partner.value : null;
+    const preview = row.querySelector('.partner-capital-preview');
+    if(preview) preview.textContent = partner.type === 'capital'
+      ? `نسبة المشاركة: ${fmtPct(capitalShare)} · الربح المتوقع: ${fmtMoney(share)}`
+      : `مساهمة: ${fmtMoney(partner.paid)}${rate === null ? '' : ` · نسبة الربح: ${fmtPct(rate)}`} · الربح المتوقع: ${fmtMoney(share)}`;
+  });
   const dPriceAll=document.getElementById('d_price_all'); const dProfitAll=document.getElementById('d_profit_all'); const dCheckAmt=document.getElementById('d_check_amount');
   if(dPriceAll)dPriceAll.value=priceAll.toFixed(2); if(dProfitAll)dProfitAll.value=profitAll.toFixed(2); if(dCheckAmt)dCheckAmt.value=total.toFixed(2);
   updatePreviewElement('pv_cost',fmtMoney(priceAll),'#1a1a1a');
@@ -327,10 +477,18 @@ function previewDeal() {
   updatePreviewElement('pv_pct',fmtMoney(monthlyProfit),'#1a1a1a');
   updatePreviewElement('pv_expire',to?fmtDate(to):'—','#1a1a1a');
   updatePreviewElement('pv_sadaqa',fmtMoney(sadaqa),'#059669');
+  updatePreviewElement('pv_sadaqa_status',sadaqaStatus);
   const pvPartner=document.getElementById('pv_partner'); const pvPartnerVal=document.getElementById('pv_partner_val');
-  if(pvPartner&&pvPartnerVal){if(hasPartner&&partnerShare>0){pvPartner.style.display='flex';pvPartnerVal.textContent=fmtMoney(partnerShare);}else{pvPartner.style.display='none';}}
+  if(pvPartner&&pvPartnerVal){if(hasPartner&&(partnerShare>0||partnersPaid>0)){pvPartner.style.display='flex';pvPartnerVal.textContent=fmtMoney(partnersEntitled);}else{pvPartner.style.display='none';}}
   const partnerPreview=document.getElementById('partnerSharePreview');
-  if(partnerPreview){if(hasPartner&&partnerShare>0){partnerPreview.textContent=`💼 نصيب الشريك: ${fmtMoney(partnerShare)} | الصدقة: ${fmtMoney(sadaqa)}`;}else{partnerPreview.textContent='';}}
+  if(partnerPreview){
+    if(hasPartner && partnerRows.length){
+      const warnings=[];
+      if(partnerRows.some(partner=>partner.type==='capital')&&partnersPaid>priceAll+0.01)warnings.push('مجموع مساهماتهم يتجاوز رأس مال الصفقة');
+      if(requestedPartnerShare>profitAll+0.01)warnings.push('مجموع حصص الربح يتجاوز ربح الصفقة');
+      partnerPreview.textContent=`💼 رأس مال الشركاء: ${fmtMoney(partnersPaid)} | مساهمتك المقدرة: ${fmtMoney(ownerCapital)} | أرباحهم: ${fmtMoney(partnerShare)} | ربحك: ${fmtMoney(netYourProfit)} | الصدقة: ${fmtMoney(sadaqa)}${warnings.length?` ⚠ ${warnings.join(' · ')}`:''}`;
+    }else{partnerPreview.textContent='';}
+  }
   const fromPrev=document.getElementById('d_from_preview'); const toPrev=document.getElementById('d_to_preview');
   if(fromPrev)fromPrev.textContent=from?fmtDate(from):''; if(toPrev)toPrev.textContent=to?fmtDate(to):'';
 }
@@ -357,9 +515,8 @@ function saveDeal() {
   const checkAmount=parseFloat(document.getElementById('d_check_amount').value)||(price*count+profit);
   const status=document.getElementById('d_status').value; const notes=document.getElementById('d_notes').value.trim();
   const image=ctx.currentImage||null; const phone=document.getElementById('d_phone')?.value?.trim()||'';
-  const hasPartner=document.getElementById('d_hasPartner').checked; const partnerName=document.getElementById('d_partnerName').value.trim();
-  const partnerType=document.getElementById('d_partnerType').value; const partnerValue=Number(document.getElementById('d_partnerValue').value||0);
-  const partnerPaid=Number(document.getElementById('d_partnerPaid').value||0);
+  const hasPartner=document.getElementById('d_hasPartner').checked;
+  const partners=hasPartner ? getPartnerRowsData() : [];
   const tags=[...new Set(document.getElementById('d_tags').value.split(/[،,]/).map(tag=>tag.trim().slice(0,40)).filter(Boolean))].slice(0,12);
   const phoneDigits = phone.replace(/[\s()+-]/g, '');
   if(!name) { showToast('أدخل اسم العميل أو الجهاز', 'error'); document.getElementById('d_name').focus(); return; }
@@ -367,8 +524,24 @@ function saveDeal() {
   if(!Number.isInteger(count) || count < 1 || !Number.isInteger(months) || months < 1) { showToast('عدد الأجهزة والمدة يجب أن يكونا رقمين صحيحين أكبر من صفر', 'error'); return; }
   if(!parseISODate(dateFrom) || !parseISODate(dateTo) || parseISODate(dateTo) < parseISODate(dateFrom)) { showToast('تحقق من تاريخ بداية الصفقة ونهايتها', 'error'); return; }
   if(phone && (!/^\+?[\d\s()-]{7,20}$/.test(phone) || phoneDigits.length < 7 || phoneDigits.length > 15)) { showToast('تحقق من رقم واتساب', 'error'); document.getElementById('d_phone').focus(); return; }
-  if(!Number.isFinite(partnerPaid) || partnerPaid < 0 || !Number.isFinite(partnerValue) || partnerValue < 0 || (hasPartner && partnerType==='percent' && partnerValue > 100)) { showToast('تحقق من بيانات حصة الشريك', 'error'); return; }
-  const deal={id:ctx.mode==='edit'?ctx.did:genId(),deviceName:name,deviceCount:count,devicePrice:price,profit,dateFrom,dateTo,months,checkAmount,status,notes,image,phone,tags,hasPartner,partnerName,partnerType,partnerValue,partnerPaid,payments:ctx.mode==='edit'?(persons.find(x=>x.id===ctx.pid).deals.find(x=>x.id===ctx.did).payments||[]):[]};
+  if(hasPartner) {
+    if(partners.length === 0) { showToast('أضف شريكًا واحدًا على الأقل', 'error'); return; }
+    for(const partner of partners) {
+      if(!partner.name) { showToast('أدخل اسم كل شريك', 'error'); return; }
+      if(!Number.isFinite(partner.value) || partner.value < 0 || !Number.isFinite(partner.paid) || partner.paid < 0) { showToast('تحقق من مبالغ ونسب الشركاء', 'error'); return; }
+      if(partner.type === 'capital' && partner.paid <= 0) { showToast('أدخل مساهمة رأس المال لكل شريك يعتمد على رأس المال', 'error'); return; }
+      if(partner.type === 'percent' && partner.value > 100) { showToast('نسبة الشريك لا يمكن أن تزيد عن 100%', 'error'); return; }
+    }
+    const totalCapitalContributions = partners.reduce((sum, partner) => sum + partner.paid, 0);
+    if(partners.some(partner => partner.type === 'capital') && totalCapitalContributions > price * count + 0.01) {
+      showToast('مجموع مساهمات الشركاء لا يمكن أن يتجاوز رأس مال الصفقة', 'error');
+      return;
+    }
+    const totalPartnerProfit = calcPartnerProfitShares(partners, profit * count, price * count).reduce((sum, item) => sum + item.share, 0);
+    if(totalPartnerProfit > profit * count + 0.01) { showToast('مجموع أرباح الشركاء لا يمكن أن يتجاوز ربح الصفقة', 'error'); return; }
+  }
+  const existingDeal=ctx.mode==='edit'?persons.find(x=>x.id===ctx.pid).deals.find(x=>x.id===ctx.did):null;
+  const deal={...(existingDeal||{}),id:ctx.mode==='edit'?ctx.did:genId(),deviceName:name,deviceCount:count,devicePrice:price,profit,dateFrom,dateTo,months,checkAmount,status,notes,image,phone,tags,hasPartner,partners,payments:existingDeal?.payments||[],sadaqaPayments:existingDeal?.sadaqaPayments||[]};
   const p=persons.find(x=>x.id===ctx.pid);
   if(ctx.mode==='add'){p.deals.push(deal);showToast('تمت إضافة الصفقة بنجاح','success',3000,'<i class="fa-solid fa-file-circle-plus"></i>');}
   else{const idx=p.deals.findIndex(x=>x.id===ctx.did);p.deals[idx]=deal;showToast('تم تعديل الصفقة بنجاح','success',3000,'<i class="fa-solid fa-file-pen"></i>');}
@@ -450,7 +623,22 @@ function toggleDeal(uid){
   }
 }
 
-window.togglePartnerCard = function(uid){const card=document.getElementById('partnerCard_'+uid);const btnText=document.getElementById('partnerBtnText_'+uid);const chev=document.getElementById('partnerChev_'+uid);if(card.style.display==='none'||card.style.display===''){card.style.display='block';if(btnText)btnText.textContent='إخفاء الشريك';if(chev)chev.style.transform='rotate(180deg)';}else{card.style.display='none';if(btnText)btnText.textContent='إظهار الشريك';if(chev)chev.style.transform='rotate(0deg)';}};
+window.togglePartnerCard = function(uid){
+  const card=document.getElementById('partnerCard_'+uid);
+  const btnText=document.getElementById('partnerBtnText_'+uid);
+  const chev=document.getElementById('partnerChev_'+uid);
+  const deal=findDealById(uid);
+  const count=normalizePartners(deal||{}).length;
+  if(card.style.display==='none'||card.style.display===''){
+    card.style.display='block';
+    if(btnText)btnText.textContent=`إخفاء الشركاء (${count})`;
+    if(chev)chev.style.transform='rotate(180deg)';
+  }else{
+    card.style.display='none';
+    if(btnText)btnText.textContent=`إظهار الشركاء (${count})`;
+    if(chev)chev.style.transform='rotate(0deg)';
+  }
+};
 
 // ========== عرض البطاقات ==========
 function renderDealCard(deal, ci, pid, pci) {
@@ -478,8 +666,26 @@ function renderDealCard(deal, ci, pid, pci) {
   const partnerShare = calcPartnerShare(deal);
   const netProfit = profitAll - partnerShare;
   const sadaqa = netProfit * 0.01;
-  const partnerPaidAmount = Number(deal.partnerPaid || 0);
+  const partners = normalizePartners(deal);
+  const hasPartners = deal.hasPartner || partners.length > 0;
+  const partnerPaidAmount = partners.reduce((sum, partner) => sum + partner.paid, 0);
   const partnerTotal = partnerPaidAmount + partnerShare;
+  const partnerShareDetails = allocatePartnerProfitShares(partners, profitAll, priceAll);
+  const ownerCapital = Math.max(0, priceAll - partnerPaidAmount);
+  const sadaqaPaid = calcSadaqaPaid(deal);
+  const sadaqaRemaining = calcSadaqaRemaining(deal);
+  const sadaqaStatus = sadaqaRemaining <= 0 ? 'مدفوعة بالكامل' : sadaqaPaid > 0 ? 'مدفوعة جزئيًا' : 'غير مدفوعة';
+  const sadaqaStatusColor = sadaqaRemaining <= 0 ? '#059669' : sadaqaPaid > 0 ? '#D97706' : '#DC2626';
+  const sadaqaBadge = sadaqa > 0 ? `<span class="status-badge" style="background:${sadaqaStatusColor}15;color:${sadaqaStatusColor};border:1px solid ${sadaqaStatusColor}40">🤲 ${sadaqaStatus}</span>` : '';
+  const charityHtml = sadaqa > 0 ? `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:rgba(5,150,105,0.06);border:1px solid rgba(5,150,105,0.18);border-radius:10px;padding:10px;margin-bottom:10px">
+      <div>
+        <strong style="font-size:12px;color:#5c3d2e"><i class="fa-solid fa-hand-holding-heart" style="margin-left:4px;color:#059669"></i>الصدقة: ${sadaqaStatus}</strong>
+        <div style="font-size:11px;color:#64748B;margin-top:3px">المستحق ${fmtMoney(sadaqa)} · المدفوع ${fmtMoney(sadaqaPaid)} · المتبقي ${fmtMoney(sadaqaRemaining)}</div>
+      </div>
+      ${sadaqaRemaining > 0 ? `<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); markSadaqaPaid('${escapeHTML(uid)}')" style="color:#059669;border-color:rgba(5,150,105,.3)!important">تسجيل دفع المتبقي</button>` : ''}
+      <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); openSadaqaDetails()" style="color:#5c3d2e">سجل الصدقة</button>
+    </div>` : '';
 
   const statusBadge = done
     ? `<span class="status-badge sb-done">✓ مكتمل</span>`
@@ -516,41 +722,52 @@ function renderDealCard(deal, ci, pid, pci) {
     ['العدد',         fmtNum(cnt),         '#1a1a1a'],
   ].map(([l,v,c]) => `<div class="stat-tile" style="border:1px solid rgba(26,26,26,0.15)"><div class="stat-lbl">${l}</div><div class="stat-val" style="color:${c}">${v}</div></div>`).join('');
 
-  const partnerHtml = deal.hasPartner ? `
+  const partnerRowsHtml = partnerShareDetails.map(({partner, share: partnerShareForPartner}) => {
+    const partnerEntitlement = partner.paid + partnerShareForPartner;
+    const capitalPercent = priceAll > 0 ? partner.paid / priceAll * 100 : 0;
+    const partnerDescription = partner.type === 'half'
+      ? 'نصف الربح'
+      : partner.type === 'amount'
+      ? `مبلغ ربح ثابت ${fmtMoney(partner.value)}`
+      : partner.type === 'capital'
+      ? `حسب رأس المال · ${fmtPct(capitalPercent)}`
+      : `نسبة ربح ${fmtPct(partner.value)}`;
+    return `
+      <div style="background:rgba(255,255,255,0.55);border:1px solid rgba(30,58,95,0.15);border-radius:10px;padding:10px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <strong style="color:#1E3A5F">${escapeHTML(partner.name || 'شريك')}</strong>
+          <span style="font-size:10px;color:#5c3d2e">${partnerDescription}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center">
+          <div><div style="font-size:9px;color:#64748B">مساهمته</div><strong style="color:#1E3A5F">${fmtMoney(partner.paid)}</strong></div>
+          <div><div style="font-size:9px;color:#64748B">نصيبه من الربح</div><strong style="color:#1E3A5F">${fmtMoney(partnerShareForPartner)}</strong></div>
+          <div><div style="font-size:9px;color:#64748B">رأس المال + الربح</div><strong style="color:#1E3A5F">${fmtMoney(partnerEntitlement)}</strong></div>
+        </div>
+      </div>`;
+  }).join('');
+
+  const partnerHtml = hasPartners && partners.length ? `
 <div style="margin-bottom:10px">
   <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); togglePartnerCard('${uid}')" style="width:100%;justify-content:center;gap:6px;color:#1E3A5F;border:1px solid rgba(30,58,95,0.3)!important">
-    <i class="fa-solid fa-handshake"></i> <span id="partnerBtnText_${uid}">إظهار الشريك</span>
+    <i class="fa-solid fa-handshake"></i> <span id="partnerBtnText_${uid}">إظهار الشركاء (${partners.length})</span>
     <i class="fa-solid fa-chevron-down" id="partnerChev_${uid}" style="font-size:10px;transition:transform 0.2s"></i>
   </button>
   <div id="partnerCard_${uid}" style="display:none;background:rgba(30,58,95,0.05);border:1px solid rgba(30,58,95,0.2);border-radius:14px;padding:14px;margin-top:8px">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-      <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1E3A5F,#3B82F6);display:flex;align-items:center;justify-content:center;flex-shrink:0">
-        <i class="fa-solid fa-handshake" style="color:#fff;font-size:16px"></i>
-      </div>
-      <div style="flex:1">
-        <div style="font-weight:800;font-size:13px;color:#1E3A5F">${escapeHTML(deal.partnerName || 'شريك')}</div>
-        <div style="font-size:10px;color:#5c3d2e;margin-top:2px">
-          ${deal.partnerType === 'half' ? '💎 نصف الربح' : deal.partnerType === 'amount' ? '💰 مبلغ ثابت' : '📊 نسبة ' + deal.partnerValue + '%'}
-        </div>
-      </div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px;margin-bottom:8px">
-      <div style="background:rgba(255,255,255,0.5);border:1px solid rgba(30,58,95,0.15);border-radius:10px;padding:10px;text-align:center">
-        <div style="color:#1E3A5F;margin-bottom:3px"><i class="fa-solid fa-money-bill-wave" style="margin-left:3px;color:#1E3A5F"></i>دفع الشريك</div>
-        <div style="font-weight:700;color:#1E3A5F;font-size:14px;font-family:'Inter',sans-serif">${fmtMoney(partnerPaidAmount)}</div>
-      </div>
-      <div style="background:rgba(255,255,255,0.5);border:1px solid rgba(30,58,95,0.15);border-radius:10px;padding:10px;text-align:center">
-        <div style="color:#1E3A5F;margin-bottom:3px"><i class="fa-solid fa-chart-pie" style="margin-left:3px;color:#1E3A5F"></i>نصيبه من الربح</div>
-        <div style="font-weight:700;color:#1E3A5F;font-size:14px;font-family:'Inter',sans-serif">${fmtMoney(partnerShare)}</div>
-      </div>
-    </div>
+    ${partnerRowsHtml}
+    ${partners.some(partner => partner.type === 'capital') ? `<div style="font-size:11px;color:#1E3A5F;text-align:center;margin:0 0 10px">مساهمتك المقدرة في رأس المال: <strong>${fmtMoney(ownerCapital)}</strong></div>` : ''}
     <div style="background:rgba(5,150,105,0.08);border:1px solid rgba(5,150,105,0.2);border-radius:10px;padding:10px;text-align:center;margin-bottom:10px">
-      <div style="font-size:10px;color:#059669;margin-bottom:3px"><i class="fa-solid fa-briefcase" style="margin-left:3px;color:#059669"></i>صافي ربحك بعد خصم الشريك</div>
+      <div style="font-size:10px;color:#059669;margin-bottom:3px">صافي ربحك بعد خصم حصص الشركاء</div>
       <div style="font-weight:800;color:#059669;font-size:15px;font-family:'Inter',sans-serif">${fmtMoney(netProfit)}</div>
     </div>
-    <div style="background:linear-gradient(135deg,#1E3A5F,#3B82F6);color:#fff;border-radius:10px;padding:12px;text-align:center;font-weight:800;font-size:14px;box-shadow:0 4px 15px rgba(30,58,95,0.4)">
-      <span><i class="fa-solid fa-sack-dollar" style="margin-left:4px"></i>إجمالي مستحقات الشريك</span>
-      <div style="font-size:20px;margin-top:4px">${fmtMoney(partnerTotal)}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div style="background:linear-gradient(135deg,#1E3A5F,#3B82F6);color:#fff;border-radius:10px;padding:12px;text-align:center;font-weight:800">
+        <span style="font-size:10px">إجمالي ما أدخله الشركاء</span>
+        <div style="font-size:16px;margin-top:4px">${fmtMoney(partnerPaidAmount)}</div>
+      </div>
+      <div style="background:linear-gradient(135deg,#1E3A5F,#3B82F6);color:#fff;border-radius:10px;padding:12px;text-align:center;font-weight:800">
+        <span style="font-size:10px">إجمالي رأس المال + الأرباح</span>
+        <div style="font-size:16px;margin-top:4px">${fmtMoney(partnerTotal)}</div>
+      </div>
     </div>
   </div>
 </div>` : '';
@@ -589,11 +806,13 @@ function renderDealCard(deal, ci, pid, pci) {
       <button onclick="event.stopPropagation(); toggleDealFavorite('${escapeHTML(uid)}')" style="background:none;border:none;cursor:pointer;font-size:16px;padding:0;line-height:1" title="مفضلة" aria-label="تبديل المفضلة">${deal.favorite ? '<i class="fa-solid fa-star" style="color:#FFD700"></i>' : '<i class="fa-regular fa-star" style="color:var(--muted)"></i>'}</button>
       ${statusBadge}
       ${!done ? `<div class="deal-rem" style="color:${isLate ? '#DC2626' : '#D97706'}">${fmtMoney(rem)}</div>` : ''}
+      ${sadaqaBadge}
       <div class="deal-chev${isOpen ? ' open' : ''}" id="chev_${uid}"><i class="fa-solid fa-chevron-down"></i></div>
     </div>
   </div>
   <div class="deal-detail${isOpen ? ' open' : ''}" id="det_${uid}">
     <div class="stat-grid">${statsHtml}</div>
+    ${charityHtml}
     ${partnerHtml}
     ${deal.notes ? `<div class="deal-notes-box"><span><i class="fa-solid fa-note-sticky"></i></span><span>${escapeHTML(deal.notes)}</span></div>` : ''}
     ${deal.image ? `<div style="margin:8px 0"><button class="btn btn-ghost btn-sm" onclick="viewDealImageById('${uid}')"><i class="fa-solid fa-image"></i> عرض صورة الشيك</button></div>` : ''}
@@ -800,12 +1019,14 @@ function exportData(){
   showToast('تم تصدير البيانات بصيغة JSON','success');
 }
 function exportCsv(){
-  const rows=[['record_type','person_id','person_name','deal_id','device_name','phone','device_price','profit','device_count','months','date_from','date_to','status','notes','tags','has_partner','partner_name','partner_type','partner_value','partner_paid','payment_id','payment_date','payment_amount','payment_note']];
+  const rows=[['record_type','person_id','person_name','deal_id','device_name','phone','device_price','profit','device_count','months','date_from','date_to','status','notes','tags','has_partner','partner_name','partner_type','partner_value','partner_paid','partners_json','sadaqa_payments_json','payment_id','payment_date','payment_amount','payment_note']];
   persons.forEach(person=>{
     rows.push(['person',person.id,person.name]);
     (person.deals||[]).forEach(deal=>{
-      rows.push(['deal',person.id,person.name,deal.id,deal.deviceName,deal.phone,deal.devicePrice,deal.profit,deal.deviceCount,deal.months,deal.dateFrom,deal.dateTo,deal.status,deal.notes,(deal.tags||[]).join('، '),deal.hasPartner,deal.partnerName,deal.partnerType,deal.partnerValue,deal.partnerPaid]);
-      (deal.payments||[]).forEach(payment=>rows.push(['payment',person.id,person.name,deal.id,deal.deviceName,deal.phone,deal.devicePrice,deal.profit,deal.deviceCount,deal.months,deal.dateFrom,deal.dateTo,deal.status,deal.notes,(deal.tags||[]).join('، '),deal.hasPartner,deal.partnerName,deal.partnerType,deal.partnerValue,deal.partnerPaid,payment.id,payment.date,payment.amount,payment.note]));
+      const partners=normalizePartners(deal);
+      const legacyPartner=partners[0]||{};
+      rows.push(['deal',person.id,person.name,deal.id,deal.deviceName,deal.phone,deal.devicePrice,deal.profit,deal.deviceCount,deal.months,deal.dateFrom,deal.dateTo,deal.status,deal.notes,(deal.tags||[]).join('، '),deal.hasPartner||partners.length>0,legacyPartner.name||'',legacyPartner.type||'',legacyPartner.value||0,legacyPartner.paid||0,JSON.stringify(partners),JSON.stringify(deal.sadaqaPayments||[])]);
+      (deal.payments||[]).forEach(payment=>rows.push(['payment',person.id,person.name,deal.id,deal.deviceName,deal.phone,deal.devicePrice,deal.profit,deal.deviceCount,deal.months,deal.dateFrom,deal.dateTo,deal.status,deal.notes,(deal.tags||[]).join('، '),deal.hasPartner||partners.length>0,legacyPartner.name||'',legacyPartner.type||'',legacyPartner.value||0,legacyPartner.paid||0,JSON.stringify(partners),JSON.stringify(deal.sadaqaPayments||[]),payment.id,payment.date,payment.amount,payment.note]));
     });
   });
   downloadCsv('installment-data.csv',rows);
@@ -858,8 +1079,14 @@ function normalizeLoadedPersons(data){
         paymentIds.add(paymentId);
         return {...payment,id:paymentId};
       });
+      const sadaqaPayments=(Array.isArray(item.sadaqaPayments)?item.sadaqaPayments:[]).map(payment=>{
+        let paymentId=typeof payment?.id==='string'&&/^[\w-]{1,100}$/.test(payment.id)?payment.id:genId();
+        if(paymentIds.has(paymentId))paymentId=genId();
+        paymentIds.add(paymentId);
+        return {...payment,id:paymentId,amount:Math.max(0,Number(payment?.amount)||0)};
+      });
       const tags=Array.isArray(item.tags)?item.tags.map(tag=>String(tag).slice(0,40)).slice(0,12):[];
-      return {...item,id:dealId,deviceName:String(item.deviceName||''),tags,payments,image:typeof item.image==='string'&&item.image.startsWith('data:image/')?item.image:null};
+      return {...item,id:dealId,deviceName:String(item.deviceName||''),tags,payments,sadaqaPayments,image:typeof item.image==='string'&&item.image.startsWith('data:image/')?item.image:null};
     });
     return {...raw,id,name:String(raw.name||'بدون اسم'),deals};
   });
@@ -902,7 +1129,28 @@ function csvToPersons(text){
     const person=getPerson(row);
     const dealKey=JSON.stringify([person.id,row.deal_id]);
     if(!deals.has(dealKey)){
-      const deal={id:row.deal_id||genId(),deviceName:row.device_name||'',phone:row.phone||'',devicePrice:row.device_price||0,profit:row.profit||0,deviceCount:row.device_count||1,months:row.months||1,dateFrom:row.date_from||'',dateTo:row.date_to||'',status:row.status||'active',notes:row.notes||'',tags:(row.tags||'').split(/[،,]/).map(tag=>tag.trim()).filter(Boolean),hasPartner:row.has_partner==='true',partnerName:row.partner_name||'',partnerType:row.partner_type||'amount',partnerValue:row.partner_value||0,partnerPaid:row.partner_paid||0,payments:[]};
+      let partners=[];
+      if(row.partners_json) {
+        try {
+          partners=JSON.parse(row.partners_json);
+          if(!Array.isArray(partners))throw new Error('قائمة الشركاء غير صالحة');
+        } catch(error) {
+          throw new Error('بيانات الشركاء في ملف CSV غير صالحة');
+        }
+      }
+      if(partners.length===0 && row.has_partner==='true') {
+        partners=[{name:row.partner_name||'',type:row.partner_type||'amount',value:Number(row.partner_value||0),paid:Number(row.partner_paid||0)}];
+      }
+      let sadaqaPayments=[];
+      if(row.sadaqa_payments_json) {
+        try {
+          const parsedSadaqaPayments=JSON.parse(row.sadaqa_payments_json);
+          if(Array.isArray(parsedSadaqaPayments))sadaqaPayments=parsedSadaqaPayments;
+        } catch(error) {
+          throw new Error('بيانات دفعات الصدقة في ملف CSV غير صالحة');
+        }
+      }
+      const deal={id:row.deal_id||genId(),deviceName:row.device_name||'',phone:row.phone||'',devicePrice:row.device_price||0,profit:row.profit||0,deviceCount:row.device_count||1,months:row.months||1,dateFrom:row.date_from||'',dateTo:row.date_to||'',status:row.status||'active',notes:row.notes||'',tags:(row.tags||'').split(/[،,]/).map(tag=>tag.trim()).filter(Boolean),hasPartner:row.has_partner==='true'||partners.length>0,partners,payments:[],sadaqaPayments};
       deals.set(dealKey,deal);person.deals.push(deal);
     }
     if(row.record_type==='payment')payments.push({dealKey,row});
@@ -966,7 +1214,25 @@ function renderDashboard(period) {
   const upcoming=activeDeals.filter(item=>isDueWithinDays(item.deal,30)).sort((a,b)=>a.deal.dateTo.localeCompare(b.deal.dateTo));
   const collected=payments.reduce((sum,item)=>sum+Number(item.payment.amount||0),0);
   const profit=deals.reduce((sum,item)=>sum+calcYourNetProfit(item.deal),0);
-  const sadaqa=profit*0.01;
+  const sadaqa=deals.reduce((sum,item)=>sum+calcSadaqaAmount(item.deal),0);
+  const sadaqaPaid=deals.reduce((sum,item)=>sum+calcSadaqaPaid(item.deal),0);
+  const sadaqaRemaining=Math.max(0,sadaqa-sadaqaPaid);
+  const partnerSummary=new Map();
+  deals.forEach(({deal})=>{
+    const profitAll=Number(deal.profit||0)*Number(deal.deviceCount||1);
+    const capital=Number(deal.devicePrice||0)*Number(deal.deviceCount||1);
+    allocatePartnerProfitShares(normalizePartners(deal),profitAll,capital).forEach(({partner,share})=>{
+      const name=partner.name||'شريك بدون اسم';
+      const row=partnerSummary.get(name)||{capital:0,profit:0,deals:0};
+      row.capital+=partner.paid;
+      row.profit+=share;
+      row.deals+=1;
+      partnerSummary.set(name,row);
+    });
+  });
+  const partnerReportHtml=[...partnerSummary.entries()].map(([name,item])=>`
+    <div class="report-row"><div><strong>${escapeHTML(name)}</strong><div>${fmtNum(item.deals)} صفقات · رأس المال ${fmtMoney(item.capital)}</div></div><strong style="color:#1E3A5F">ربح مستحق ${fmtMoney(item.profit)}</strong></div>
+  `).join('');
   const monthOptions=[];
   const now=new Date();
   for(let offset=0;offset<12;offset++){
@@ -991,14 +1257,17 @@ function renderDashboard(period) {
   const cards=[
     ['عدد الصفقات',deals.length],['قيمة الصفقات',fmtMoney(totalAmount)],['المحصل','period'],
     ['إجمالي المدفوع',fmtMoney(totalPaid)],['المتبقي',fmtMoney(remaining)],['صافي الربح التقديري',fmtMoney(profit)],
-    ['المتأخرة',late.length],['الصدقة التقديرية (1%)',fmtMoney(sadaqa)]
+    ['المتأخرة',late.length],['الصدقة المستحقة (1%)',fmtMoney(sadaqa)],
+    ['الصدقة المدفوعة',fmtMoney(sadaqaPaid)],['الصدقة المتبقية',fmtMoney(sadaqaRemaining)]
   ].map(([label,value])=>`<div class="dashboard-card"><div class="dashboard-card-label">${label==='المحصل'?`المحصل · ${period==='all'?'كل الفترات':escapeHTML(period)}`:escapeHTML(label)}</div><div class="dashboard-card-value">${value==='period'?fmtMoney(collected):escapeHTML(value)}</div></div>`).join('');
   document.getElementById('dashboardContent').innerHTML=`
     <div class="dashboard-filters"><label for="dashboardPeriod">الفترة:</label><select id="dashboardPeriod" onchange="renderDashboard(this.value)">${monthOptions.join('')}</select>
+      <button class="btn btn-ghost btn-sm" onclick="openSadaqaDetails()"><i class="fa-solid fa-hand-holding-heart"></i> إدارة الصدقة</button>
       <button class="btn btn-ghost btn-sm" onclick="exportReportCsv(document.getElementById('dashboardPeriod').value)"><i class="fa-solid fa-file-csv"></i> تصدير التقرير CSV</button>
       <button class="btn btn-ghost btn-sm" onclick="printDashboard()"><i class="fa-solid fa-print"></i> طباعة</button>
     </div>
     <div class="dashboard-grid">${cards}</div>
+    <h3 class="section-heading">ملخص الشركاء</h3><div class="report-list">${partnerReportHtml||'<p class="settings-note">لا توجد مساهمات شركاء.</p>'}</div>
     <h3 class="section-heading">التحصيل خلال آخر 6 أشهر</h3><div class="report-chart">${chart}</div>
     <h3 class="section-heading">الأقساط المتأخرة والقادمة</h3><div class="report-list">${scheduleHtml}</div>`;
 }
@@ -1020,8 +1289,18 @@ function focusDeal(pid,did){
 }
 
 function exportReportCsv(month) {
-  const rows=[['العميل','الصفقة','رقم العميل','تاريخ الدفعة','المبلغ','ملاحظة']];
-  reportPaymentsForMonth(month).forEach(({person,deal,payment})=>rows.push([person.name,deal.deviceName,deal.phone,payment.date,payment.amount,payment.note]));
+  const rows=[['العميل','الصفقة','رقم العميل','تاريخ الدفعة','المبلغ','ملاحظة','رأس مال الشركاء','أرباح الشركاء','صافي ربحك','الصدقة المستحقة','الصدقة المدفوعة','الصدقة المتبقية']];
+  reportPaymentsForMonth(month).forEach(({person,deal,payment})=>{
+    rows.push([
+      person.name,deal.deviceName,deal.phone,payment.date,payment.amount,payment.note,
+      normalizePartners(deal).reduce((sum,partner)=>sum+partner.paid,0),
+      calcPartnerShare(deal),
+      calcYourNetProfit(deal),
+      calcSadaqaAmount(deal),
+      calcSadaqaPaid(deal),
+      calcSadaqaRemaining(deal)
+    ]);
+  });
   downloadCsv(`installment-report-${month}.csv`,rows);
 }
 
@@ -1038,14 +1317,23 @@ function openSadaqaDetails() {
   closeModal('modalDashboard');
   let totalSadaqa = 0; let totalPaid = 0; let dealsList = '';
   let allPayments = [];
-  persons.forEach(p => { (p.deals||[]).forEach(d => { (d.sadaqaPayments||[]).forEach(pmt => { allPayments.push({ amount: pmt.amount, date: pmt.date, note: pmt.note, person: p.name, deal: d.deviceName || 'بدون اسم', dealId:d.id }); }); }); });
-  totalPaid = allPayments.reduce((s,pmt) => s + pmt.amount, 0);
-  persons.forEach(p => { (p.deals||[]).forEach(d => { const netYourProfit = calcYourNetProfit(d); const sadaqa = netYourProfit * 0.01; totalSadaqa += sadaqa; const paidForDeal = allPayments.filter(pmt => pmt.dealId === d.id).reduce((s,pmt) => s + pmt.amount, 0); const rem = sadaqa - paidForDeal; dealsList += `<div class="report-row"><div><strong>${escapeHTML(d.deviceName || 'بدون اسم')}</strong><div>${escapeHTML(p.name)}</div></div><div>${rem > 0 ? `<strong style="color:#DC2626">${fmtMoney(rem)}</strong>` : `<span style="color:#059669"><i class="fa-solid fa-circle-check"></i> مكتملة</span>`}<div>من ${fmtMoney(sadaqa)}</div></div></div>`; }); });
-  const remaining = totalSadaqa - totalPaid;
-  let paymentsHtml = allPayments.length === 0 ? '<div class="settings-note">لا توجد مدفوعات بعد</div>' : allPayments.map(pmt => `<div class="report-row"><span>${fmtDate(pmt.date)} · ${escapeHTML(pmt.deal)} (${escapeHTML(pmt.person)})${pmt.note ? ' · ' + escapeHTML(pmt.note) : ''}</span><strong style="color:#059669">${fmtMoney(pmt.amount)}</strong></div>`).join('');
+  persons.forEach(p => { (p.deals||[]).forEach(d => { (d.sadaqaPayments||[]).forEach(pmt => { allPayments.push({ ...pmt, person: p.name, deal: d.deviceName || 'بدون اسم', dealId:d.id }); }); }); });
+  totalPaid = allPayments.reduce((s,pmt) => s + Number(pmt.amount || 0), 0);
+  persons.forEach(p => { (p.deals||[]).forEach(d => {
+    const sadaqa = calcSadaqaAmount(d);
+    const paidForDeal = calcSadaqaPaid(d);
+    const rem = calcSadaqaRemaining(d);
+    totalSadaqa += sadaqa;
+    const status = sadaqa <= 0 ? 'غير مستحقة' : rem <= 0 ? 'مدفوعة بالكامل' : paidForDeal > 0 ? 'مدفوعة جزئيًا' : 'غير مدفوعة';
+    const statusColor = rem <= 0 ? '#059669' : paidForDeal > 0 ? '#D97706' : '#DC2626';
+    const remainingLabel=sadaqa>0?`${fmtMoney(rem)} متبقية`:'لا يوجد مبلغ مستحق';
+    dealsList += `<div class="report-row"><div><strong>${escapeHTML(d.deviceName || 'بدون اسم')}</strong><div>${escapeHTML(p.name)} · <span style="color:${statusColor}">${status}</span></div></div><div style="text-align:left"><strong style="color:${sadaqa>0?'#DC2626':'#64748B'}">${remainingLabel}</strong><div>مدفوع ${fmtMoney(paidForDeal)} من ${fmtMoney(sadaqa)}</div>${rem > 0 ? `<button class="btn btn-ghost btn-sm" onclick="markSadaqaPaid('${escapeHTML(d.id)}')">تسجيل دفع المتبقي</button>` : ''}</div></div>`;
+  }); });
+  const remaining = Math.max(0, totalSadaqa - totalPaid);
+  let paymentsHtml = allPayments.length === 0 ? '<div class="settings-note">لا توجد مدفوعات بعد</div>' : allPayments.map(pmt => `<div class="report-row"><span>${fmtDate(pmt.date)} · ${escapeHTML(pmt.deal)} (${escapeHTML(pmt.person)})${pmt.note ? ' · ' + escapeHTML(pmt.note) : ''}</span><div style="text-align:left"><strong style="color:#059669">${fmtMoney(pmt.amount)}</strong><div style="display:flex;gap:4px;justify-content:flex-end;margin-top:4px"><button class="btn btn-ghost btn-sm" onclick="editSadaqaPayment(${jsArg(pmt.dealId)},${jsArg(pmt.id)})">تعديل</button><button class="btn btn-ghost btn-sm" onclick="deleteSadaqaPayment(${jsArg(pmt.dealId)},${jsArg(pmt.id)})" style="color:#DC2626">حذف</button></div></div></div>`).join('');
   
   const html = `
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:16px">
       <div style="background:var(--panel);border:1px solid rgba(26,26,26,0.1);border-radius:12px;padding:12px;text-align:center">
         <div style="font-size:10px;color:#8b7355"><i class="fa-solid fa-hand-holding-heart" style="margin-left:3px"></i>إجمالي الصدقة</div>
         <div style="font-size:16px;font-weight:900;color:#059669">${fmtMoney(totalSadaqa)}</div>
@@ -1060,9 +1348,9 @@ function openSadaqaDetails() {
         <div style="font-size:16px;font-weight:900;color:#DC2626">${fmtMoney(remaining)}</div>
       </div>
     </div>
-    <div style="display:flex;gap:8px;margin-bottom:12px">
-      <input class="inp" type="number" id="sadaqaAmount" placeholder="المبلغ..." style="flex:1;padding:8px"/>
-      <input class="inp" id="sadaqaNote" placeholder="ملاحظة (اختياري)..." style="flex:2;padding:8px"/>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <input class="inp" type="number" id="sadaqaAmount" placeholder="المبلغ..." style="flex:1 1 100px;padding:8px"/>
+      <input class="inp" id="sadaqaNote" placeholder="ملاحظة (اختياري)..." style="flex:2 1 150px;padding:8px"/>
       <button class="btn btn-sm" style="background:rgba(5,150,105,0.1);border:1px solid rgba(5,150,105,0.3);color:#059669;white-space:nowrap" onclick="paySadaqa()"><i class="fa-solid fa-hand-holding-heart" style="margin-left:4px"></i>دفع</button>
     </div>
     <details style="margin-bottom:12px" open>
@@ -1083,19 +1371,62 @@ function paySadaqa() {
   if(!amount || amount <= 0) { showToast('أدخل مبلغ صحيح', 'error'); return; }
   let allPayments = [];
   persons.forEach(p => { (p.deals||[]).forEach(d => { (d.sadaqaPayments||[]).forEach(pmt => { allPayments.push({...pmt, person: p.name, deal: d.deviceName || 'بدون اسم', dealId: d.id}); }); }); });
-  let totalSadaqa = 0;
-  persons.forEach(p => { (p.deals||[]).forEach(d => { const netYourProfit = calcYourNetProfit(d); totalSadaqa += netYourProfit * 0.01; }); });
-  const totalPaid = allPayments.reduce((s,pmt) => s + pmt.amount, 0);
-  const remaining = totalSadaqa - totalPaid;
+  const totalSadaqa = persons.reduce((sum,p)=>sum+(p.deals||[]).reduce((dealSum,d)=>dealSum+calcSadaqaAmount(d),0),0);
+  const totalPaid = allPayments.reduce((s,pmt) => s + Number(pmt.amount || 0), 0);
+  const remaining = Math.max(0, totalSadaqa - totalPaid);
   if(amount > remaining + 0.01) { showToast('المبلغ أكبر من المتبقي (' + fmtMoney(remaining) + ')', 'error'); return; }
   let remainingAmount = amount;
   const note = document.getElementById('sadaqaNote')?.value?.trim() || '';
-  for(let p of persons) { for(let d of (p.deals||[])) { if(remainingAmount <= 0) break; const netYourProfit = calcYourNetProfit(d); const sadaqa = netYourProfit * 0.01; const paidForDeal = allPayments.filter(pmt => pmt.dealId === d.id).reduce((s,pmt) => s + pmt.amount, 0); const remainingForDeal = sadaqa - paidForDeal; if(remainingForDeal > 0) { const payAmount = Math.min(remainingAmount, remainingForDeal); d.sadaqaPayments = d.sadaqaPayments || []; d.sadaqaPayments.push({ id: genId(), date: todayISO(), amount: payAmount, note: note }); remainingAmount -= payAmount; } } if(remainingAmount <= 0) break; }
+  for(let p of persons) { for(let d of (p.deals||[])) { if(remainingAmount <= 0) break; const remainingForDeal = calcSadaqaRemaining(d); if(remainingForDeal > 0) { const payAmount = Math.min(remainingAmount, remainingForDeal); d.sadaqaPayments = d.sadaqaPayments || []; d.sadaqaPayments.push({ id: genId(), date: todayISO(), amount: payAmount, note: note }); remainingAmount -= payAmount; } } if(remainingAmount <= 0) break; }
   document.getElementById('sadaqaAmount').value = ''; document.getElementById('sadaqaNote').value = '';
   recordActivity('تسجيل مبلغ صدقة',fmtMoney(amount));
   showToast(`<i class="fa-solid fa-hand-holding-heart"></i> تم توزيع ${fmtMoney(amount)} على الصفقات`, 'success');
   openSadaqaDetails();
   window._syncData?.();
+}
+
+function markSadaqaPaid(dealId) {
+  const deal=findDealById(dealId);
+  if(!deal){showToast('تعذر العثور على الصفقة','error');return;}
+  const amount=calcSadaqaRemaining(deal);
+  if(amount<=0){showToast('الصدقة مسجلة كمدفوعة بالكامل','info');return;}
+  deal.sadaqaPayments=deal.sadaqaPayments||[];
+  deal.sadaqaPayments.push({id:genId(),date:todayISO(),amount,note:'تسجيل دفع المتبقي'});
+  recordActivity('تسجيل دفع الصدقة',`${deal.deviceName||'صفقة'} · ${fmtMoney(amount)}`);
+  render();
+  if(document.getElementById('modalSadaqa')?.classList.contains('open'))openSadaqaDetails();
+  showToast(`تم تسجيل دفع الصدقة ${fmtMoney(amount)}`,'success');
+}
+
+function editSadaqaPayment(dealId,paymentId) {
+  const deal=findDealById(dealId);
+  const payment=deal?.sadaqaPayments?.find(item=>item.id===paymentId);
+  if(!payment){showToast('تعذر العثور على دفعة الصدقة','error');return;}
+  const input=window.prompt('أدخل المبلغ الصحيح للدفعة:',String(payment.amount));
+  if(input===null)return;
+  const amount=Number(input);
+  if(!Number.isFinite(amount)||amount<=0){showToast('أدخل مبلغًا صحيحًا أكبر من صفر','error');return;}
+  const maximum=calcSadaqaAmount(deal)-(calcSadaqaPaid(deal)-Number(payment.amount||0));
+  if(amount>maximum+0.01){showToast(`المبلغ يتجاوز المستحق لهذه الصفقة (${fmtMoney(Math.max(0,maximum))})`,'error');return;}
+  payment.amount=amount;
+  recordActivity('تعديل دفعة صدقة',`${deal.deviceName||'صفقة'} · ${fmtMoney(amount)}`);
+  render();
+  openSadaqaDetails();
+  showToast('تم تعديل دفعة الصدقة','success');
+}
+
+function deleteSadaqaPayment(dealId,paymentId) {
+  const deal=findDealById(dealId);
+  if(!deal){showToast('تعذر العثور على الصفقة','error');return;}
+  const payment=deal.sadaqaPayments?.find(item=>item.id===paymentId);
+  if(!payment){showToast('تعذر العثور على دفعة الصدقة','error');return;}
+  showConfirm('حذف دفعة الصدقة؟',`سيعود ${fmtMoney(payment.amount)} إلى المبلغ المتبقي`,()=>{
+    deal.sadaqaPayments=deal.sadaqaPayments.filter(item=>item.id!==paymentId);
+    recordActivity('حذف دفعة صدقة',`${deal.deviceName||'صفقة'} · ${fmtMoney(payment.amount)}`);
+    render();
+    openSadaqaDetails();
+    showToast('تم حذف دفعة الصدقة','success');
+  });
 }
 
 // ========== المفضلة ==========

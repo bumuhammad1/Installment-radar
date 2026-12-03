@@ -332,37 +332,20 @@
 
     <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-circle-question" style="margin-left:4px"></i>حالة الصفقة</span></div><select class="inp" id="d_status" style="appearance:menulist"><option value="active">◉ نشطة</option><option value="pending">◷ انتظار شيك</option><option value="closed">✔ مكتملة</option></select></div>
 
-    <h3 class="form-section-heading">الشريك (اختياري)</h3>
-    <!-- ========== حقل الشريك ========== -->
+    <h3 class="form-section-heading">الشركاء (اختياري)</h3>
     <div class="field" style="margin-top:12px">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
         <input type="checkbox" id="d_hasPartner" onchange="togglePartnerFields()" style="width:18px;height:18px;accent-color:#B8860B;">
-        <span style="font-weight:700;font-size:13px;color:var(--text)"><i class="fa-solid fa-handshake" style="margin-left:5px;color:#B8860B"></i>يوجد شريك في الربح</span>
+        <span style="font-weight:700;font-size:13px;color:var(--text)"><i class="fa-solid fa-handshake" style="margin-left:5px;color:#B8860B"></i>يوجد شركاء في الصفقة</span>
       </label>
     </div>
 
     <div id="partnerFields" style="display:none;background:var(--amber-l);border:1px solid var(--amber-b);border-radius:12px;padding:12px;margin-bottom:13px">
-      <div class="field">
-        <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-user" style="margin-left:4px"></i>اسم الشريك</span></div>
-        <input class="inp" id="d_partnerName" placeholder="اسم الشريك..."/>
-      </div>
-      <div class="field">
-        <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-gear" style="margin-left:4px"></i>نوع الحصة</span></div>
-        <select class="inp" id="d_partnerType" onchange="previewDeal(); togglePartnerValueLabel()" style="appearance:menulist">
-          <option value="amount">💰 مبلغ ثابت</option>
-          <option value="percent">📊 نسبة مئوية</option>
-          <option value="half">🤝 نصف الربح</option>
-        </select>
-      </div>
-      <div class="field" id="partnerValueField">
-        <div class="field-lbl-row"><span class="field-lbl" id="partnerValueLabel">💰 المبلغ (ر.ق)</span></div>
-        <input class="inp" type="number" id="d_partnerValue" min="0" step="0.01" placeholder="0" oninput="previewDeal()"/>
-      </div>
-      <div class="field">
-        <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-money-bill-wave" style="margin-left:4px"></i>المبلغ اللي دفعه الشريك (ر.ق)</span><span class="field-hint">0 إذا لم يدفع</span></div>
-        <input class="inp" type="number" id="d_partnerPaid" min="0" step="0.01" placeholder="0" oninput="previewDeal()"/>
-      </div>
-      <div id="partnerSharePreview" style="font-size:12px;font-weight:700;color:#B8860B;text-align:center;margin-top:6px"></div>
+      <div id="partnerRows" style="max-height:45vh;overflow-y:auto;overscroll-behavior:contain"></div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="addPartnerRow()" style="width:100%;justify-content:center;margin-top:8px">
+        <i class="fa-solid fa-user-plus" style="margin-left:5px"></i> إضافة شريك
+      </button>
+      <div id="partnerSharePreview" style="font-size:12px;font-weight:700;color:#B8860B;text-align:center;margin-top:8px"></div>
     </div>
 
     <h3 class="form-section-heading">التصنيف والمرفقات</h3>
@@ -385,8 +368,8 @@
       <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">ROI الكلي</span><span id="pv_roi" style="color:#8B0000"><i class="fa-solid fa-minus"></i></span></div>
       <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">ربح/شهر</span><span id="pv_pct" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
       <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">تاريخ الانتهاء</span><span id="pv_expire" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;font-size:12px"><span style="color:var(--sub)"><i class="fa-solid fa-hand-holding-heart" style="margin-left:4px"></i>الصدقة (1% من صافي ربحك)</span><span id="pv_sadaqa" style="color:var(--gold);font-weight:800">—</span></div>
-      <div id="pv_partner" style="display:none;justify-content:space-between;padding:5px 0;font-size:12px;border-top:1px solid var(--amber-b);margin-top:4px;padding-top:8px"><span style="color:#B8860B"><i class="fa-solid fa-handshake" style="margin-left:4px"></i>نصيب الشريك</span><span id="pv_partner_val" style="color:#B8860B;font-weight:800">—</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:12px"><span style="color:var(--sub)"><i class="fa-solid fa-hand-holding-heart" style="margin-left:4px"></i>الصدقة (1% من صافي ربحك)</span><span style="text-align:left"><b id="pv_sadaqa" style="color:var(--gold)">—</b><small id="pv_sadaqa_status" style="display:block;color:var(--muted);font-size:10px"></small></span></div>
+      <div id="pv_partner" style="display:none;justify-content:space-between;padding:5px 0;font-size:12px;border-top:1px solid var(--amber-b);margin-top:4px;padding-top:8px"><span style="color:#B8860B"><i class="fa-solid fa-handshake" style="margin-left:4px"></i>رأس مال الشركاء + أرباحهم</span><span id="pv_partner_val" style="color:#B8860B;font-weight:800">—</span></div>
     </div>
 
     <div class="modal-acts">
