@@ -450,7 +450,12 @@ function allocateProRataProfitCents(partners, profitCents, capitalCents) {
       remainder: weightedProfit % BigInt(capitalCents)
     };
   });
-  const undistributedCents = profitCents - allocations.reduce((sum, partner) => sum + partner.profitCents, 0);
+  const totalPartnerCapitalCents = partners.reduce((sum, partner) => sum + partner.amountCents, 0);
+  const totalWeightedProfit = BigInt(profitCents) * BigInt(totalPartnerCapitalCents);
+  let targetPartnerProfitCents = totalWeightedProfit / BigInt(capitalCents);
+  if((totalWeightedProfit % BigInt(capitalCents)) * 2n >= BigInt(capitalCents)) targetPartnerProfitCents++;
+  const allocatedProfitCents = allocations.reduce((sum, partner) => sum + partner.profitCents, 0);
+  const undistributedCents = Number(targetPartnerProfitCents - BigInt(allocatedProfitCents));
   const remainderOrder = [...allocations].sort((a, b) => a.remainder === b.remainder ? a.index - b.index : (a.remainder > b.remainder ? -1 : 1));
   for(let i = 0; i < undistributedCents; i++) remainderOrder[i % remainderOrder.length].profitCents++;
   return allocations;
@@ -555,9 +560,6 @@ function updateProfitCalculator() {
   if(!validationMessage && partners.length === 0) validationMessage = 'أضف شريكاً واحداً على الأقل.';
   if(!validationMessage && partners.some(partner => !partner.name)) validationMessage = 'أدخل اسم كل شريك لديه مساهمة.';
   if(!validationMessage && totalContributionsCents > costCents) validationMessage = 'مجموع مساهمات الشركاء يتجاوز التكلفة الإجمالية.';
-  if(!validationMessage && totalContributionsCents < costCents) {
-    validationMessage = `باقي ${fmtMoney((costCents - totalContributionsCents) / 100)} من التكلفة. أكمل توزيعه أو فعّل حساب المتبقي لشريك.`;
-  }
 
   if(validationMessage) {
     status.textContent = validationMessage;
@@ -566,9 +568,12 @@ function updateProfitCalculator() {
     return;
   }
 
-  status.textContent = `تم توزيع كامل رأس المال: ${fmtMoney(totalContributionsCents / 100)}`;
+  status.textContent = totalContributionsCents < costCents
+    ? `مساهمات الشركاء ${fmtMoney(totalContributionsCents / 100)} · المتبقي ${fmtMoney((costCents - totalContributionsCents) / 100)} غير موزع على الشركاء.`
+    : `تم توزيع كامل رأس المال: ${fmtMoney(totalContributionsCents / 100)}`;
   status.classList.remove('is-error');
   const allocations = allocateProRataProfitCents(partners, profitCents, costCents);
+  const totalPartnerProfitCents = allocations.reduce((sum, partner) => sum + partner.profitCents, 0);
   results.innerHTML = `
     <div class="profit-result-heading">التوزيع حسب مساهمة كل شريك</div>
     ${allocations.map(partner => `
@@ -576,8 +581,8 @@ function updateProfitCalculator() {
         <div><strong>${escapeHTML(partner.name)}</strong><small>${fmtPct(partner.amountCents / costCents * 100)} من التكلفة · رأس المال ${fmtMoney(partner.amountCents / 100)}</small></div>
         <div class="profit-result-values"><strong>الربح ${fmtMoney(partner.profitCents / 100)}</strong><small>المستحق ${fmtMoney((partner.amountCents + partner.profitCents) / 100)}</small></div>
       </div>`).join('')}
-    <div class="profit-result-total"><span>إجمالي الأرباح الموزعة</span><strong>${fmtMoney(allocations.reduce((sum, partner) => sum + partner.profitCents, 0) / 100)}</strong></div>
-    <div class="profit-result-total"><span>إجمالي المستحق للشركاء</span><strong>${fmtMoney((totalContributionsCents + profitCents) / 100)}</strong></div>`;
+    <div class="profit-result-total"><span>إجمالي أرباح الشركاء</span><strong>${fmtMoney(totalPartnerProfitCents / 100)}</strong></div>
+    <div class="profit-result-total"><span>إجمالي المستحق للشركاء</span><strong>${fmtMoney((totalContributionsCents + totalPartnerProfitCents) / 100)}</strong></div>`;
 }
 
 function setDateSelects(prefix, date) { document.getElementById(prefix+'_d').value=date.getDate(); document.getElementById(prefix+'_m').value=date.getMonth()+1; document.getElementById(prefix+'_y').value=date.getFullYear(); const preview=document.getElementById(prefix+'_preview'); if(preview) preview.textContent=fmtDate(`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`); }
