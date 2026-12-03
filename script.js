@@ -143,6 +143,16 @@ function calcYourNetProfit(d) {
   return profitAll - partnerShare;
 }
 
+function calcYourCapital(d) {
+  const capital = Number(d.devicePrice || 0) * Number(d.deviceCount || 1);
+  const partnerCapital = normalizePartners(d).reduce((sum, partner) => sum + Math.max(0, partner.paid), 0);
+  return Math.max(0, capital - partnerCapital);
+}
+
+function calcYourExpectedReceivable(d) {
+  return calcYourCapital(d) + calcYourNetProfit(d);
+}
+
 function calcSadaqaAmount(deal) {
   return Math.max(0, calcYourNetProfit(deal) * 0.01);
 }
@@ -605,7 +615,7 @@ function previewDeal() {
   const requestedPartnerShare=calcPartnerProfitShares(partnerRows,profitAll,priceAll).reduce((sum,item)=>sum+item.share,0);
   const partnersPaid = partnerRows.reduce((sum, partner) => sum + partner.paid, 0);
   const partnersEntitled = partnersPaid + partnerShare;
-  const ownerCapital = Math.max(0, priceAll - partnersPaid);
+  const ownerCapital = calcYourCapital({ devicePrice: price, deviceCount: cnt, hasPartner, partners: partnerRows });
   const netYourProfit=profitAll-partnerShare; const sadaqa=netYourProfit*0.01;
   const editingDeal=ctx.mode==='edit'?findDealById(ctx.did):null;
   const paidSadaqa=editingDeal?calcSadaqaPaid(editingDeal):0;
@@ -819,13 +829,14 @@ function renderDealCard(deal, ci, pid, pci) {
 
   const partnerShare = calcPartnerShare(deal);
   const netProfit = profitAll - partnerShare;
+  const yourExpectedReceivable = calcYourExpectedReceivable(deal);
   const sadaqa = netProfit * 0.01;
   const partners = normalizePartners(deal);
   const hasPartners = deal.hasPartner || partners.length > 0;
   const partnerPaidAmount = partners.reduce((sum, partner) => sum + partner.paid, 0);
   const partnerTotal = partnerPaidAmount + partnerShare;
   const partnerShareDetails = allocatePartnerProfitShares(partners, profitAll, priceAll);
-  const ownerCapital = Math.max(0, priceAll - partnerPaidAmount);
+  const ownerCapital = calcYourCapital(deal);
   const sadaqaPaid = calcSadaqaPaid(deal);
   const sadaqaRemaining = calcSadaqaRemaining(deal);
   const sadaqaStatus = sadaqaRemaining <= 0 ? 'مدفوعة بالكامل' : sadaqaPaid > 0 ? 'مدفوعة جزئيًا' : 'غير مدفوعة';
@@ -868,6 +879,7 @@ function renderDealCard(deal, ci, pid, pci) {
     ['مجموع الأسعار', fmtMoney(priceAll),  '#1a1a1a'],
     ['ربح الجهاز',    fmtMoney(profit1),   '#1a1a1a'],
     ['مجموع الأرباح', fmtMoney(profitAll), '#1a1a1a'],
+    ['مستحقاتك التقديرية', fmtMoney(yourExpectedReceivable), '#059669'],
     ['الإجمالي',      fmtMoney(total),     '#1a1a1a'],
     ['القسط الشهري',  fmtMoney(monthly),   '#1a1a1a'],
     ['ROI',           fmtPct(roi),         '#1a1a1a'],
@@ -1053,19 +1065,22 @@ function render() {
       { label:'متبقي',   value:fmtMoney(rem),     color:'#D97706' },
     ];
     if(lt>0) chips.push({ label:'متأخر', value:lt+' صفقة', color:'#DC2626' });
-    if(totalPartner>0) chips.push({ label:'🤝 الشريك', value:fmtMoney(totalPartner), color:'#1E3A5F' });
+    if(totalPartner>0) chips.push({ label:'أرباح الشركاء', value:fmtMoney(totalPartner), color:'#1E3A5F' });
+    const yourExpectedReceivable = persons.reduce((sum,p)=>sum+(p.deals||[]).reduce((dealSum,d)=>dealSum+calcYourExpectedReceivable(d),0),0);
+    chips.unshift({ label:'مستحقاتي المتوقعة', detail:'رأس مالي + صافي ربحي قبل الصدقة', value:fmtMoney(yourExpectedReceivable), color:'#047857', featured:true });
 
-    statsContainer.innerHTML = chips.map(c=>`
-<div class="stat-chip" style="border:1px solid ${
-  c.color === '#1a1a1a' ? 'rgba(26,26,26,0.15)' : 
-  c.color === '#DC2626' ? 'rgba(220,38,38,0.2)' : 
-  c.color === '#1E3A5F' ? 'rgba(30,58,95,0.3)' : 
-  c.color === '#059669' ? 'rgba(5,150,105,0.2)' : 
-  'rgba(217,119,6,0.2)'
-}">
-  <span class="stat-chip-label" style="color:${c.color}">${c.label}</span>
-  <span class="stat-chip-val" style="color:${c.color}">${c.value}</span>
-</div>`).join('');
+    statsContainer.innerHTML = chips.map(c=>{
+      const borderColor = c.featured ? 'transparent' : c.color === '#1a1a1a' ? 'rgba(26,26,26,0.15)' :
+        c.color === '#DC2626' ? 'rgba(220,38,38,0.2)' :
+        c.color === '#1E3A5F' ? 'rgba(30,58,95,0.3)' :
+        c.color === '#059669' ? 'rgba(5,150,105,0.2)' : 'rgba(217,119,6,0.2)';
+      return `
+<div class="stat-chip${c.featured?' stat-chip-featured':''}" style="border:1px solid ${borderColor}">
+  <span class="stat-chip-label" style="color:${c.featured?'#fff':c.color}">${c.label}</span>
+  ${c.detail?`<span class="stat-chip-note">${c.detail}</span>`:''}
+  <span class="stat-chip-val" style="color:${c.featured?'#fff':c.color}">${c.value}</span>
+</div>`;
+    }).join('');
   } else {
     tabsBar.style.display = 'none'; statsBar.style.display= 'none'; sortBar.style.display = 'none';
   }
@@ -1368,6 +1383,8 @@ function renderDashboard(period) {
   const upcoming=activeDeals.filter(item=>isDueWithinDays(item.deal,30)).sort((a,b)=>a.deal.dateTo.localeCompare(b.deal.dateTo));
   const collected=payments.reduce((sum,item)=>sum+Number(item.payment.amount||0),0);
   const profit=deals.reduce((sum,item)=>sum+calcYourNetProfit(item.deal),0);
+  const ownerCapital=deals.reduce((sum,item)=>sum+calcYourCapital(item.deal),0);
+  const ownerReceivable=ownerCapital+profit;
   const sadaqa=deals.reduce((sum,item)=>sum+calcSadaqaAmount(item.deal),0);
   const sadaqaPaid=deals.reduce((sum,item)=>sum+calcSadaqaPaid(item.deal),0);
   const sadaqaRemaining=Math.max(0,sadaqa-sadaqaPaid);
@@ -1410,10 +1427,11 @@ function renderDashboard(period) {
   const scheduleHtml=schedule.length? schedule.map(item=>`<div class="report-row"><div><strong>${escapeHTML(item.deal.deviceName||'بدون اسم')}</strong><div>${escapeHTML(item.person.name)} · ${item.lateDays?`متأخر ${fmtNum(item.lateDays)} يوم`:`الاستحقاق ${fmtDate(item.deal.dateTo)}`}</div></div><div><strong>${fmtMoney(Math.max(0,dTotal(item.deal)-dPaid(item.deal)))}</strong><br><button class="btn btn-ghost btn-sm" onclick="focusDeal('${escapeHTML(item.person.id)}','${escapeHTML(item.deal.id)}')">عرض الصفقة</button></div></div>`).join(''):'<p class="settings-note">لا توجد أقساط متأخرة أو مستحقة خلال 30 يومًا.</p>';
   const cards=[
     ['عدد الصفقات',deals.length],['قيمة الصفقات',fmtMoney(totalAmount)],['المحصل','period'],
-    ['إجمالي المدفوع',fmtMoney(totalPaid)],['المتبقي',fmtMoney(remaining)],['صافي الربح التقديري',fmtMoney(profit)],
+    ['إجمالي المدفوع',fmtMoney(totalPaid)],['المتبقي',fmtMoney(remaining)],['مستحقاتي المتوقعة',fmtMoney(ownerReceivable),'owner-total'],
+    ['رأس مالي المتوقع استرداده',fmtMoney(ownerCapital)],['صافي أرباحي بعد الشركاء',fmtMoney(profit)],
     ['المتأخرة',late.length],['الصدقة المستحقة (1%)',fmtMoney(sadaqa)],
     ['الصدقة المدفوعة',fmtMoney(sadaqaPaid)],['الصدقة المتبقية',fmtMoney(sadaqaRemaining)]
-  ].map(([label,value])=>`<div class="dashboard-card"><div class="dashboard-card-label">${label==='المحصل'?`المحصل · ${period==='all'?'كل الفترات':escapeHTML(period)}`:escapeHTML(label)}</div><div class="dashboard-card-value">${value==='period'?fmtMoney(collected):escapeHTML(value)}</div></div>`).join('');
+  ].map(([label,value,variant])=>`<div class="dashboard-card${variant==='owner-total'?' dashboard-card-owner-total':''}"><div class="dashboard-card-label">${label==='المحصل'?`المحصل · ${period==='all'?'كل الفترات':escapeHTML(period)}`:escapeHTML(label)}</div><div class="dashboard-card-value">${value==='period'?fmtMoney(collected):escapeHTML(value)}</div>${variant==='owner-total'?'<div class="dashboard-card-note">رأس مالك + صافي ربحك بعد الشركاء، قبل الصدقة</div>':''}</div>`).join('');
   document.getElementById('dashboardContent').innerHTML=`
     <div class="dashboard-filters"><label for="dashboardPeriod">الفترة:</label><select id="dashboardPeriod" onchange="renderDashboard(this.value)">${monthOptions.join('')}</select>
       <button class="btn btn-ghost btn-sm" onclick="openSadaqaDetails()"><i class="fa-solid fa-hand-holding-heart"></i> إدارة الصدقة</button>
