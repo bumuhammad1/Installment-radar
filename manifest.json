@@ -10,13 +10,13 @@
   "theme_color": "#174ea6",
   "icons": [
     {
-      "src": "LOGO.PNG",
+      "src": "./LOGO.PNG",
       "sizes": "192x192 512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "LOGO.PNG",
+      "src": "./LOGO.PNG",
       "sizes": "1024x1034",
       "type": "image/png",
       "purpose": "maskable"

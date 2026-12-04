@@ -1,5 +1,17 @@
 'use strict';
 
+// ========== إعدادات Firebase (تعمل مباشرة من المتصفح لموقع ثابت بدون خادم) ==========
+const firebaseConfig = {
+  apiKey: "AIzaSyD3rWogPgBnLdvkoG7cgYHYvPXuGSi_Kaw",
+  authDomain: "installment-radar.firebaseapp.com",
+  projectId: "installment-radar",
+  storageBucket: "installment-radar.firebasestorage.app",
+  messagingSenderId: "463849927907",
+  appId: "1:463849927907:web:03e77f41c13cf256b101d6",
+  measurementId: "G-WKQ7RCFVLW"
+};
+window.firebaseConfig = firebaseConfig;
+
 // ========== المتغيرات العامة ==========
 let persons   = [];
 let activityLog = [];
@@ -1788,7 +1800,7 @@ function checkDueReminders(){
     `${escapeHTML(deal.deviceName||'صفقة')} · ${escapeHTML(person.name)} — ${lateDays?`متأخر ${fmtNum(lateDays)} يوم`:`بعد ${fmtNum(daysLeft)} يوم`} · ${escapeHTML(fmtMoney(Math.max(0,dTotal(deal)-dPaid(deal))))}`
   ).join('\n');
   if(appSettings.browserNotifications&&'Notification' in window&&Notification.permission==='granted'){
-    try{new Notification('تذكير بالأقساط',{body:message.replace(/\n/g,' | '),icon:'LOGO.PNG'});}
+    try{new Notification('تذكير بالأقساط',{body:message.replace(/\n/g,' | '),icon:'./LOGO.PNG'});}
     catch(error){console.error('تعذر عرض إشعار المتصفح:',error);showToast('تعذر عرض إشعار المتصفح','error');}
   }else{
     showAlert('تذكير بالأقساط',message.replace(/\n/g,'<br>'));
