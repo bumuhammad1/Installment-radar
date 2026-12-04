@@ -1,4 +1,4 @@
-const CACHE_NAME = 'installment-tracker-v4';
+const CACHE_NAME = 'installment-tracker-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -25,7 +25,8 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  if(event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
+  const url = new URL(event.request.url);
+  if(event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   event.respondWith(
     caches.match(event.request).then(response => response || fetch(event.request))
   );
