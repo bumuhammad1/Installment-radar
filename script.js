@@ -900,8 +900,6 @@ function renderDealCard(deal, ci, personName, pid, pci) {
   const sadaqa = netProfit * 0.01;
   const partners = normalizePartners(deal);
   const hasPartners = deal.hasPartner || partners.length > 0;
-  const partnerPaidAmount = partners.reduce((sum, partner) => sum + partner.paid, 0);
-  const partnerTotal = partnerPaidAmount + partnerShare;
   const partnerShareDetails = allocatePartnerProfitShares(partners, profitAll, priceAll);
   const ownerCapital = calcYourCapital(deal);
   const sadaqaPaid = calcSadaqaPaid(deal);
@@ -909,15 +907,6 @@ function renderDealCard(deal, ci, personName, pid, pci) {
   const sadaqaStatus = sadaqaRemaining <= 0 ? 'مدفوعة بالكامل' : sadaqaPaid > 0 ? 'مدفوعة جزئيًا' : 'غير مدفوعة';
   const sadaqaStatusColor = sadaqaRemaining <= 0 ? '#059669' : sadaqaPaid > 0 ? '#D97706' : '#DC2626';
   const sadaqaBadge = sadaqa > 0 ? `<span class="status-badge" style="background:${sadaqaStatusColor}15;color:${sadaqaStatusColor};border:1px solid ${sadaqaStatusColor}40">🤲 ${sadaqaStatus}</span>` : '';
-  const ownerSummaryHtml = `
-    <section class="owner-share-card" aria-label="ملخص حصتك من الصفقة">
-      <div class="owner-share-title"><i class="fa-solid fa-wallet"></i> حصتك من الصفقة</div>
-      <div class="owner-share-grid">
-        <div class="owner-share-item"><span>مساهمتك في رأس المال</span><strong>${fmtMoney(ownerCapital)}</strong></div>
-        <div class="owner-share-item"><span>صافي ربحك</span><strong>${fmtMoney(netProfit)}</strong></div>
-        <div class="owner-share-item owner-share-total"><span>إجمالي مستحقاتك</span><strong>${fmtMoney(yourExpectedReceivable)}</strong></div>
-      </div>
-    </section>`;
   const charityHtml = sadaqa > 0 ? `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:rgba(5,150,105,0.06);border:1px solid rgba(5,150,105,0.18);border-radius:10px;padding:10px;margin-bottom:10px">
       <div>
@@ -962,7 +951,6 @@ function renderDealCard(deal, ci, personName, pid, pci) {
     ['مجموع الأسعار', fmtMoney(priceAll),  '#1a1a1a'],
     ['ربح الجهاز',    fmtMoney(profit1),   '#1a1a1a'],
     ['مجموع الأرباح', fmtMoney(profitAll), '#1a1a1a'],
-    ['مستحقاتك التقديرية', fmtMoney(yourExpectedReceivable), '#059669'],
     ['الإجمالي',      fmtMoney(total),     '#1a1a1a'],
     ['القسط الشهري',  fmtMoney(monthly),   '#1a1a1a'],
     ['ROI',           fmtPct(roi),         '#1a1a1a'],
@@ -995,6 +983,20 @@ function renderDealCard(deal, ci, personName, pid, pci) {
       </div>`;
   }).join('');
 
+  const ownerCapitalPercent = priceAll > 0 ? (ownerCapital / priceAll) * 100 : 0;
+  const ownerCardHtml = `
+      <div style="background:var(--green-l);border:1px solid var(--green-b);border-radius:10px;padding:10px">
+        <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <strong style="color:var(--green)">مبلغي</strong>
+          <span style="font-size:10px;color:var(--sub)">المتبقي بعد الشركاء · ${fmtPct(ownerCapitalPercent)}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center">
+          <div><div style="font-size:9px;color:var(--muted)">مساهمتي</div><strong style="color:var(--green)">${fmtMoney(ownerCapital)}</strong></div>
+          <div><div style="font-size:9px;color:var(--muted)">نصيبي من الربح</div><strong style="color:var(--green)">${fmtMoney(netProfit)}</strong></div>
+          <div><div style="font-size:9px;color:var(--muted)">رأس المال + الربح</div><strong style="color:var(--green)">${fmtMoney(yourExpectedReceivable)}</strong></div>
+        </div>
+      </div>`;
+
   const partnerHtml = hasPartners && partners.length ? `
 <div style="margin-bottom:10px">
   <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); togglePartnerCard('${uid}')" style="width:100%;justify-content:center;gap:6px;color:#1E3A5F;border:1px solid rgba(30,58,95,0.3)!important">
@@ -1003,16 +1005,7 @@ function renderDealCard(deal, ci, personName, pid, pci) {
   </button>
   <div id="partnerCard_${uid}" style="display:none;background:rgba(30,58,95,0.05);border:1px solid rgba(30,58,95,0.2);border-radius:14px;padding:14px;margin-top:8px">
     ${partnerRowsHtml}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      <div style="background:linear-gradient(135deg,#1E3A5F,#3B82F6);color:#fff;border-radius:10px;padding:12px;text-align:center;font-weight:800">
-        <span style="font-size:10px">إجمالي ما أدخله الشركاء</span>
-        <div style="font-size:16px;margin-top:4px">${fmtMoney(partnerPaidAmount)}</div>
-      </div>
-      <div style="background:linear-gradient(135deg,#1E3A5F,#3B82F6);color:#fff;border-radius:10px;padding:12px;text-align:center;font-weight:800">
-        <span style="font-size:10px">إجمالي رأس المال + الأرباح</span>
-        <div style="font-size:16px;margin-top:4px">${fmtMoney(partnerTotal)}</div>
-      </div>
-    </div>
+    ${ownerCardHtml}
   </div>
 </div>` : '';
 
@@ -1056,7 +1049,6 @@ function renderDealCard(deal, ci, personName, pid, pci) {
   </div>
   <div class="deal-detail${isOpen ? ' open' : ''}" id="det_${uid}">
     <div class="stat-grid">${statsHtml}</div>
-    ${ownerSummaryHtml}
     ${charityHtml}
     ${partnerHtml}
     ${deal.notes ? `<div class="deal-notes-box"><span><i class="fa-solid fa-note-sticky"></i></span><span>${escapeHTML(deal.notes)}</span></div>` : ''}
