@@ -9,7 +9,13 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 
+app.get('/api/health', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true });
+});
+
 app.get('/api/firebase-config', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   const appletConfigPath = path.join(__dirname, 'firebase-applet-config.json');
   if (fs.existsSync(appletConfigPath)) {
     try {
@@ -32,16 +38,22 @@ app.get('/api/firebase-config', (_req, res) => {
 });
 
 app.use((req, res, next) => {
-  const blocked = ['/server.js', '/package.json', '/package-lock.json', '/metadata.json'];
+  const blocked = ['/server.js', '/package.json', '/package-lock.json', '/metadata.json', '/firebase-applet-config.json'];
   if (req.path.startsWith('/.') || blocked.includes(req.path) || req.path.startsWith('/node_modules')) {
     return res.status(404).end();
+  }
+  if (req.path === '/sw.js' || req.path === '/' || req.path === '/index.html') {
+    res.setHeader('Cache-Control', 'no-cache');
   }
   next();
 });
 
 app.use(express.static(__dirname, { extensions: ['html'] }));
 
-app.get('*', (_req, res) => {
+app.get('*', (req, res) => {
+  if (req.path.startsWith('/api/') || path.extname(req.path)) {
+    return res.status(404).end();
+  }
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 

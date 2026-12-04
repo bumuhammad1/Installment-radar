@@ -7,6 +7,7 @@ let activeTab = 'all';
 let searchQ   = '';
 let activeSort= 'newest';
 let ctx       = {};
+let openPersons = new Set();
 let openDetails = new Set();
 let periodFilter = 'all';
 let tagFilter = 'all';
@@ -53,11 +54,19 @@ const parseISODate = value => {
 };
 
 // ========== دوال مساعدة للصفقات ==========
+const round2 = n => Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
 const genId  = () => crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substr(2,9)+Date.now().toString(36);
-const dTotal = d => ((Number(d.devicePrice)||0)+(Number(d.profit)||0)) * (Number(d.deviceCount)||1);
-const dPaid  = d => (d.payments||[]).reduce((s,p)=>s+(Number(p.amount)||0),0);
-const isDone = d => dPaid(d) >= dTotal(d);
-const isFullyDone = d => isDone(d) && d.dateTo && new Date() >= new Date(d.dateTo);
+const dTotal = d => round2(((Number(d.devicePrice)||0)+(Number(d.profit)||0)) * (Number(d.deviceCount)||1));
+const dPaid  = d => round2((d.payments||[]).reduce((s,p)=>s+(Number(p.amount)||0),0));
+const isDone = d => dPaid(d) + 0.005 >= dTotal(d);
+const isFullyDone = d => {
+  if(!isDone(d) || !d.dateTo) return false;
+  const endDate = parseISODate(d.dateTo);
+  if(!endDate) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today >= endDate;
+};
 
 function findDealById(id) {
   for (let p of persons) {
@@ -67,23 +76,24 @@ function findDealById(id) {
   return null;
 }
 
+const utcDayNum = date => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+
 function daysLate(d) {
   if(!d.dateTo) return 0;
   if(isDone(d)) return 0;
   const endDate = parseISODate(d.dateTo);
   if(!endDate) return 0;
+  const today = new Date();
   const startDate = parseISODate(d.dateFrom);
-  if(startDate && new Date() < startDate) return 0;
-  const diff=Math.floor((new Date().setHours(0,0,0,0)-endDate)/86400000);
+  if(startDate && utcDayNum(today) < utcDayNum(startDate)) return 0;
+  const diff = utcDayNum(today) - utcDayNum(endDate);
   return diff>0?diff:0;
 }
 
 function isDueWithinDays(deal, days) {
   const due = parseISODate(deal.dateTo);
   if(!due || isDone(deal)) return false;
-  const now = new Date();
-  now.setHours(0,0,0,0);
-  const delta = Math.ceil((due - now) / 86400000);
+  const delta = utcDayNum(due) - utcDayNum(new Date());
   return delta >= 0 && delta <= days;
 }
 
@@ -154,20 +164,21 @@ function calcYourExpectedReceivable(d) {
 }
 
 function calcSadaqaAmount(deal) {
-  return Math.max(0, calcYourNetProfit(deal) * 0.01);
+  return round2(Math.max(0, calcYourNetProfit(deal) * 0.01));
 }
 
 function calcSadaqaPaid(deal) {
-  return (deal.sadaqaPayments || []).reduce((sum, payment) => sum + Math.max(0, Number(payment.amount) || 0), 0);
+  return round2((deal.sadaqaPayments || []).reduce((sum, payment) => sum + Math.max(0, Number(payment.amount) || 0), 0));
 }
 
 function calcSadaqaRemaining(deal) {
-  return Math.max(0, calcSadaqaAmount(deal) - calcSadaqaPaid(deal));
+  return Math.max(0, round2(calcSadaqaAmount(deal) - calcSadaqaPaid(deal)));
 }
 
 function monthsBetween(from, to) {
   if(!from||!to) return 1;
-  const a=new Date(from), b=new Date(to);
+  const a=parseISODate(from)||new Date(from), b=parseISODate(to)||new Date(to);
+  if(Number.isNaN(a.getTime())||Number.isNaN(b.getTime())) return 1;
   return Math.max(1,(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth());
 }
 
@@ -220,10 +231,11 @@ document.querySelectorAll('.modal-overlay').forEach(el => el.addEventListener('c
 function setSort(s) { activeSort = s; document.querySelectorAll('.sort-btn').forEach(b => b.classList.toggle('active', b.dataset.sort===s)); render(); }
 function sortDeals(deals) {
   const arr = [...deals];
-  if(activeSort === 'newest')    return arr.sort((a,b)=>new Date(b.dateFrom||0)-new Date(a.dateFrom||0));
-  if(activeSort === 'oldest')    return arr.sort((a,b)=>new Date(a.dateFrom||0)-new Date(b.dateFrom||0));
+  const dateMs = s => parseISODate(s)?.getTime() || 0;
+  if(activeSort === 'newest')    return arr.sort((a,b)=>dateMs(b.dateFrom)-dateMs(a.dateFrom));
+  if(activeSort === 'oldest')    return arr.sort((a,b)=>dateMs(a.dateFrom)-dateMs(b.dateFrom));
   if(activeSort === 'late')      return arr.sort((a,b)=>daysLate(b)-daysLate(a));
-  if(activeSort === 'remaining') return arr.sort((a,b)=>(dTotal(b)-dPaid(b))-(dTotal(a)-dPaid(a)));
+  if(activeSort === 'remaining') return arr.sort((a,b)=>Math.max(0,dTotal(b)-dPaid(b))-Math.max(0,dTotal(a)-dPaid(a)));
   if(activeSort === 'progress')  return arr.sort((a,b)=>{ const pa=dTotal(a)>0?dPaid(a)/dTotal(a):0; const pb=dTotal(b)>0?dPaid(b)/dTotal(b):0; return pb-pa; });
   return arr;
 }
@@ -236,7 +248,7 @@ function setTagFilter(value) { tagFilter = value; render(); }
 function refreshTagFilter(){
   const select=document.getElementById('tagFilter');
   if(!select)return;
-  const tags=[...new Set(persons.flatMap(person=>(person.deals||[]).flatMap(deal=>Array.isArray(deal.tags)?deal.tags:[])))].sort((a,b)=>a.localeCompare(b,'ar'));
+  const tags=[...new Set(persons.flatMap(person=>(person.deals||[]).filter(deal=>!deal.archived).flatMap(deal=>Array.isArray(deal.tags)?deal.tags:[])))].sort((a,b)=>a.localeCompare(b,'ar'));
   if(tagFilter!=='all'&&!tags.includes(tagFilter))tagFilter='all';
   select.innerHTML='<option value="all">كل التصنيفات</option>'+tags.map(tag=>`<option value="${escapeHTML(tag)}" ${tag===tagFilter?'selected':''}>${escapeHTML(tag)}</option>`).join('');
   select.value=tagFilter;
@@ -244,6 +256,7 @@ function refreshTagFilter(){
 
 function getFiltered() {
   const q = searchQ.trim().toLocaleLowerCase('ar');
+  const hasDealFilters = activeTab !== 'all' || periodFilter !== 'all' || tagFilter !== 'all';
   return persons.map(p => {
     let deals = sortDeals((p.deals||[]).filter(d => !d.archived));
     if(activeTab==='late')   deals = deals.filter(d=>daysLate(d)>0);
@@ -262,8 +275,8 @@ function getFiltered() {
     if(tagFilter!=='all')deals=deals.filter(deal=>(deal.tags||[]).includes(tagFilter));
     const nameMatch = p.name.toLocaleLowerCase('ar').includes(q);
     const dealMatch = deals.filter(d => [d.deviceName, d.phone, d.notes, ...normalizePartners(d).map(partner => partner.name), ...(d.tags||[])].some(value => String(value||'').toLocaleLowerCase('ar').includes(q)));
-    if(q) { if(nameMatch) { if(deals.length === 0) return null; return {...p, deals}; } else { if(dealMatch.length === 0) return null; return {...p, deals: dealMatch}; } }
-    if(activeTab !== 'all' && deals.length === 0) return null;
+    if(q) { if(nameMatch) { if(hasDealFilters && deals.length === 0) return null; return {...p, deals}; } else { if(dealMatch.length === 0) return null; return {...p, deals: dealMatch}; } }
+    if(hasDealFilters && deals.length === 0) return null;
     return {...p, deals};
   }).filter(Boolean);
 }
@@ -316,9 +329,14 @@ function togglePerson(pid) {
   const head = el?.previousElementSibling;
   if(!el) return;
   const isCurrentlyOpen = el.style.display !== 'none';
+  openPersons.clear();
   document.querySelectorAll('[id^="content_"]').forEach(div => { div.style.display = 'none'; });
   document.querySelectorAll('.person-head[role="button"]').forEach(item => item.setAttribute('aria-expanded', 'false'));
-  if(!isCurrentlyOpen) { el.style.display = 'block'; setTimeout(() => { const y = el.getBoundingClientRect().top + window.pageYOffset - 140; window.scrollTo({ top: y, behavior: 'smooth' }); }, 150); }
+  if(!isCurrentlyOpen) {
+    openPersons.add(pid);
+    el.style.display = 'block';
+    setTimeout(() => { const y = el.getBoundingClientRect().top + window.pageYOffset - 140; window.scrollTo({ top: y, behavior: 'smooth' }); }, 150);
+  }
   if(head) head.setAttribute('aria-expanded', String(!isCurrentlyOpen));
 }
 
@@ -430,7 +448,10 @@ function openEditDeal(pid, did) {
   document.getElementById('partnerRows').innerHTML='';
   savedPartners.forEach(partner => addPartnerRow(partner));
   if(d.hasPartner && savedPartners.length === 0) addPartnerRow();
-  if(d.dateFrom) setDateSelects('d_from',new Date(d.dateFrom)); if(d.dateTo) setDateSelects('d_to',new Date(d.dateTo));
+  const parsedFrom = d.dateFrom ? parseISODate(d.dateFrom) : null;
+  const parsedTo = d.dateTo ? parseISODate(d.dateTo) : null;
+  if(parsedFrom) setDateSelects('d_from', parsedFrom);
+  if(parsedTo) setDateSelects('d_to', parsedTo);
   previewDeal(); openModal('modalDeal');
 }
 
@@ -612,7 +633,18 @@ function updateProfitCalculator() {
     <div class="profit-result-total"><span>إجمالي المستحق للشركاء</span><strong>${fmtMoney((totalContributionsCents + totalPartnerProfitCents) / 100)}</strong></div>`;
 }
 
-function setDateSelects(prefix, date) { document.getElementById(prefix+'_d').value=date.getDate(); document.getElementById(prefix+'_m').value=date.getMonth()+1; document.getElementById(prefix+'_y').value=date.getFullYear(); const preview=document.getElementById(prefix+'_preview'); if(preview) preview.textContent=fmtDate(`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`); }
+function setDateSelects(prefix, date) {
+  const yr = date.getFullYear();
+  const yrEl = document.getElementById(prefix+'_y');
+  if(yrEl && yrEl.options && ![...yrEl.options].some(o => Number(o.value) === yr)) {
+    yrEl.add(new Option(yr, yr));
+  }
+  document.getElementById(prefix+'_d').value=date.getDate();
+  document.getElementById(prefix+'_m').value=date.getMonth()+1;
+  if(yrEl) yrEl.value=yr;
+  const preview=document.getElementById(prefix+'_preview');
+  if(preview) preview.textContent=fmtDate(`${yr}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`);
+}
 function getDateFromSelects(prefix) { const d=document.getElementById(prefix+'_d').value; const m=document.getElementById(prefix+'_m').value; const y=document.getElementById(prefix+'_y').value; if(!d||!m||!y) return ''; return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
 function autoSetEndDate() { const from=getDateFromSelects('d_from'); const months=parseInt(document.getElementById('d_months').value,10); const start=parseISODate(from); if(start&&Number.isInteger(months)&&months>0){const day=start.getDate(); const end=new Date(start.getFullYear(),start.getMonth()+months,1); end.setDate(Math.min(day,new Date(end.getFullYear(),end.getMonth()+1,0).getDate())); setDateSelects('d_to',end); previewDeal();} }
 
@@ -682,9 +714,9 @@ function updatePreviewElement(id, content, color = null, type = 'text') { const 
 function handleImageUpload() {
   const file=document.getElementById('d_image').files[0]; const preview=document.getElementById('d_img_preview'); const warn=document.getElementById('d_img_size_warn');
   if(!file){preview.style.display='none';warn.style.display='none';return;}
-  const maxSize=10*1024*1024; warn.style.display=file.size>maxSize?'block':'none';
+  warn.style.display=file.size>(5*1024*1024)?'block':'none';
   const reader=new FileReader();
-  reader.onload=e=>{const img=new Image(); img.onload=()=>{const canvas=document.createElement('canvas'); const MAX=500; let w=img.width,h=img.height; if(w>MAX){h=h*MAX/w;w=MAX;} canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,0,0,w,h); const compressed=canvas.toDataURL('image/jpeg',0.6); preview.src=compressed;preview.style.display='block';ctx.currentImage=compressed;};img.src=e.target.result;};
+  reader.onload=e=>{const img=new Image(); img.onload=()=>{const canvas=document.createElement('canvas'); const MAX=500; let w=img.width,h=img.height; if(w>MAX){h=h*MAX/w;w=MAX;} canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,0,0,w,h); const compressed=canvas.toDataURL('image/jpeg',0.6); if(compressed.length>250000) warn.style.display='block'; preview.src=compressed;preview.style.display='block';ctx.currentImage=compressed;};img.src=e.target.result;};
   reader.readAsDataURL(file);
 }
 
@@ -696,7 +728,7 @@ function saveDeal() {
   const price=Number(document.getElementById('d_price').value||0); const profit=Number(document.getElementById('d_profit').value||0);
   const months=Number(document.getElementById('d_months').value);
   const dateFrom=getDateFromSelects('d_from'); const dateTo=getDateFromSelects('d_to');
-  const checkAmount=parseFloat(document.getElementById('d_check_amount').value)||(price*count+profit);
+  const checkAmount=parseFloat(document.getElementById('d_check_amount').value)||((price+profit)*count);
   const status=document.getElementById('d_status').value; const notes=document.getElementById('d_notes').value.trim();
   const image=ctx.currentImage||null; const phone=document.getElementById('d_phone')?.value?.trim()||'';
   const hasPartner=document.getElementById('d_hasPartner').checked;
@@ -729,6 +761,8 @@ function saveDeal() {
   const p=persons.find(x=>x.id===ctx.pid);
   if(ctx.mode==='add'){p.deals.push(deal);showToast('تمت إضافة الصفقة بنجاح','success',3000,'<i class="fa-solid fa-file-circle-plus"></i>');}
   else{const idx=p.deals.findIndex(x=>x.id===ctx.did);p.deals[idx]=deal;showToast('تم تعديل الصفقة بنجاح','success',3000,'<i class="fa-solid fa-file-pen"></i>');}
+  openPersons.add(ctx.pid);
+  openDetails.add(deal.id);
   recordActivity(ctx.mode==='add'?'إضافة صفقة':'تعديل صفقة',`${p.name} · ${name}`);
   closeModal('modalDeal');render();
 }
@@ -743,7 +777,7 @@ function savePayment(){
   if(!parseISODate(date)){showToast('اختر تاريخًا صحيحًا للدفعة','error');document.getElementById('p_date').focus();return;}
   if(ctx.maxPay!==undefined&&amount>ctx.maxPay+0.01){showToast('المبلغ المدخل أكبر من المتبقي ('+fmtMoney(ctx.maxPay)+')','error',3000,'<i class="fa-solid fa-circle-exclamation"></i>');return;}
   const pmt={id:genId(),date,amount,note:document.getElementById('p_note').value.trim()};
-  const deal=persons.find(x=>x.id===ctx.pid)?.deals?.find(x=>x.id===ctx.did);if(!deal){showToast('تعذر العثور على الصفقة','error');return;}deal.payments=deal.payments||[];deal.payments.push(pmt);openDetails.add(ctx.did);
+  const deal=persons.find(x=>x.id===ctx.pid)?.deals?.find(x=>x.id===ctx.did);if(!deal){showToast('تعذر العثور على الصفقة','error');return;}deal.payments=deal.payments||[];deal.payments.push(pmt);openPersons.add(ctx.pid);openDetails.add(ctx.did);
   recordActivity('تسجيل دفعة',`${deal.deviceName||'صفقة'} · ${fmtMoney(amount)}`);
   closeModal('modalPayment');showToast(`تم تسجيل دفعة ${fmtMoney(amount)}`,'success',3000,'<i class="fa-solid fa-money-bill-wave"></i>');render();
 }
@@ -775,7 +809,7 @@ function printPaymentReceipt(pid, did, paymentId) {
 
 function deletePayment(pid,did,pmid){
   const deal=findDealById(did);const payment=deal?(deal.payments||[]).find(p=>p.id===pmid):null;if(!deal||!payment)return;const amount=payment.amount;
-  showConfirm(`حذف دفعة ${fmtMoney(amount)}؟`,'سيتم حذف هذه الدفعة من السجل',()=>{recordActivity('حذف دفعة',`${deal.deviceName||'صفقة'} · ${fmtMoney(amount)}`);deal.payments=deal.payments.filter(x=>x.id!==pmid);openDetails.add(did);showToast('تم حذف الدفعة','error',3000,'<i class="fa-solid fa-money-bill-slash"></i>');render();setTimeout(()=>{const el=document.getElementById('det_'+did);if(el)el.classList.add('open');},100);});
+  showConfirm(`حذف دفعة ${fmtMoney(amount)}؟`,'سيتم حذف هذه الدفعة من السجل',()=>{recordActivity('حذف دفعة',`${deal.deviceName||'صفقة'} · ${fmtMoney(amount)}`);deal.payments=deal.payments.filter(x=>x.id!==pmid);openPersons.add(pid);openDetails.add(did);showToast('تم حذف الدفعة','error',3000,'<i class="fa-solid fa-money-bill-slash"></i>');render();});
 }
 
 // ========== تبديل عرض التفاصيل ==========
@@ -794,6 +828,7 @@ function toggleDeal(uid){
     const openId=[...openDetails][0];
     for(const person of persons){
       if((person.deals||[]).some(deal=>deal.id===openId)){
+        openPersons.add(person.id);
         const el=document.getElementById('content_'+person.id);
         if(el){
           el.style.display='block';
@@ -838,9 +873,9 @@ function renderDealCard(deal, ci, personName, pid, pci) {
   const roi       = priceAll > 0 ? (profitAll / priceAll) * 100 : 0;
   const profitMonthly = profitAll / months;
   const paid      = dPaid(deal);
-  const rem       = Math.max(0, total - paid);
-  const pct       = total > 0 ? Math.min(100, (paid / total) * 100) : 0;
-  const done      = paid >= total;
+  const done      = isDone(deal);
+  const rem       = done ? 0 : Math.max(0, round2(total - paid));
+  const pct       = done ? 100 : (total > 0 ? Math.min(100, (paid / total) * 100) : 0);
   const late      = daysLate(deal);
   const isLate    = late > 0 && !done;
   const uid       = deal.id;
@@ -881,10 +916,17 @@ function renderDealCard(deal, ci, personName, pid, pci) {
       <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); openSadaqaDetails()" style="color:#5c3d2e">سجل الصدقة</button>
     </div>` : '';
 
+  const pendingBadge = !done && deal.status === 'pending'
+    ? `<span class="status-badge sb-pending">◷ انتظار شيك</span>`
+    : '';
   const statusBadge = done
     ? `<span class="status-badge sb-done">✓ مكتمل</span>`
     : isLate
-    ? `<span class="status-badge sb-late">⚠ متأخر ${fmtNum(late)} يوم</span>`
+    ? `<span class="status-badge sb-late">⚠ متأخر ${fmtNum(late)} يوم</span>${pendingBadge}`
+    : deal.status === 'pending'
+    ? pendingBadge
+    : deal.status === 'closed'
+    ? `<span class="status-badge sb-done">✔ مغلقة</span>`
     : `<span class="status-badge sb-active">نشط</span>`;
 
   const pmtsHtml = (deal.payments||[]).length === 0
@@ -1033,19 +1075,20 @@ window.viewDealImageById = id => { const deal = findDealById(id); if(deal && dea
 function renderPersonBlock(p, ci) {
   const color = PALETTE[ci % PALETTE.length];
   const deals = p.deals||[];
+  const isPersonOpen = openPersons.has(p.id);
   const dealsHtml = deals.length===0
     ? `<div style="text-align:center; padding:15px; color:#5c3d2e; font-size:12px;"><i class="fa-solid fa-file-circle-question" style="font-size:30px;display:block;margin-bottom:8px;opacity:0.5"></i>لا توجد صفقات</div>`
     : deals.map((d,i)=>renderDealCard(d,i,p.name,p.id,ci)).join('');
 
   return `
 <div class="person-block">
-  <div class="person-head" role="button" tabindex="0" aria-expanded="false" aria-controls="content_${escapeHTML(p.id)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();togglePerson('${escapeHTML(p.id)}')}" onclick="togglePerson('${escapeHTML(p.id)}')" style="cursor:pointer; display:flex; align-items:center; padding:15px; border-bottom:1px solid rgba(26,26,26,0.1); gap:12px;">
+  <div class="person-head" role="button" tabindex="0" aria-expanded="${isPersonOpen}" aria-controls="content_${escapeHTML(p.id)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();togglePerson('${escapeHTML(p.id)}')}" onclick="togglePerson('${escapeHTML(p.id)}')" style="cursor:pointer; display:flex; align-items:center; padding:15px; border-bottom:1px solid rgba(26,26,26,0.1); gap:12px;">
     <div class="person-avatar" style="width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg, ${color}, #1a1a1a); display:flex; align-items:center; justify-content:center; color:white; font-weight:800;">
       ${escapeHTML((p.name||'?').charAt(0))}
     </div>
     <div style="flex:1;">
       <div style="font-weight:800; font-size:15px; color:var(--text)">${escapeHTML(p.name)}</div>
-      <div style="font-size:10px; color:#5c3d2e;">${deals.length} صفقات</div>
+      <div style="font-size:10px; color:#5c3d2e;">${fmtNum(deals.length)} صفقات</div>
     </div>
     <div style="display:flex; gap:8px;">
       <button onclick="event.stopPropagation(); togglePersonFavorite('${escapeHTML(p.id)}')" style="border:none; background:none; cursor:pointer; font-size:18px" title="مفضلة" aria-label="تبديل مفضلة الشخص">${p.favorite ? '<i class="fa-solid fa-star" style="color:#FFD700"></i>' : '<i class="fa-regular fa-star" style="color:#8b7355"></i>'}</button>
@@ -1053,7 +1096,7 @@ function renderPersonBlock(p, ci) {
       <button onclick="event.stopPropagation(); deletePerson('${escapeHTML(p.id)}')" style="border:none; background:none; cursor:pointer; color:#e11d48;" title="حذف" aria-label="حذف الشخص"><i class="fa-solid fa-trash"></i></button>
     </div>
   </div>
-  <div id="content_${escapeHTML(p.id)}" style="display:none; padding:10px;">
+  <div id="content_${escapeHTML(p.id)}" style="display:${isPersonOpen ? 'block' : 'none'}; padding:10px;">
     <div class="deals-container">${dealsHtml}</div>
     <button class="btn btn-ghost btn-sm" style="width:100%; margin-top:10px; height:40px; color:${color}; display:flex; justify-content:center; align-items:center; border:1px dashed ${color}66!important; border-radius:10px; font-weight:bold;" onclick="openAddDeal('${escapeHTML(p.id)}')">
       <i class="fa-solid fa-plus"></i> إضافة صفقة جديدة
@@ -1065,7 +1108,7 @@ function renderPersonBlock(p, ci) {
 function render() {
   refreshTagFilter();
   const filtered = getFiltered();
-  if(window._syncData) window._syncData();
+  if(!window._suppressSync && window._syncData) window._syncData();
   ['all','late','active','done','upcoming'].forEach(t=> document.getElementById('cnt-'+t).textContent = fmtNum(countTab(t)));
   const statsBar = document.getElementById('statsBar');
   const tabsBar = document.getElementById('tabsBar');
@@ -1075,24 +1118,23 @@ function render() {
   
   if(persons.length > 0) {
     tabsBar.style.display = 'block'; statsBar.style.display= 'block'; sortBar.style.display = 'flex';
-    const tot = persons.reduce((s,p)=>s+(p.deals||[]).reduce((ds,d)=>ds+dTotal(d),0),0);
-    const pd  = persons.reduce((s,p)=>s+(p.deals||[]).reduce((ds,d)=>ds+dPaid(d),0),0);
-    const rem = tot-pd;
-    const lt  = persons.reduce((s,p)=>s+(p.deals||[]).filter(d=>daysLate(d)>0).length,0);
-    const dt  = persons.reduce((s,p)=>s+(p.deals||[]).length,0);
-    const totalPartner = persons.reduce((s,p)=>s+(p.deals||[]).reduce((ds,d)=>ds+calcPartnerShare(d),0),0);
+    const activeDealsForPerson = p => (p.deals||[]).filter(d => !d.archived);
+    const tot = persons.reduce((s,p)=>s+activeDealsForPerson(p).reduce((ds,d)=>ds+dTotal(d),0),0);
+    const pd  = persons.reduce((s,p)=>s+activeDealsForPerson(p).reduce((ds,d)=>ds+dPaid(d),0),0);
+    const rem = Math.max(0, round2(tot-pd));
+    const lt  = persons.reduce((s,p)=>s+activeDealsForPerson(p).filter(d=>daysLate(d)>0).length,0);
+    const dt  = persons.reduce((s,p)=>s+activeDealsForPerson(p).length,0);
+    const totalPartner = persons.reduce((s,p)=>s+activeDealsForPerson(p).reduce((ds,d)=>ds+calcPartnerShare(d),0),0);
 
     const chips = [
-      { label:'الأشخاص', value:persons.length,    color:'#1a1a1a' },
-      { label:'الصفقات', value:dt,                color:'#1a1a1a' },
-      { label:'الإجمالي',value:fmtMoney(tot),     color:'#1a1a1a' },
-      { label:'مدفوع',   value:fmtMoney(pd),      color:'#059669' },
-      { label:'متبقي',   value:fmtMoney(rem),     color:'#D97706' },
+      { label:'الأشخاص', value:fmtNum(persons.length), color:'#1a1a1a' },
+      { label:'الصفقات', value:fmtNum(dt),             color:'#1a1a1a' },
+      { label:'الإجمالي',value:fmtMoney(tot),          color:'#1a1a1a' },
+      { label:'مدفوع',   value:fmtMoney(pd),           color:'#059669' },
+      { label:'متبقي',   value:fmtMoney(rem),          color:'#D97706' },
     ];
-    if(lt>0) chips.push({ label:'متأخر', value:lt+' صفقة', color:'#DC2626' });
+    if(lt>0) chips.push({ label:'متأخر', value:fmtNum(lt)+' صفقة', color:'#DC2626' });
     if(totalPartner>0) chips.push({ label:'أرباح الشركاء', value:fmtMoney(totalPartner), color:'#1E3A5F' });
-    const yourExpectedReceivable = persons.reduce((sum,p)=>sum+(p.deals||[]).reduce((dealSum,d)=>dealSum+calcYourExpectedReceivable(d),0),0);
-    chips.unshift({ label:'مستحقاتي المتوقعة', detail:'رأس مالي + صافي ربحي قبل الصدقة', value:fmtMoney(yourExpectedReceivable), color:'#047857', featured:true });
 
     statsContainer.innerHTML = chips.map(c=>{
       const borderColor = c.featured ? 'transparent' : c.color === '#1a1a1a' ? 'rgba(26,26,26,0.15)' :
@@ -1213,14 +1255,14 @@ function exportData(){
   showToast('تم تصدير البيانات بصيغة JSON','success');
 }
 function exportCsv(){
-  const rows=[['record_type','person_id','person_name','deal_id','device_name','phone','device_price','profit','device_count','months','date_from','date_to','status','notes','tags','has_partner','partner_name','partner_type','partner_value','partner_paid','partners_json','sadaqa_payments_json','payment_id','payment_date','payment_amount','payment_note']];
+  const rows=[['record_type','person_id','person_name','person_favorite','deal_id','device_name','phone','device_price','profit','device_count','months','date_from','date_to','status','deal_archived','deal_favorite','check_amount','notes','tags','has_partner','partner_name','partner_type','partner_value','partner_paid','partners_json','sadaqa_payments_json','payment_id','payment_date','payment_amount','payment_note']];
   persons.forEach(person=>{
-    rows.push(['person',person.id,person.name]);
+    rows.push(['person',person.id,person.name,Boolean(person.favorite)]);
     (person.deals||[]).forEach(deal=>{
       const partners=normalizePartners(deal);
       const legacyPartner=partners[0]||{};
-      rows.push(['deal',person.id,person.name,deal.id,deal.deviceName,deal.phone,deal.devicePrice,deal.profit,deal.deviceCount,deal.months,deal.dateFrom,deal.dateTo,deal.status,deal.notes,(deal.tags||[]).join('، '),deal.hasPartner||partners.length>0,legacyPartner.name||'',legacyPartner.type||'',legacyPartner.value||0,legacyPartner.paid||0,JSON.stringify(partners),JSON.stringify(deal.sadaqaPayments||[])]);
-      (deal.payments||[]).forEach(payment=>rows.push(['payment',person.id,person.name,deal.id,deal.deviceName,deal.phone,deal.devicePrice,deal.profit,deal.deviceCount,deal.months,deal.dateFrom,deal.dateTo,deal.status,deal.notes,(deal.tags||[]).join('، '),deal.hasPartner||partners.length>0,legacyPartner.name||'',legacyPartner.type||'',legacyPartner.value||0,legacyPartner.paid||0,JSON.stringify(partners),JSON.stringify(deal.sadaqaPayments||[]),payment.id,payment.date,payment.amount,payment.note]));
+      rows.push(['deal',person.id,person.name,Boolean(person.favorite),deal.id,deal.deviceName,deal.phone,deal.devicePrice,deal.profit,deal.deviceCount,deal.months,deal.dateFrom,deal.dateTo,deal.status,Boolean(deal.archived),Boolean(deal.favorite),deal.checkAmount??'',deal.notes,(deal.tags||[]).join('، '),deal.hasPartner||partners.length>0,legacyPartner.name||'',legacyPartner.type||'',legacyPartner.value||0,legacyPartner.paid||0,JSON.stringify(partners),JSON.stringify(deal.sadaqaPayments||[])]);
+      (deal.payments||[]).forEach(payment=>rows.push(['payment',person.id,person.name,Boolean(person.favorite),deal.id,deal.deviceName,deal.phone,deal.devicePrice,deal.profit,deal.deviceCount,deal.months,deal.dateFrom,deal.dateTo,deal.status,Boolean(deal.archived),Boolean(deal.favorite),deal.checkAmount??'',deal.notes,(deal.tags||[]).join('، '),deal.hasPartner||partners.length>0,legacyPartner.name||'',legacyPartner.type||'',legacyPartner.value||0,legacyPartner.paid||0,JSON.stringify(partners),JSON.stringify(deal.sadaqaPayments||[]),payment.id,payment.date,payment.amount,payment.note]));
     });
   });
   downloadCsv('installment-data.csv',rows);
@@ -1274,11 +1316,15 @@ function normalizeLoadedPersons(data){
       let dealId=typeof item.id==='string'&&/^[\w-]{1,100}$/.test(item.id)?item.id:genId();
       if(dealIds.has(dealId))dealId=genId();
       dealIds.add(dealId);
+      const devicePrice=Math.max(0,Number(item.devicePrice)||0);
+      const profit=Math.max(0,Number(item.profit)||0);
+      const deviceCount=Math.max(1,Math.round(Number(item.deviceCount)||1));
+      const months=Math.max(1,Math.round(Number(item.months)||1));
       const payments=(Array.isArray(item.payments)?item.payments:[]).map(payment=>{
         let paymentId=typeof payment?.id==='string'&&/^[\w-]{1,100}$/.test(payment.id)?payment.id:genId();
         if(paymentIds.has(paymentId))paymentId=genId();
         paymentIds.add(paymentId);
-        return {...payment,id:paymentId};
+        return {...payment,id:paymentId,amount:Math.max(0,Number(payment?.amount)||0)};
       });
       const sadaqaPayments=(Array.isArray(item.sadaqaPayments)?item.sadaqaPayments:[]).map(payment=>{
         let paymentId=typeof payment?.id==='string'&&/^[\w-]{1,100}$/.test(payment.id)?payment.id:genId();
@@ -1287,7 +1333,7 @@ function normalizeLoadedPersons(data){
         return {...payment,id:paymentId,amount:Math.max(0,Number(payment?.amount)||0)};
       });
       const tags=Array.isArray(item.tags)?item.tags.map(tag=>String(tag).slice(0,40)).slice(0,12):[];
-      return {...item,id:dealId,deviceName:String(item.deviceName||''),tags,payments,sadaqaPayments,image:typeof item.image==='string'&&item.image.startsWith('data:image/')?item.image:null};
+      return {...item,id:dealId,deviceName:String(item.deviceName||''),devicePrice,profit,deviceCount,months,tags,payments,sadaqaPayments,image:typeof item.image==='string'&&item.image.startsWith('data:image/')?item.image:null};
     });
     return {...raw,id,name:String(raw.name||'بدون اسم'),deals};
   });
@@ -1321,7 +1367,8 @@ function csvToPersons(text){
   const rows=parseCsv(text),people=new Map(),deals=new Map(),payments=[];
   const getPerson=row=>{
     const id=row.person_id||genId();
-    if(!people.has(id))people.set(id,{id,name:row.person_name,deals:[]});
+    if(!people.has(id))people.set(id,{id,name:row.person_name,favorite:row.person_favorite==='true',deals:[]});
+    else if(row.person_favorite==='true')people.get(id).favorite=true;
     return people.get(id);
   };
   rows.forEach(row=>{
@@ -1351,7 +1398,7 @@ function csvToPersons(text){
           throw new Error('بيانات دفعات الصدقة في ملف CSV غير صالحة');
         }
       }
-      const deal={id:row.deal_id||genId(),deviceName:row.device_name||'',phone:row.phone||'',devicePrice:row.device_price||0,profit:row.profit||0,deviceCount:row.device_count||1,months:row.months||1,dateFrom:row.date_from||'',dateTo:row.date_to||'',status:row.status||'active',notes:row.notes||'',tags:(row.tags||'').split(/[،,]/).map(tag=>tag.trim()).filter(Boolean),hasPartner:row.has_partner==='true'||partners.length>0,partners,payments:[],sadaqaPayments};
+      const deal={id:row.deal_id||genId(),deviceName:row.device_name||'',phone:row.phone||'',devicePrice:row.device_price||0,profit:row.profit||0,deviceCount:row.device_count||1,months:row.months||1,dateFrom:row.date_from||'',dateTo:row.date_to||'',status:row.status||'active',archived:row.deal_archived==='true',favorite:row.deal_favorite==='true',...(row.check_amount!==undefined&&row.check_amount!==''?{checkAmount:Number(row.check_amount)}:{}),notes:row.notes||'',tags:(row.tags||'').split(/[،,]/).map(tag=>tag.trim()).filter(Boolean),hasPartner:row.has_partner==='true'||partners.length>0,partners,payments:[],sadaqaPayments};
       deals.set(dealKey,deal);person.deals.push(deal);
     }
     if(row.record_type==='payment')payments.push({dealKey,row});
@@ -1408,20 +1455,20 @@ function renderDashboard(period) {
   const deals=persons.flatMap(person => (person.deals||[]).map(deal=>({person,deal})));
   const activeDeals=deals.filter(item=>!item.deal.archived);
   const payments=reportPaymentsForMonth(period);
-  const totalAmount=deals.reduce((sum,item)=>sum+dTotal(item.deal),0);
-  const totalPaid=deals.reduce((sum,item)=>sum+dPaid(item.deal),0);
-  const remaining=Math.max(0,totalAmount-totalPaid);
+  const totalAmount=activeDeals.reduce((sum,item)=>sum+dTotal(item.deal),0);
+  const totalPaid=activeDeals.reduce((sum,item)=>sum+dPaid(item.deal),0);
+  const remaining=Math.max(0,round2(totalAmount-totalPaid));
   const late=activeDeals.filter(item=>daysLate(item.deal)>0);
   const upcoming=activeDeals.filter(item=>isDueWithinDays(item.deal,30)).sort((a,b)=>a.deal.dateTo.localeCompare(b.deal.dateTo));
   const collected=payments.reduce((sum,item)=>sum+Number(item.payment.amount||0),0);
-  const profit=deals.reduce((sum,item)=>sum+calcYourNetProfit(item.deal),0);
-  const ownerCapital=deals.reduce((sum,item)=>sum+calcYourCapital(item.deal),0);
+  const profit=activeDeals.reduce((sum,item)=>sum+calcYourNetProfit(item.deal),0);
+  const ownerCapital=activeDeals.reduce((sum,item)=>sum+calcYourCapital(item.deal),0);
   const ownerReceivable=ownerCapital+profit;
-  const sadaqa=deals.reduce((sum,item)=>sum+calcSadaqaAmount(item.deal),0);
-  const sadaqaPaid=deals.reduce((sum,item)=>sum+calcSadaqaPaid(item.deal),0);
-  const sadaqaRemaining=Math.max(0,sadaqa-sadaqaPaid);
+  const sadaqa=activeDeals.reduce((sum,item)=>sum+calcSadaqaAmount(item.deal),0);
+  const sadaqaPaid=activeDeals.reduce((sum,item)=>sum+calcSadaqaPaid(item.deal),0);
+  const sadaqaRemaining=Math.max(0,round2(sadaqa-sadaqaPaid));
   const partnerSummary=new Map();
-  deals.forEach(({deal})=>{
+  activeDeals.forEach(({deal})=>{
     const profitAll=Number(deal.profit||0)*Number(deal.deviceCount||1);
     const capital=Number(deal.devicePrice||0)*Number(deal.deviceCount||1);
     allocatePartnerProfitShares(normalizePartners(deal),profitAll,capital).forEach(({partner,share})=>{
@@ -1458,10 +1505,10 @@ function renderDashboard(period) {
     .slice(0,12);
   const scheduleHtml=schedule.length? schedule.map(item=>`<div class="report-row"><div><strong>${escapeHTML(item.deal.deviceName||'بدون اسم')}</strong><div>${escapeHTML(item.person.name)} · ${item.lateDays?`متأخر ${fmtNum(item.lateDays)} يوم`:`الاستحقاق ${fmtDate(item.deal.dateTo)}`}</div></div><div><strong>${fmtMoney(Math.max(0,dTotal(item.deal)-dPaid(item.deal)))}</strong><br><button class="btn btn-ghost btn-sm" onclick="focusDeal('${escapeHTML(item.person.id)}','${escapeHTML(item.deal.id)}')">عرض الصفقة</button></div></div>`).join(''):'<p class="settings-note">لا توجد أقساط متأخرة أو مستحقة خلال 30 يومًا.</p>';
   const cards=[
-    ['عدد الصفقات',deals.length],['قيمة الصفقات',fmtMoney(totalAmount)],['المحصل','period'],
+    ['عدد الصفقات',fmtNum(activeDeals.length)],['قيمة الصفقات',fmtMoney(totalAmount)],['المحصل','period'],
     ['إجمالي المدفوع',fmtMoney(totalPaid)],['المتبقي',fmtMoney(remaining)],['مستحقاتي المتوقعة',fmtMoney(ownerReceivable),'owner-total'],
     ['رأس مالي المتوقع استرداده',fmtMoney(ownerCapital)],['صافي أرباحي بعد الشركاء',fmtMoney(profit)],
-    ['المتأخرة',late.length],['الصدقة المستحقة (1%)',fmtMoney(sadaqa)],
+    ['المتأخرة',fmtNum(late.length)],['الصدقة المستحقة (1%)',fmtMoney(sadaqa)],
     ['الصدقة المدفوعة',fmtMoney(sadaqaPaid)],['الصدقة المتبقية',fmtMoney(sadaqaRemaining)]
   ].map(([label,value,variant])=>`<div class="dashboard-card${variant==='owner-total'?' dashboard-card-owner-total':''}"><div class="dashboard-card-label">${label==='المحصل'?`المحصل · ${period==='all'?'كل الفترات':escapeHTML(period)}`:escapeHTML(label)}</div><div class="dashboard-card-value">${value==='period'?fmtMoney(collected):escapeHTML(value)}</div>${variant==='owner-total'?'<div class="dashboard-card-note">رأس مالك + صافي ربحك بعد الشركاء، قبل الصدقة</div>':''}</div>`).join('');
   document.getElementById('dashboardContent').innerHTML=`
@@ -1478,17 +1525,14 @@ function renderDashboard(period) {
 
 function focusDeal(pid,did){
   closeModal('modalDashboard');
-  activeTab='all'; periodFilter='all';
-  document.getElementById('periodFilter').value='all';
-  render();
+  activeTab='all'; periodFilter='all'; tagFilter='all';
+  document.querySelectorAll('.tab').forEach(el=>el.classList.toggle('active', el.dataset.t==='all'));
+  const pf=document.getElementById('periodFilter'); if(pf) pf.value='all';
   const deal=persons.find(person=>person.id===pid)?.deals?.find(item=>item.id===did);
+  if(deal){ openPersons.add(pid); openDetails.clear(); openDetails.add(did); }
+  render();
   if(!deal)return;
-  const personContent=document.getElementById(`content_${pid}`);
-  if(personContent){personContent.style.display='block';personContent.previousElementSibling?.setAttribute('aria-expanded','true');}
-  openDetails.clear();openDetails.add(did);
   const detail=document.getElementById(`det_${did}`);
-  const row=detail?.previousElementSibling;
-  if(detail){detail.classList.add('open');row?.setAttribute('aria-expanded','true');}
   setTimeout(()=>detail?.scrollIntoView({behavior:'smooth',block:'center'}),100);
 }
 
@@ -1521,9 +1565,10 @@ function openSadaqaDetails() {
   closeModal('modalDashboard');
   let totalSadaqa = 0; let totalPaid = 0; let dealsList = '';
   let allPayments = [];
-  persons.forEach(p => { (p.deals||[]).forEach(d => { (d.sadaqaPayments||[]).forEach(pmt => { allPayments.push({ ...pmt, person: p.name, deal: d.deviceName || 'بدون اسم', dealId:d.id }); }); }); });
+  persons.forEach(p => { (p.deals||[]).forEach(d => { if(d.archived) return; (d.sadaqaPayments||[]).forEach(pmt => { allPayments.push({ ...pmt, person: p.name, deal: d.deviceName || 'بدون اسم', dealId:d.id }); }); }); });
   totalPaid = allPayments.reduce((s,pmt) => s + Number(pmt.amount || 0), 0);
   persons.forEach(p => { (p.deals||[]).forEach(d => {
+    if(d.archived) return;
     const sadaqa = calcSadaqaAmount(d);
     const paidForDeal = calcSadaqaPaid(d);
     const rem = calcSadaqaRemaining(d);
@@ -1533,7 +1578,7 @@ function openSadaqaDetails() {
     const remainingLabel=sadaqa>0?`${fmtMoney(rem)} متبقية`:'لا يوجد مبلغ مستحق';
     dealsList += `<div class="report-row"><div><strong>${escapeHTML(d.deviceName || 'بدون اسم')}</strong><div>${escapeHTML(p.name)} · <span style="color:${statusColor}">${status}</span></div></div><div style="text-align:left"><strong style="color:${sadaqa>0?'#DC2626':'#64748B'}">${remainingLabel}</strong><div>مدفوع ${fmtMoney(paidForDeal)} من ${fmtMoney(sadaqa)}</div>${rem > 0 ? `<button class="btn btn-ghost btn-sm" onclick="markSadaqaPaid('${escapeHTML(d.id)}')">تسجيل دفع المتبقي</button>` : ''}</div></div>`;
   }); });
-  const remaining = Math.max(0, totalSadaqa - totalPaid);
+  const remaining = Math.max(0, round2(totalSadaqa - totalPaid));
   let paymentsHtml = allPayments.length === 0 ? '<div class="settings-note">لا توجد مدفوعات بعد</div>' : allPayments.map(pmt => `<div class="report-row"><span>${fmtDate(pmt.date)} · ${escapeHTML(pmt.deal)} (${escapeHTML(pmt.person)})${pmt.note ? ' · ' + escapeHTML(pmt.note) : ''}</span><div style="text-align:left"><strong style="color:#059669">${fmtMoney(pmt.amount)}</strong><div style="display:flex;gap:4px;justify-content:flex-end;margin-top:4px"><button class="btn btn-ghost btn-sm" onclick="editSadaqaPayment(${jsArg(pmt.dealId)},${jsArg(pmt.id)})">تعديل</button><button class="btn btn-ghost btn-sm" onclick="deleteSadaqaPayment(${jsArg(pmt.dealId)},${jsArg(pmt.id)})" style="color:#DC2626">حذف</button></div></div></div>`).join('');
   
   const html = `
@@ -1574,19 +1619,19 @@ function paySadaqa() {
   let amount = Number(document.getElementById('sadaqaAmount')?.value);
   if(!amount || amount <= 0) { showToast('أدخل مبلغ صحيح', 'error'); return; }
   let allPayments = [];
-  persons.forEach(p => { (p.deals||[]).forEach(d => { (d.sadaqaPayments||[]).forEach(pmt => { allPayments.push({...pmt, person: p.name, deal: d.deviceName || 'بدون اسم', dealId: d.id}); }); }); });
-  const totalSadaqa = persons.reduce((sum,p)=>sum+(p.deals||[]).reduce((dealSum,d)=>dealSum+calcSadaqaAmount(d),0),0);
+  persons.forEach(p => { (p.deals||[]).forEach(d => { if(d.archived) return; (d.sadaqaPayments||[]).forEach(pmt => { allPayments.push({...pmt, person: p.name, deal: d.deviceName || 'بدون اسم', dealId: d.id}); }); }); });
+  const totalSadaqa = persons.reduce((sum,p)=>sum+(p.deals||[]).filter(d=>!d.archived).reduce((dealSum,d)=>dealSum+calcSadaqaAmount(d),0),0);
   const totalPaid = allPayments.reduce((s,pmt) => s + Number(pmt.amount || 0), 0);
-  const remaining = Math.max(0, totalSadaqa - totalPaid);
+  const remaining = Math.max(0, round2(totalSadaqa - totalPaid));
   if(amount > remaining + 0.01) { showToast('المبلغ أكبر من المتبقي (' + fmtMoney(remaining) + ')', 'error'); return; }
   let remainingAmount = amount;
   const note = document.getElementById('sadaqaNote')?.value?.trim() || '';
-  for(let p of persons) { for(let d of (p.deals||[])) { if(remainingAmount <= 0) break; const remainingForDeal = calcSadaqaRemaining(d); if(remainingForDeal > 0) { const payAmount = Math.min(remainingAmount, remainingForDeal); d.sadaqaPayments = d.sadaqaPayments || []; d.sadaqaPayments.push({ id: genId(), date: todayISO(), amount: payAmount, note: note }); remainingAmount -= payAmount; } } if(remainingAmount <= 0) break; }
+  for(let p of persons) { for(let d of (p.deals||[])) { if(d.archived) continue; if(remainingAmount <= 0) break; const remainingForDeal = calcSadaqaRemaining(d); if(remainingForDeal > 0) { const payAmount = round2(Math.min(remainingAmount, remainingForDeal)); d.sadaqaPayments = d.sadaqaPayments || []; d.sadaqaPayments.push({ id: genId(), date: todayISO(), amount: payAmount, note: note }); remainingAmount = round2(remainingAmount - payAmount); } } if(remainingAmount <= 0) break; }
   document.getElementById('sadaqaAmount').value = ''; document.getElementById('sadaqaNote').value = '';
   recordActivity('تسجيل مبلغ صدقة',fmtMoney(amount));
+  render();
   showToast(`<i class="fa-solid fa-hand-holding-heart"></i> تم توزيع ${fmtMoney(amount)} على الصفقات`, 'success');
   openSadaqaDetails();
-  window._syncData?.();
 }
 
 function markSadaqaPaid(dealId) {
@@ -1606,14 +1651,31 @@ function editSadaqaPayment(dealId,paymentId) {
   const deal=findDealById(dealId);
   const payment=deal?.sadaqaPayments?.find(item=>item.id===paymentId);
   if(!payment){showToast('تعذر العثور على دفعة الصدقة','error');return;}
-  const input=window.prompt('أدخل المبلغ الصحيح للدفعة:',String(payment.amount));
-  if(input===null)return;
-  const amount=Number(input);
-  if(!Number.isFinite(amount)||amount<=0){showToast('أدخل مبلغًا صحيحًا أكبر من صفر','error');return;}
-  const maximum=calcSadaqaAmount(deal)-(calcSadaqaPaid(deal)-Number(payment.amount||0));
-  if(amount>maximum+0.01){showToast(`المبلغ يتجاوز المستحق لهذه الصفقة (${fmtMoney(Math.max(0,maximum))})`,'error');return;}
-  payment.amount=amount;
-  recordActivity('تعديل دفعة صدقة',`${deal.deviceName||'صفقة'} · ${fmtMoney(amount)}`);
+  const maximum=Math.max(0, round2(calcSadaqaAmount(deal)-(calcSadaqaPaid(deal)-Number(payment.amount||0))));
+  ctx = { sadaqaDealId: dealId, sadaqaPaymentId: paymentId, sadaqaMax: maximum };
+  const amtEl = document.getElementById('es_amount');
+  const noteEl = document.getElementById('es_note');
+  const hintEl = document.getElementById('es_hint');
+  if(!amtEl) return;
+  amtEl.value = String(payment.amount);
+  amtEl.max = maximum.toFixed(2);
+  if(noteEl) noteEl.value = payment.note || '';
+  if(hintEl) hintEl.textContent = `الحد الأقصى: ${fmtMoney(maximum)}`;
+  openModal('modalEditSadaqa');
+}
+
+function saveEditedSadaqaPayment() {
+  const deal = findDealById(ctx.sadaqaDealId);
+  const payment = deal?.sadaqaPayments?.find(item => item.id === ctx.sadaqaPaymentId);
+  if(!deal || !payment){ closeModal('modalEditSadaqa'); showToast('تعذر العثور على دفعة الصدقة','error'); return; }
+  const amount = Number(document.getElementById('es_amount').value);
+  if(!Number.isFinite(amount) || amount <= 0){ showToast('أدخل مبلغًا صحيحًا أكبر من صفر','error'); return; }
+  const maximum = Math.max(0, round2(calcSadaqaAmount(deal) - (calcSadaqaPaid(deal) - Number(payment.amount || 0))));
+  if(amount > maximum + 0.01){ showToast(`المبلغ يتجاوز المستحق لهذه الصفقة (${fmtMoney(maximum)})`,'error'); return; }
+  payment.amount = amount;
+  payment.note = document.getElementById('es_note')?.value?.trim() || '';
+  recordActivity('تعديل دفعة صدقة', `${deal.deviceName||'صفقة'} · ${fmtMoney(amount)}`);
+  closeModal('modalEditSadaqa');
   render();
   openSadaqaDetails();
   showToast('تم تعديل دفعة الصدقة','success');
@@ -1637,16 +1699,35 @@ function deleteSadaqaPayment(dealId,paymentId) {
 function toggleDealFavorite(did) { const deal = findDealById(did); if(deal) { deal.favorite = !deal.favorite; recordActivity(deal.favorite?'إضافة صفقة للمفضلة':'إزالة صفقة من المفضلة',deal.deviceName||'صفقة'); render(); showToast(deal.favorite ? '<i class="fa-solid fa-star" style="color:#FFD700"></i> أضيف للمفضلة' : '<i class="fa-regular fa-star"></i> أزيل من المفضلة', 'info'); } }
 function togglePersonFavorite(pid) { const p = persons.find(x => x.id === pid); if(p) { p.favorite = !p.favorite; recordActivity(p.favorite?'إضافة شخص للمفضلة':'إزالة شخص من المفضلة',p.name); render(); showToast(p.favorite ? '<i class="fa-solid fa-star" style="color:#FFD700"></i> أضيف الشخص للمفضلة' : '<i class="fa-regular fa-star"></i> أزيل الشخص للمفضلة', 'info'); } }
 
-function showFavorites() {
-  let filtered = [];
-  persons.forEach(p => { if(p.favorite && (p.deals||[]).length > 0) { filtered.push({...p, deals: p.deals}); } else { const favDeals = (p.deals||[]).filter(d => d.favorite); if(favDeals.length > 0) { filtered.push({...p, deals: favDeals}); } } });
-  if(filtered.length === 0) { showToast('لا توجد عناصر في المفضلة', 'info'); return; }
-  document.getElementById('personsList').innerHTML = '<div style="text-align:center;margin-bottom:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' + '<button class="btn btn-ghost btn-sm" onclick="render()"><i class="fa-solid fa-house" style="margin-left:4px"></i>الرئيسية</button>' + '<button class="btn btn-ghost btn-sm active" onclick="showFavoritesFilter(\'all\', this)"><i class="fa-solid fa-layer-group" style="margin-left:4px"></i>عرض الكل</button>' + '<button class="btn btn-ghost btn-sm" onclick="showFavoritesFilter(\'persons\', this)"><i class="fa-solid fa-user" style="margin-left:4px"></i>الأشخاص</button>' + '<button class="btn btn-ghost btn-sm" onclick="showFavoritesFilter(\'deals\', this)"><i class="fa-solid fa-file-contract" style="margin-left:4px"></i>الصفقات</button>' + '</div>' + filtered.map(p => renderPersonBlock(p, persons.indexOf(p))).join('');
-  document.getElementById('emptyState').style.display = 'none'; document.getElementById('noResults').style.display = 'none';
-  setTimeout(() => { filtered.forEach(p => { const el = document.getElementById('content_' + p.id); if(el) el.style.display = 'block'; }); }, 100);
+function getFavoritesList(type = 'all') {
+  const filtered = [];
+  persons.forEach(p => {
+    const activeDeals = (p.deals||[]).filter(d => !d.archived);
+    if(type === 'persons') {
+      if(p.favorite && activeDeals.length > 0) filtered.push({...p, deals: activeDeals});
+    } else if(type === 'deals') {
+      const favDeals = activeDeals.filter(d => d.favorite);
+      if(favDeals.length > 0) filtered.push({...p, deals: favDeals});
+    } else {
+      if(p.favorite && activeDeals.length > 0) filtered.push({...p, deals: activeDeals});
+      else {
+        const favDeals = activeDeals.filter(d => d.favorite);
+        if(favDeals.length > 0) filtered.push({...p, deals: favDeals});
+      }
+    }
+  });
+  return filtered;
 }
 
-function updateFavCount() { let cnt = 0; persons.forEach(p => { if(p.favorite) cnt++; (p.deals||[]).forEach(d => { if(d.favorite) cnt++; }); }); const el = document.getElementById('cnt-fav'); if(el) el.textContent = cnt; }
+function showFavorites() {
+  const filtered = getFavoritesList('all');
+  if(filtered.length === 0) { showToast('لا توجد عناصر في المفضلة', 'info'); return; }
+  filtered.forEach(p => openPersons.add(p.id));
+  document.getElementById('personsList').innerHTML = '<div style="text-align:center;margin-bottom:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' + '<button class="btn btn-ghost btn-sm" onclick="render()"><i class="fa-solid fa-house" style="margin-left:4px"></i>الرئيسية</button>' + '<button class="btn btn-ghost btn-sm active" onclick="showFavoritesFilter(\'all\')"><i class="fa-solid fa-layer-group" style="margin-left:4px"></i>عرض الكل</button>' + '<button class="btn btn-ghost btn-sm" onclick="showFavoritesFilter(\'persons\')"><i class="fa-solid fa-user" style="margin-left:4px"></i>الأشخاص</button>' + '<button class="btn btn-ghost btn-sm" onclick="showFavoritesFilter(\'deals\')"><i class="fa-solid fa-file-contract" style="margin-left:4px"></i>الصفقات</button>' + '</div>' + filtered.map(p => renderPersonBlock(p, persons.findIndex(x => x.id === p.id))).join('');
+  document.getElementById('emptyState').style.display = 'none'; document.getElementById('noResults').style.display = 'none';
+}
+
+function updateFavCount() { let cnt = 0; persons.forEach(p => { if(p.favorite) cnt++; (p.deals||[]).forEach(d => { if(!d.archived && d.favorite) cnt++; }); }); const el = document.getElementById('cnt-fav'); if(el) el.textContent = cnt; }
 
 function recordActivity(action, details=''){
   activityLog.unshift({id:genId(),at:new Date().toISOString(),action,details:String(details).slice(0,160)});
@@ -1663,20 +1744,19 @@ window._applyActivityLog=log=>{
   catch(error){console.error('تعذر حفظ سجل النشاطات المتزامن:',error);}
 };
 function openActivityLog(){
-  const rows=activityLog.length?activityLog.map(item=>`<div class="report-row"><div><strong>${escapeHTML(item.action)}</strong><div>${escapeHTML(item.details||'')}</div></div><span>${escapeHTML(new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(new Date(item.at)))}</span></div>`).join(''):'<p class="settings-note">لا توجد نشاطات مسجلة بعد.</p>';
+  const fmtAt = raw => { const d = raw ? new Date(raw) : null; return !d || Number.isNaN(d.getTime()) ? '—' : new Intl.DateTimeFormat('ar',{dateStyle:'medium',timeStyle:'short'}).format(d); };
+  const rows=activityLog.length?activityLog.map(item=>`<div class="report-row"><div><strong>${escapeHTML(item.action)}</strong><div>${escapeHTML(item.details||'')}</div></div><span>${escapeHTML(fmtAt(item.at))}</span></div>`).join(''):'<p class="settings-note">لا توجد نشاطات مسجلة بعد.</p>';
   document.getElementById('infoTitle').textContent='سجل النشاطات';
   document.getElementById('infoContent').innerHTML=`<p class="settings-note">آخر 50 إجراءً على الحساب.</p><div class="report-list">${rows}</div>`;
   openModal('modalInfo');
 }
 
-function showFavoritesFilter(type, btn) {
-  document.querySelectorAll('.sidebar-menu .btn-ghost').forEach(b => b.classList.remove('active')); if(btn) btn.classList.add('active');
-  let filtered = [];
-  persons.forEach(p => { if(type === 'persons') { if(p.favorite && (p.deals||[]).length > 0) { filtered.push({...p, deals: p.deals}); } } else if(type === 'deals') { const favDeals = (p.deals||[]).filter(d => d.favorite); if(favDeals.length > 0) { filtered.push({...p, deals: favDeals}); } } else { if(p.favorite && (p.deals||[]).length > 0) { filtered.push({...p, deals: p.deals}); } else { const favDeals = (p.deals||[]).filter(d => d.favorite); if(favDeals.length > 0) { filtered.push({...p, deals: favDeals}); } } } });
+function showFavoritesFilter(type) {
+  const filtered = getFavoritesList(type);
   if(filtered.length === 0) { showToast('لا توجد عناصر', 'info'); return; }
-  document.getElementById('personsList').innerHTML = '<div style="text-align:center;margin-bottom:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' + '<button class="btn btn-ghost btn-sm" onclick="render()"><i class="fa-solid fa-house" style="margin-left:4px"></i>الرئيسية</button>' + '<button class="btn btn-ghost btn-sm' + (type==='all'?' active':'') + '" onclick="showFavoritesFilter(\'all\', this)"><i class="fa-solid fa-layer-group" style="margin-left:4px"></i>عرض الكل</button>' + '<button class="btn btn-ghost btn-sm' + (type==='persons'?' active':'') + '" onclick="showFavoritesFilter(\'persons\', this)"><i class="fa-solid fa-user" style="margin-left:4px"></i>الأشخاص</button>' + '<button class="btn btn-ghost btn-sm' + (type==='deals'?' active':'') + '" onclick="showFavoritesFilter(\'deals\', this)"><i class="fa-solid fa-file-contract" style="margin-left:4px"></i>الصفقات</button>' + '</div>' + filtered.map(p => renderPersonBlock(p, persons.indexOf(p))).join('');
+  filtered.forEach(p => openPersons.add(p.id));
+  document.getElementById('personsList').innerHTML = '<div style="text-align:center;margin-bottom:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' + '<button class="btn btn-ghost btn-sm" onclick="render()"><i class="fa-solid fa-house" style="margin-left:4px"></i>الرئيسية</button>' + '<button class="btn btn-ghost btn-sm' + (type==='all'?' active':'') + '" onclick="showFavoritesFilter(\'all\')"><i class="fa-solid fa-layer-group" style="margin-left:4px"></i>عرض الكل</button>' + '<button class="btn btn-ghost btn-sm' + (type==='persons'?' active':'') + '" onclick="showFavoritesFilter(\'persons\')"><i class="fa-solid fa-user" style="margin-left:4px"></i>الأشخاص</button>' + '<button class="btn btn-ghost btn-sm' + (type==='deals'?' active':'') + '" onclick="showFavoritesFilter(\'deals\')"><i class="fa-solid fa-file-contract" style="margin-left:4px"></i>الصفقات</button>' + '</div>' + filtered.map(p => renderPersonBlock(p, persons.findIndex(x => x.id === p.id))).join('');
   document.getElementById('emptyState').style.display = 'none'; document.getElementById('noResults').style.display = 'none';
-  setTimeout(() => { filtered.forEach(p => { const el = document.getElementById('content_' + p.id); if(el) el.style.display = 'block'; }); }, 100);
 }
 
 // ========== عرض أولي ==========
@@ -1696,7 +1776,7 @@ function checkDueReminders(){
     if(lateDays>0)reminders.push({person,deal,lateDays});
     else if(isDueWithinDays(deal,Number(appSettings.reminderDays)||3)){
       const due=parseISODate(deal.dateTo),today=parseISODate(todayISO());
-      reminders.push({person,deal,daysLeft:Math.ceil((due-today)/86400000)});
+      reminders.push({person,deal,daysLeft:utcDayNum(due)-utcDayNum(today)});
     }
   }));
   if(!reminders.length)return;
@@ -1719,7 +1799,16 @@ window._applySettings=settings=>{
   appSettings={...appSettings,...settings};
   try{localStorage.setItem('installmentSettings',JSON.stringify(appSettings));}
   catch(error){console.error('تعذر حفظ الإعدادات المتزامنة:',error);}
-  document.body.classList.toggle('dark-mode',appSettings.darkMode===true);
+  const enabled=appSettings.darkMode===true;
+  document.body.classList.toggle('dark-mode',enabled);
+  const label=document.getElementById('darkModeLabel');
+  if(label)label.textContent=enabled?'الوضع الفاتح':'الوضع الليلي';
+  const icon=document.querySelector('#btnDarkMode .item-icon');
+  if(icon)icon.innerHTML=enabled?'<i class="fa-solid fa-sun"></i>':'<i class="fa-solid fa-moon"></i>';
+  const quick=document.getElementById('quickDark');
+  if(quick)quick.innerHTML=enabled?'<i class="fa-solid fa-sun"></i>':'<i class="fa-solid fa-moon"></i>';
+  const setting=document.getElementById('settingsDarkMode');
+  if(setting)setting.checked=enabled;
   render();
 };
 document.body.classList.toggle('dark-mode',appSettings.darkMode===true);

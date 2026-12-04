@@ -1,4 +1,4 @@
-const CACHE_NAME = 'installment-tracker-v5';
+const CACHE_NAME = 'installment-tracker-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -28,6 +28,17 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if(event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   event.respondWith(
-    caches.match(event.request).then(response => response || fetch(event.request))
+    fetch(event.request).then(response => {
+      if(response && response.ok && response.type === 'basic') {
+        const clone = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone)).catch(() => {});
+      }
+      return response;
+    }).catch(async () => {
+      const cached = await caches.match(event.request);
+      if(cached) return cached;
+      if(event.request.mode === 'navigate') return caches.match('./index.html');
+      return Response.error();
+    })
   );
 });

@@ -76,8 +76,13 @@ body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);dir
 ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:99px}
 
 /* ========== شاشة تسجيل الدخول ========== */
-#authOverlay{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px}
-.login-card{background:var(--surface);padding:30px;border-radius:20px;box-shadow:var(--shadow-lg);width:100%;max-width:400px;text-align:center;border:1px solid var(--border)}
+#authOverlay{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));overflow-y:auto}
+.login-card{background:var(--surface);padding:26px 22px;border-radius:20px;box-shadow:var(--shadow-lg);width:100%;max-width:400px;text-align:center;border:1px solid var(--border);margin:auto}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:4px;margin-bottom:14px}
+.auth-tab{font-family:'Tajawal',sans-serif;font-size:13px;font-weight:700;padding:8px 10px;border:none;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer;transition:all .18s}
+.auth-tab.active{background:var(--surface);color:var(--blue);box-shadow:0 2px 6px rgba(15,23,42,.08)}
+.auth-link-btn{background:none;border:none;padding:0;font-family:'Tajawal',sans-serif;font-size:12px;font-weight:700;color:var(--blue);cursor:pointer;text-decoration:underline}
+.auth-link-btn:hover{opacity:.85}
 
 /* ========== شاشة التحميل ========== */
 #loadingOverlay{position:fixed;inset:0;background:var(--bg);z-index:9998;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}
@@ -104,12 +109,12 @@ body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);dir
   flex-direction:column;
   align-items:center;
   width:fit-content;
-  max-width:90vw;
-  background:#ffffff;
-  color:#1e1e2f;
+  max-width:min(90vw,420px);
+  background:var(--surface);
+  color:var(--text);
   border-radius:16px;
-  box-shadow:0 20px 50px rgba(0,0,0,0.4);
-  border:1px solid rgba(0,0,0,0.04);
+  box-shadow:0 20px 50px rgba(0,0,0,0.28);
+  border:1px solid var(--border);
   opacity:0;
   transform:scale(0.9);
   transition:opacity 0.25s ease,transform 0.25s cubic-bezier(0.4,0,0.2,1);
@@ -130,20 +135,21 @@ body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);dir
   text-align:center;
   font-size:14px;
   font-weight:600;
-  color:#1e1e2f;
+  color:var(--text);
   line-height:1.5;
-  white-space:nowrap;
+  white-space:normal;
+  overflow-wrap:anywhere;
   order:2;
-  max-width:35ch;
+  max-width:38ch;
 }
 .toast-close-btn{
-  background:rgba(0,0,0,0.06);
-  border:none;
-  color:#64748b;
+  background:var(--panel);
+  border:1px solid var(--border);
+  color:var(--sub);
   cursor:pointer;
   font-size:16px;
-  width:25px;
-  height:25px;
+  width:26px;
+  height:26px;
   border-radius:50%;
   display:flex;
   align-items:center;
@@ -152,7 +158,7 @@ body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);dir
   flex-shrink:0;
   order:1;
 }
-.toast-close-btn:hover{background:rgba(0,0,0,0.12);color:#0f172a}
+.toast-close-btn:hover{background:var(--faint);color:var(--text)}
 .toast-emoji{font-size:26px;text-align:center;margin-top:8px;line-height:1}
 
 /* ========== زر الهامبرغر ========== */
@@ -184,8 +190,8 @@ body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);dir
   position:fixed;
   top:0;
   right:-320px;
-  width:300px;
-  height:100vh;
+  width:min(300px,86vw);
+  height:100dvh;
   background:var(--surface);
   z-index:501;
   transition:right 0.35s cubic-bezier(0.4,0,0.2,1);
@@ -194,6 +200,7 @@ body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);dir
   flex-direction:column;
   overflow-y:auto;
   border-left:1px solid var(--border);
+  padding-bottom:env(safe-area-inset-bottom);
 }
 .sidebar.open{right:0}
 
@@ -451,6 +458,12 @@ body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);dir
   font-weight: 800;
   border: 1px solid rgba(184,134,11,0.3);
 }
+.sb-pending{
+  background: var(--blue-l);
+  color: var(--blue);
+  font-weight: 800;
+  border: 1px solid var(--blue-b);
+}
 .deal-rem{font-size:13px;font-weight:700;font-family:'Inter',sans-serif;white-space:nowrap}
 .deal-chev{font-size:10px;color:var(--muted);transition:transform .2s}
 .deal-chev.open{transform:rotate(180deg)}
@@ -665,9 +678,26 @@ textarea.inp{resize:vertical;min-height:58px}
 
 /* ========== توسيع المحتوى للكمبيوتر فقط ========== */
 @media(min-width:1025px){
-  .content{max-width:100% !important;padding:30px 50px !important}
-  .header-inner,.stats-inner,.tabs-inner{max-width:100% !important;padding:0 50px !important}
-  .sort-bar{max-width:100% !important;padding:12px 50px 0 !important}
+  .content{max-width:1360px !important;margin:0 auto !important;padding:28px 36px !important}
+  .header-inner,.stats-inner,.tabs-inner{max-width:1360px !important;margin:0 auto !important;padding:0 36px !important}
+  .sort-bar{max-width:1360px !important;margin:0 auto !important;padding:12px 36px 0 !important}
+}
+@media(min-width:641px) and (max-width:1024px){
+  .content{padding:18px 20px}
+  .header-inner,.stats-inner,.tabs-inner{padding:0 20px}
+  .sort-bar{padding:10px 20px 0}
+}
+@media(max-width:768px){
+  .inp,.search-input,.fsel,.date-picker select,.dashboard-filters select{font-size:16px}
+}
+@media(max-width:480px){
+  .partner-row > div[style*="grid-template-columns:1fr 1fr"]{grid-template-columns:1fr !important}
+}
+@media(max-width:420px){
+  .logo{min-width:0}
+  .logo-text{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .logo-sub{display:none}
+  .header-inner{gap:6px;padding:0 10px}
 }
 
 .profit-calculator-box{max-width:760px}
@@ -1029,7 +1059,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{
   .profit-result-values{font-size:11px}
   .header-inner{gap:6px}
   .header-actions{gap:4px}
-  .sync-status{display:none}
+  .sync-status{font-size:10px;max-width:86px;overflow:hidden;text-overflow:ellipsis}
   .header-actions .btn-header{padding:7px 9px}
   .header-actions .btn-text{display:none}
   .period-filter{width:100%;margin:0 0 8px}
