@@ -90,70 +90,21 @@ function findDealById(id) {
 
 const utcDayNum = date => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
 
-function addMonthsToISO(isoStr, monthOffset) {
-  const base = parseISODate(isoStr);
-  if(!base) return '';
-  const target = new Date(base.getFullYear(), base.getMonth() + monthOffset, 1);
-  const maxDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
-  target.setDate(Math.min(base.getDate(), maxDay));
-  return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
-}
-
-function buildDealSchedule(deal) {
-  const total = dTotal(deal);
-  const months = Math.max(1, Number(deal.months) || monthsBetween(deal.dateFrom, deal.dateTo));
-  const monthly = months > 0 ? round2(total / months) : total;
-  let paidPool = dPaid(deal);
-  const todayDay = utcDayNum(new Date());
-  const reminderDays = Number(appSettings.reminderDays) || 3;
-  const rows = [];
-  for (let i = 1; i <= months; i++) {
-    const dueAmount = i === months ? Math.max(0, round2(total - monthly * (months - 1))) : monthly;
-    const covered = round2(Math.min(dueAmount, Math.max(0, paidPool)));
-    paidPool = round2(Math.max(0, paidPool - covered));
-    const remainingForMonth = round2(Math.max(0, dueAmount - covered));
-    const dueIso = deal.dateFrom
-      ? addMonthsToISO(deal.dateFrom, i)
-      : (i === months && deal.dateTo ? deal.dateTo : '');
-    const dueDateObj = parseISODate(dueIso);
-    const deltaDays = dueDateObj ? utcDayNum(dueDateObj) - todayDay : null;
-    let state = 'upcoming';
-    if (remainingForMonth <= 0.01) state = 'paid';
-    else if (covered > 0.01) state = deltaDays !== null && deltaDays < 0 ? 'late' : 'partial';
-    else if (deltaDays !== null && deltaDays < 0) state = 'late';
-    else if (deltaDays !== null && deltaDays <= reminderDays) state = 'due';
-    rows.push({ index: i, dueIso, dueAmount, covered, remainingForMonth, state });
-  }
-  return rows;
-}
-
-function getNextUnpaidInstallment(deal) {
-  if(!deal || isDone(deal)) return null;
-  const rows = buildDealSchedule(deal);
-  const next = rows.find(r => r.remainingForMonth > 0.01);
-  if(!next) return null;
-  const dueIso = next.dueIso || (next.index === rows.length ? (deal.dateTo || '') : '') || deal.dateTo || '';
-  const dueDate = parseISODate(dueIso);
-  return { ...next, dueIso, dueDate };
-}
-
 function daysLate(d) {
-  if(!d || isDone(d)) return 0;
+  if(!d.dateTo) return 0;
+  if(isDone(d)) return 0;
+  const endDate = parseISODate(d.dateTo);
+  if(!endDate) return 0;
   const today = new Date();
   const startDate = parseISODate(d.dateFrom);
   if(startDate && utcDayNum(today) < utcDayNum(startDate)) return 0;
-  const next = getNextUnpaidInstallment(d);
-  const dueDate = next?.dueDate || parseISODate(d.dateTo);
-  if(!dueDate) return 0;
-  const diff = utcDayNum(today) - utcDayNum(dueDate);
-  return diff > 0 ? diff : 0;
+  const diff = utcDayNum(today) - utcDayNum(endDate);
+  return diff>0?diff:0;
 }
 
 function isDueWithinDays(deal, days) {
-  if(!deal || isDone(deal)) return false;
-  const next = getNextUnpaidInstallment(deal);
-  const due = next?.dueDate || parseISODate(deal.dateTo);
-  if(!due) return false;
+  const due = parseISODate(deal.dateTo);
+  if(!due || isDone(deal)) return false;
   const delta = utcDayNum(due) - utcDayNum(new Date());
   return delta >= 0 && delta <= days;
 }
@@ -500,7 +451,7 @@ function sortDeals(deals) {
   const arr = [...deals];
   const dateMs = s => parseISODate(s)?.getTime() || 0;
   if(activeSort === 'newest')    return arr.sort((a,b)=>dateMs(b.dateFrom)-dateMs(a.dateFrom));
-  if(activeSort === 'oldest')    return arr.sort((a,b)=>dateMs(a.dateFrom)-dateMs(a.dateFrom));
+  if(activeSort === 'oldest')    return arr.sort((a,b)=>dateMs(a.dateFrom)-dateMs(b.dateFrom));
   if(activeSort === 'late')      return arr.sort((a,b)=>daysLate(b)-daysLate(a));
   if(activeSort === 'remaining') return arr.sort((a,b)=>Math.max(0,dTotal(b)-dPaid(b))-Math.max(0,dTotal(a)-dPaid(a)));
   if(activeSort === 'progress')  return arr.sort((a,b)=>{ const pa=dTotal(a)>0?dPaid(a)/dTotal(a):0; const pb=dTotal(b)>0?dPaid(b)/dTotal(b):0; return pb-pa; });
@@ -535,19 +486,8 @@ function getFiltered() {
     else if(periodFilter==='month') {
       const now = new Date();
       deals = deals.filter(d => {
-        if(isDone(d)) return false;
-        const schedule = buildDealSchedule(d);
-        const hasMonthInstallment = schedule.some(row => {
-          if(row.remainingForMonth <= 0.01) return false;
-          const due = parseISODate(row.dueIso);
-          return due && due.getFullYear()===now.getFullYear() && due.getMonth()===now.getMonth();
-        });
-        if(hasMonthInstallment) return true;
-        if(!d.dateFrom && d.dateTo) {
-          const due = parseISODate(d.dateTo);
-          return due && due.getFullYear()===now.getFullYear() && due.getMonth()===now.getMonth();
-        }
-        return false;
+        const due = parseISODate(d.dateTo);
+        return due && due.getFullYear()===now.getFullYear() && due.getMonth()===now.getMonth();
       });
     }
     if(tagFilter!=='all')deals=deals.filter(deal=>(deal.tags||[]).includes(tagFilter));
@@ -1316,6 +1256,41 @@ window.togglePartnerCard = function(uid){
     if(chev)chev.style.transform='rotate(0deg)';
   }
 };
+
+function addMonthsToISO(isoStr, monthOffset) {
+  const base = parseISODate(isoStr);
+  if(!base) return '';
+  const target = new Date(base.getFullYear(), base.getMonth() + monthOffset, 1);
+  const maxDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(base.getDate(), maxDay));
+  return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(target.getDate()).padStart(2, '0')}`;
+}
+
+function buildDealSchedule(deal) {
+  const total = dTotal(deal);
+  const months = Math.max(1, Number(deal.months) || monthsBetween(deal.dateFrom, deal.dateTo));
+  const monthly = months > 0 ? round2(total / months) : total;
+  let paidPool = dPaid(deal);
+  const todayDay = utcDayNum(new Date());
+  const reminderDays = Number(appSettings.reminderDays) || 3;
+  const rows = [];
+  for (let i = 1; i <= months; i++) {
+    const dueAmount = i === months ? Math.max(0, round2(total - monthly * (months - 1))) : monthly;
+    const covered = round2(Math.min(dueAmount, Math.max(0, paidPool)));
+    paidPool = round2(Math.max(0, paidPool - covered));
+    const remainingForMonth = round2(Math.max(0, dueAmount - covered));
+    const dueIso = deal.dateFrom ? addMonthsToISO(deal.dateFrom, i) : '';
+    const dueDateObj = parseISODate(dueIso);
+    const deltaDays = dueDateObj ? utcDayNum(dueDateObj) - todayDay : null;
+    let state = 'upcoming';
+    if (remainingForMonth <= 0.01) state = 'paid';
+    else if (covered > 0.01) state = deltaDays !== null && deltaDays < 0 ? 'late' : 'partial';
+    else if (deltaDays !== null && deltaDays < 0) state = 'late';
+    else if (deltaDays !== null && deltaDays <= reminderDays) state = 'due';
+    rows.push({ index: i, dueIso, dueAmount, covered, remainingForMonth, state });
+  }
+  return rows;
+}
 
 window.openPayInstallment = function(pid, did, monthIndex, amount) {
   openAddPayment(pid, did, amount, `قسط شهر ${monthIndex}`);
@@ -2116,10 +2091,7 @@ function renderDashboard(period) {
   const totalPaid=activeDeals.reduce((sum,item)=>sum+dPaid(item.deal),0);
   const remaining=Math.max(0,round2(totalAmount-totalPaid));
   const late=activeDeals.filter(item=>daysLate(item.deal)>0);
-  const upcoming=activeDeals
-    .filter(item=>isDueWithinDays(item.deal,30))
-    .map(item=>({...item, nextDueIso: getNextUnpaidInstallment(item.deal)?.dueIso || item.deal.dateTo || ''}))
-    .sort((a,b)=>String(a.nextDueIso).localeCompare(String(b.nextDueIso)));
+  const upcoming=activeDeals.filter(item=>isDueWithinDays(item.deal,30)).sort((a,b)=>a.deal.dateTo.localeCompare(b.deal.dateTo));
   const collected=payments.reduce((sum,item)=>sum+Number(item.payment.amount||0),0);
   const profit=activeDeals.reduce((sum,item)=>sum+calcYourNetProfit(item.deal),0);
   const ownerCapital=activeDeals.reduce((sum,item)=>sum+calcYourCapital(item.deal),0);
@@ -2160,13 +2132,10 @@ function renderDashboard(period) {
   }
   const maxAmount=Math.max(1,...chartMonths.map(item=>item.amount));
   const chart=chartMonths.map(item=>`<div class="report-month"><span class="money-mask">${escapeHTML(fmtMoney(item.amount))}</span><div class="report-bar" style="height:${Math.max(3,item.amount/maxAmount*85)}%"></div><span>${escapeHTML(item.label)}</span></div>`).join('');
-  const schedule=[
-    ...late.map(item=>({...item,lateDays:daysLate(item.deal),nextDueIso:getNextUnpaidInstallment(item.deal)?.dueIso||item.deal.dateTo})),
-    ...upcoming.map(item=>({...item,lateDays:0}))
-  ]
+  const schedule=[...late.map(item=>({...item,lateDays:daysLate(item.deal)})),...upcoming.map(item=>({...item,lateDays:0}))]
     .filter((item,index,array)=>array.findIndex(other=>other.deal.id===item.deal.id)===index)
     .slice(0,12);
-  const scheduleHtml=schedule.length? schedule.map(item=>`<div class="report-row"><div><strong>${escapeHTML(item.deal.deviceName||'بدون اسم')}</strong><div>${escapeHTML(item.person.name)} · ${item.lateDays?`متأخر ${fmtNum(item.lateDays)} يوم`:`الاستحقاق ${fmtDate(item.nextDueIso)}`}</div></div><div><strong class="money-mask">${fmtMoney(Math.max(0,dTotal(item.deal)-dPaid(item.deal)))}</strong><br><button class="btn btn-ghost btn-sm" onclick="focusDeal('${escapeHTML(item.person.id)}','${escapeHTML(item.deal.id)}')">عرض الصفقة</button></div></div>`).join(''):'<p class="settings-note">لا توجد أقساط متأخرة أو مستحقة خلال 30 يومًا.</p>';
+  const scheduleHtml=schedule.length? schedule.map(item=>`<div class="report-row"><div><strong>${escapeHTML(item.deal.deviceName||'بدون اسم')}</strong><div>${escapeHTML(item.person.name)} · ${item.lateDays?`متأخر ${fmtNum(item.lateDays)} يوم`:`الاستحقاق ${fmtDate(item.deal.dateTo)}`}</div></div><div><strong class="money-mask">${fmtMoney(Math.max(0,dTotal(item.deal)-dPaid(item.deal)))}</strong><br><button class="btn btn-ghost btn-sm" onclick="focusDeal('${escapeHTML(item.person.id)}','${escapeHTML(item.deal.id)}')">عرض الصفقة</button></div></div>`).join(''):'<p class="settings-note">لا توجد أقساط متأخرة أو مستحقة خلال 30 يومًا.</p>';
   const ownerCapitalRecovered = activeDeals.reduce((sum, item) => {
     const capitalAll = Number(item.deal.devicePrice || 0) * Number(item.deal.deviceCount || 1);
     return sum + Math.min(dPaid(item.deal), capitalAll);
@@ -2459,14 +2428,11 @@ function checkDueReminders(){
   if(appSettings.reminderEnabled===false||!persons.length)return;
   const reminders=[];
   persons.forEach(person=>(person.deals||[]).forEach(deal=>{
-    if(deal.archived||isDone(deal))return;
-    const next=getNextUnpaidInstallment(deal);
-    const due=next?.dueDate||parseISODate(deal.dateTo);
-    if(!due)return;
+    if(deal.archived||isDone(deal)||!deal.dateTo)return;
     const lateDays=daysLate(deal);
     if(lateDays>0)reminders.push({person,deal,lateDays});
     else if(isDueWithinDays(deal,Number(appSettings.reminderDays)||3)){
-      const today=parseISODate(todayISO());
+      const due=parseISODate(deal.dateTo),today=parseISODate(todayISO());
       reminders.push({person,deal,daysLeft:utcDayNum(due)-utcDayNum(today)});
     }
   }));
@@ -2647,8 +2613,7 @@ function openAlertsHub() {
       const late = daysLate(deal);
       const upcoming = isDueWithinDays(deal, Math.max(reminderDays, 7));
       if (late > 0 || upcoming) {
-        const next = getNextUnpaidInstallment(deal);
-        const due = next?.dueDate || parseISODate(deal.dateTo);
+        const due = parseISODate(deal.dateTo);
         const daysLeft = due ? utcDayNum(due) - utcDayNum(new Date()) : 999;
         items.push({ person, deal, late, daysLeft, rem: Math.max(0, round2(dTotal(deal) - dPaid(deal))) });
       }
