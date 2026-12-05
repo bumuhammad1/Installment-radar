@@ -82,6 +82,13 @@
     </div>
     <div class="header-actions">
       <span class="sync-status" id="syncStatus" role="status" aria-live="polite">غير متصل</span>
+      <button type="button" class="btn-icon-header" id="btnPrivacyToggle" onclick="togglePrivacyMode()" title="إخفاء / إظهار الأرقام" aria-label="إخفاء أو إظهار الأرقام" aria-pressed="false">
+        <i class="fa-solid fa-eye"></i>
+      </button>
+      <button type="button" class="btn-icon-header" id="btnNotifBell" onclick="openAlertsHub()" title="تنبيهات الأقساط" aria-label="تنبيهات الأقساط المتأخرة والقادمة">
+        <i class="fa-solid fa-bell"></i>
+        <span class="notif-dot-count" id="notifBellCount" style="display:none">0</span>
+      </button>
       <button class="btn-header" onclick="openDashboard()" aria-label="فتح لوحة التحكم">
         <i class="fa-solid fa-chart-pie"></i>
         <span class="btn-text">لوحة التحكم</span>
@@ -150,6 +157,21 @@
   <button class="add-bottom" onclick="openAddPerson()"><i class="fa-solid fa-user-plus"></i> إضافة شخص جديد</button>
 </div>
 
+<nav class="mobile-thumb-bar" id="mobileThumbBar" aria-label="الوصول السريع" style="display:none">
+  <button type="button" class="thumb-tab" onclick="scrollToTopHome()">
+    <i class="fa-solid fa-house"></i>
+    <span>الرئيسية</span>
+  </button>
+  <button type="button" class="thumb-tab is-primary" onclick="openAddPerson()">
+    <i class="fa-solid fa-plus"></i>
+    <span>إضافة عميل</span>
+  </button>
+  <button type="button" class="thumb-tab" onclick="openPartnersHub()">
+    <i class="fa-solid fa-handshake"></i>
+    <span>الشركاء</span>
+  </button>
+</nav>
+
 <div id="toastContainer"></div>
 
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
@@ -168,6 +190,7 @@
   </div>
   <div class="sidebar-menu" id="sec1" style="display:none">
     <button class="sidebar-item" onclick="closeSidebar(); openDashboard()"><span class="item-icon"><i class="fa-solid fa-chart-pie"></i></span><span class="item-label">لوحة التحكم</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); openPartnersHub()"><span class="item-icon"><i class="fa-solid fa-handshake"></i></span><span class="item-label">ملف الشركاء</span></button>
     <button class="sidebar-item" onclick="closeSidebar(); openProfitCalculator()"><span class="item-icon"><i class="fa-solid fa-scale-balanced"></i></span><span class="item-label">حاسبة توزيع الأرباح</span></button>
     <button class="sidebar-item" onclick="closeSidebar(); openAddPerson()"><span class="item-icon"><i class="fa-solid fa-user-plus"></i></span><span class="item-label">إضافة شخص</span><span class="item-badge">+</span></button>
     <button class="sidebar-item" onclick="closeSidebar(); showFavorites()"><span class="item-icon"><i class="fa-solid fa-star" style="color:#FFD700"></i></span><span class="item-label">المفضلة</span><span class="item-badge" id="cnt-fav">0</span></button>
@@ -270,6 +293,7 @@
     <div class="settings-card">
       <h3>المظهر وطريقة العرض</h3>
       <label class="setting-row"><span>الوضع الليلي</span><input id="settingsDarkMode" type="checkbox" onchange="setDarkMode(this.checked)"></label>
+      <label class="setting-row"><span>إخفاء المبالغ المالية (وضع الخصوصية)</span><input id="settingsPrivacyMode" type="checkbox" onchange="setPrivacyMode(this.checked)"></label>
       <label class="setting-row"><span>عرض الأرقام بالأرقام العربية</span><input id="arabicNumerals" type="checkbox" onchange="saveSettings()"></label>
     </div>
     <div class="modal-acts"><button class="btn btn-ghost btn-sm" onclick="closeModal('modalSettings')">إغلاق</button></div>
@@ -466,7 +490,7 @@
         <div class="exec-kpi-grid">
           <div class="exec-kpi-card">
             <span class="exec-kpi-lbl">إجمالي المطلوب من العميل</span>
-            <strong class="exec-kpi-val" id="pv_total">—</strong>
+            <strong class="exec-kpi-val money-mask" id="pv_total">—</strong>
           </div>
           <div class="exec-kpi-card">
             <span class="exec-kpi-lbl">القسط الشهري</span>
@@ -474,20 +498,20 @@
           </div>
           <div class="exec-kpi-card is-profit">
             <span class="exec-kpi-lbl">صافي ربحك بعد الشركاء</span>
-            <strong class="exec-kpi-val" id="pv_profit">—</strong>
+            <strong class="exec-kpi-val money-mask" id="pv_profit">—</strong>
           </div>
           <div class="exec-kpi-card">
             <span class="exec-kpi-lbl"><i class="fa-solid fa-hand-holding-heart" style="margin-left:4px;color:var(--green)"></i>الصدقة (1%)</span>
-            <strong class="exec-kpi-val" id="pv_sadaqa" style="color:var(--green)">—</strong>
+            <strong class="exec-kpi-val money-mask" id="pv_sadaqa" style="color:var(--green)">—</strong>
             <small class="exec-kpi-sub" id="pv_sadaqa_status"></small>
           </div>
         </div>
         <div class="exec-rows-list">
-          <div class="exec-row"><span class="exec-row-lbl">رأس مال الصفقة الكلي</span><span class="exec-row-val" id="pv_cost">—</span></div>
+          <div class="exec-row"><span class="exec-row-lbl">رأس مال الصفقة الكلي</span><span class="exec-row-val money-mask" id="pv_cost">—</span></div>
           <div class="exec-row"><span class="exec-row-lbl">العائد على الاستثمار (ROI)</span><span class="exec-row-val" id="pv_roi">—</span></div>
-          <div class="exec-row"><span class="exec-row-lbl">متوسط الربح الشهري</span><span class="exec-row-val" id="pv_pct">—</span></div>
+          <div class="exec-row"><span class="exec-row-lbl">متوسط الربح الشهري</span><span class="exec-row-val money-mask" id="pv_pct">—</span></div>
           <div class="exec-row"><span class="exec-row-lbl">تاريخ الانتهاء</span><span class="exec-row-val" id="pv_expire">—</span></div>
-          <div class="exec-row" id="pv_partner" style="display:none"><span class="exec-row-lbl" style="color:var(--blue)"><i class="fa-solid fa-handshake" style="margin-left:4px"></i>إجمالي مستحقات الشركاء</span><span class="exec-row-val" id="pv_partner_val" style="color:var(--blue)">—</span></div>
+          <div class="exec-row" id="pv_partner" style="display:none"><span class="exec-row-lbl" style="color:var(--blue)"><i class="fa-solid fa-handshake" style="margin-left:4px"></i>إجمالي مستحقات الشركاء</span><span class="exec-row-val money-mask" id="pv_partner_val" style="color:var(--blue)">—</span></div>
         </div>
       </section>
     </div>
@@ -555,6 +579,36 @@
       <button class="btn btn-ghost btn-sm" onclick="closeModal('modalLogout')">إلغاء</button>
       <button class="btn btn-danger btn-sm" id="logoutConfirmBtn"><i class="fa-solid fa-right-from-bracket"></i> خروج</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalPartnersHub" role="dialog" aria-modal="true" aria-labelledby="partnersHubTitle">
+  <div class="modal-box" style="max-width:660px">
+    <div class="modal-head">
+      <span class="modal-title" id="partnersHubTitle"><i class="fa-solid fa-handshake"></i>ملف الشركاء وكشوفاتهم</span>
+      <button class="modal-close" onclick="closeModal('modalPartnersHub')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="partnersHubContent"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalAlertsHub" role="dialog" aria-modal="true" aria-labelledby="alertsHubTitle">
+  <div class="modal-box" style="max-width:560px">
+    <div class="modal-head">
+      <span class="modal-title" id="alertsHubTitle"><i class="fa-solid fa-bell"></i>تنبيهات الأقساط المستحقة</span>
+      <button class="modal-close" onclick="closeModal('modalAlertsHub')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="alertsHubContent"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalStatement" role="dialog" aria-modal="true" aria-labelledby="statementTitle">
+  <div class="modal-box" style="max-width:520px">
+    <div class="modal-head">
+      <span class="modal-title" id="statementTitle"><i class="fa-solid fa-file-invoice"></i>كشف حساب</span>
+      <button class="modal-close" onclick="closeModal('modalStatement')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="statementContent"></div>
   </div>
 </div>
 
