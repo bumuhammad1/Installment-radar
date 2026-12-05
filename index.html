@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
 <title>متتبع الأقساط · الريال القطري</title>
 <meta name="description" content="إدارة العملاء والصفقات والأقساط والصدقة بالريال القطري"/>
-<meta name="theme-color" content="#174ea6"/>
+<meta name="theme-color" content="#09090b"/>
 <meta name="mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
@@ -13,7 +13,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./LOGO.PNG">
 <link rel="apple-touch-icon" href="./LOGO.PNG">
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="./style.css">
 </head>
@@ -34,12 +34,16 @@
 
 <div id="authOverlay" style="display:none">
   <div class="login-card">
-    <img src="./LOGO.PNG" style="display:block;margin:0 auto 16px;width:80px;height:80px;border-radius:16px">
+    <div class="login-brand">
+      <img src="./LOGO.PNG" alt="متتبع الأقساط" class="login-logo">
+      <div class="login-brand-name">متتبع الأقساط</div>
+      <p class="login-brand-sub">إدارة العملاء والصفقات بالريال القطري</p>
+    </div>
     <div class="auth-tabs" role="tablist" aria-label="وضع المصادقة">
       <button type="button" class="auth-tab active" id="authTabLogin" role="tab" aria-selected="true" onclick="setAuthMode('login')">تسجيل الدخول</button>
       <button type="button" class="auth-tab" id="authTabSignup" role="tab" aria-selected="false" onclick="setAuthMode('signup')">إنشاء حساب</button>
     </div>
-    <h2 id="authTitle" style="margin-bottom:16px;color:var(--text)">تسجيل الدخول</h2>
+    <h2 id="authTitle" class="login-heading">تسجيل الدخول</h2>
     <input type="email" id="emailInput" class="inp" style="margin-bottom:10px" placeholder="البريد الإلكتروني" autocomplete="email"
       onkeydown="if(event.key==='Enter')document.getElementById('passInput').focus()"/>
     <input type="password" id="passInput" class="inp" style="margin-bottom:8px" placeholder="كلمة المرور" autocomplete="current-password"
@@ -47,34 +51,32 @@
     <div id="authResetRow" style="text-align:left;margin-bottom:12px">
       <button type="button" class="auth-link-btn" onclick="resetPassword()">نسيت كلمة المرور؟</button>
     </div>
-    <button type="button" id="authSubmitBtn" class="btn btn-blue" style="width:100%;justify-content:center;margin-bottom:15px" onclick="submitAuth()">
+    <button type="button" id="authSubmitBtn" class="btn btn-blue" style="width:100%;justify-content:center;margin-bottom:14px" onclick="submitAuth()">
       <i class="fa-solid fa-right-to-bracket"></i> دخول
     </button>
-    <div style="display:flex; align-items:center; margin: 10px 0 15px 0;">
-      <hr style="flex:1; border:0; border-top:1px solid var(--border);">
-      <span style="padding:0 10px; color:var(--muted); font-size:12px;">أو</span>
-      <hr style="flex:1; border:0; border-top:1px solid var(--border);">
+    <div class="auth-divider">
+      <span>أو</span>
     </div>
-    <button type="button" class="btn btn-ghost" style="width:100%; justify-content:center; gap:10px; margin-bottom:10px;" onclick="loginWithGoogle()">
-      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18" alt="">
+    <button type="button" class="btn btn-ghost" style="width:100%; justify-content:center; gap:10px; margin-bottom:8px;" onclick="loginWithGoogle()">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="16" alt="">
       الدخول بواسطة Google
     </button>
-    <button type="button" class="btn btn-ghost" style="width:100%; justify-content:center; gap:8px; font-size:12px; color:var(--sub);" onclick="enterLocalMode()">
+    <button type="button" class="btn btn-ghost" style="width:100%; justify-content:center; gap:8px; font-size:12px; color:var(--muted);" onclick="enterLocalMode()">
       <i class="fa-solid fa-mobile-screen"></i>
       الدخول بالوضع المحلي (على هذا الجهاز فقط)
     </button>
   </div>
 </div>
 
-<div class="header">
+<header class="header">
   <div class="header-inner">
-    <div style="display:flex;align-items:center;gap:8px">
-      <button class="btn-hamburger" id="btnHamburger" onclick="toggleSidebar()">
-        <i class="fa-solid fa-ellipsis-vertical"></i>
+    <div class="header-brand-zone">
+      <button type="button" class="btn-hamburger" id="btnHamburger" onclick="toggleSidebar()" aria-label="فتح القائمة">
+        <i class="fa-solid fa-bars"></i>
       </button>
       <div class="logo">
-        <div class="logo-mark"><img src="./LOGO.PNG" style="width:38px;height:38px;border-radius:10px"></div>
-        <div>
+        <div class="logo-mark"><img src="./LOGO.PNG" alt="متتبع الأقساط"></div>
+        <div class="logo-text-wrap">
           <div class="logo-text">متتبع الأقساط</div>
           <div class="logo-sub">الريال القطري · إدارة الصفقات</div>
         </div>
@@ -82,28 +84,50 @@
     </div>
     <div class="header-actions">
       <span class="sync-status" id="syncStatus" role="status" aria-live="polite">غير متصل</span>
+      <button type="button" class="btn-header btn-header-outline header-desktop-only" onclick="openDashboard()" aria-label="فتح لوحة التحكم والتقارير">
+        <i class="fa-solid fa-chart-column"></i>
+        <span class="btn-text">التقارير</span>
+      </button>
+      <button type="button" class="btn-header header-desktop-only" onclick="openAddPerson()">
+        <i class="fa-solid fa-plus"></i>
+        <span class="btn-text">إضافة عميل</span>
+      </button>
+      <div class="header-menu-wrap">
+        <button type="button" class="btn-icon-header" id="btnHeaderMore" onclick="toggleHeaderMoreMenu(event)" title="المزيد" aria-label="المزيد من الخيارات" aria-haspopup="menu" aria-expanded="false">
+          <i class="fa-solid fa-ellipsis"></i>
+          <span class="notif-dot-count" id="notifBellCount" style="display:none">0</span>
+        </button>
+        <div class="header-dropdown" id="headerMoreMenu" role="menu" aria-label="خيارات سريعة">
+          <button type="button" class="header-dropdown-item" role="menuitem" onclick="closeHeaderMoreMenu(); openDashboard()">
+            <i class="fa-solid fa-chart-column"></i>
+            <span>التقارير ولوحة التحكم</span>
+          </button>
+          <button type="button" class="header-dropdown-item" role="menuitem" onclick="closeHeaderMoreMenu(); openAlertsHub()">
+            <i class="fa-solid fa-bell"></i>
+            <span>التنبيهات</span>
+            <span class="header-dropdown-badge" id="menuAlertsCount" style="display:none">0</span>
+          </button>
+          <button type="button" class="header-dropdown-item" role="menuitem" id="btnHeaderTheme" onclick="toggleDarkMode(); closeHeaderMoreMenu()">
+            <i class="fa-solid fa-moon"></i>
+            <span id="headerThemeLabel">الوضع الليلي</span>
+          </button>
+          <div class="header-dropdown-sep"></div>
+          <button type="button" class="header-dropdown-item" role="menuitem" onclick="closeHeaderMoreMenu(); openSettings()">
+            <i class="fa-solid fa-sliders"></i>
+            <span>الإعدادات</span>
+          </button>
+        </div>
+      </div>
       <button type="button" class="btn-icon-header" id="btnPrivacyToggle" onclick="togglePrivacyMode()" title="إخفاء / إظهار الأرقام" aria-label="إخفاء أو إظهار الأرقام" aria-pressed="false">
         <i class="fa-solid fa-eye"></i>
       </button>
-      <button type="button" class="btn-icon-header" id="btnNotifBell" onclick="openAlertsHub()" title="تنبيهات الأقساط" aria-label="تنبيهات الأقساط المتأخرة والقادمة">
-        <i class="fa-solid fa-bell"></i>
-        <span class="notif-dot-count" id="notifBellCount" style="display:none">0</span>
-      </button>
-      <button class="btn-header" onclick="openDashboard()" aria-label="فتح لوحة التحكم">
-        <i class="fa-solid fa-chart-pie"></i>
-        <span class="btn-text">لوحة التحكم</span>
-      </button>
-      <button class="btn-header" onclick="openAddPerson()">
-        <span><i class="fa-solid fa-user-plus"></i></span>
-        <span class="btn-text">إضافة شخص جديد</span>
-      </button>
-      <button class="btn-logout" id="btnLogout" style="display:none" onclick="logout()">
+      <button type="button" class="btn-logout" id="btnLogout" style="display:none" onclick="logout()" title="تسجيل الخروج" aria-label="تسجيل الخروج">
         <i class="fa-solid fa-right-from-bracket"></i>
         <span class="btn-text">خروج</span>
       </button>
     </div>
   </div>
-</div>
+</header>
 
 <div class="data-error-banner" id="dataErrorBanner" role="alert" style="display:none">
   <span>تعذر تحميل بيانات الحساب. لم يتم استبدال بياناتك.</span>
@@ -116,45 +140,44 @@
 
 <div class="tabs-bar" id="tabsBar" style="display:none">
   <div class="tabs-inner">
-    <div class="tabs-group">
-      <button class="tab active" data-t="all" onclick="setTab('all')"><i class="fa-solid fa-layer-group" style="margin-left:5px"></i>الكل <span class="tab-badge" id="cnt-all">0</span></button>
-      <button class="tab" data-t="late" onclick="setTab('late')"><!-- المتأخر -->
-<i class="fa-solid fa-clock" style="margin-left:5px;color:#DC2626"></i>متأخر <span class="tab-badge" id="cnt-late">0</span></button>
-      <button class="tab" data-t="active" onclick="setTab('active')"><i class="fa-solid fa-spinner" style="margin-left:5px;color:#D97706"></i>نشط <span class="tab-badge" id="cnt-active">0</span></button>
-<button class="tab" data-t="done" onclick="setTab('done')"><i class="fa-solid fa-circle-check" style="margin-left:5px;color:#059669"></i>مكتمل <span class="tab-badge" id="cnt-done">0</span></button>
-<button class="tab" data-t="upcoming" onclick="setTab('upcoming')"><i class="fa-solid fa-calendar-day" style="margin-left:5px"></i>قادم <span class="tab-badge" id="cnt-upcoming">0</span></button>
+    <div class="tabs-group" role="tablist" aria-label="تصفية الصفقات">
+      <button type="button" class="tab active" data-t="all" onclick="setTab('all')">الكل <span class="tab-badge" id="cnt-all">0</span></button>
+      <button type="button" class="tab" data-t="late" onclick="setTab('late')">متأخر <span class="tab-badge" id="cnt-late">0</span></button>
+      <button type="button" class="tab" data-t="active" onclick="setTab('active')">نشط <span class="tab-badge" id="cnt-active">0</span></button>
+      <button type="button" class="tab" data-t="done" onclick="setTab('done')">مكتمل <span class="tab-badge" id="cnt-done">0</span></button>
+      <button type="button" class="tab" data-t="upcoming" onclick="setTab('upcoming')">قادم <span class="tab-badge" id="cnt-upcoming">0</span></button>
     </div>
     <div class="tabs-spacer"></div>
     <div class="search-wrap">
-      <span class="search-icon"><i class="fa-solid fa-magnifying-glass" style="color:var(--muted)"></i></span>
+      <span class="search-icon"><i class="fa-solid fa-magnifying-glass"></i></span>
       <input class="search-input" id="searchInput" placeholder="بحث بالاسم أو الجهاز أو الرقم أو الملاحظة..." aria-label="البحث في العملاء والصفقات" oninput="onSearch(this.value)"/>
-      <button class="search-clear" id="searchClear" onclick="clearSearch()" style="display:none"><i class="fa-solid fa-xmark"></i></button>
+      <button type="button" class="search-clear" id="searchClear" onclick="clearSearch()" style="display:none" aria-label="مسح البحث"><i class="fa-solid fa-xmark"></i></button>
     </div>
   </div>
 </div>
 
 <div class="sort-bar" id="sortBar" style="display:none">
-  <span class="sort-label"><i class="fa-solid fa-arrow-down-wide-short" style="margin-left:4px"></i>ترتيب الصفقات:</span>
-  <button class="sort-btn active" data-sort="newest"   onclick="setSort('newest')">الأحدث</button>
-  <button class="sort-btn"        data-sort="oldest"   onclick="setSort('oldest')">الأقدم</button>
-  <button class="sort-btn"        data-sort="late"     onclick="setSort('late')">الأكثر تأخراً</button>
-  <button class="sort-btn"        data-sort="remaining"onclick="setSort('remaining')">الأعلى متبقي</button>
-  <button class="sort-btn"        data-sort="progress" onclick="setSort('progress')">الأقرب اكتمالاً</button>
+  <span class="sort-label">ترتيب:</span>
+  <button type="button" class="sort-btn active" data-sort="newest" onclick="setSort('newest')">الأحدث</button>
+  <button type="button" class="sort-btn" data-sort="oldest" onclick="setSort('oldest')">الأقدم</button>
+  <button type="button" class="sort-btn" data-sort="late" onclick="setSort('late')">الأكثر تأخراً</button>
+  <button type="button" class="sort-btn" data-sort="remaining" onclick="setSort('remaining')">الأعلى متبقي</button>
+  <button type="button" class="sort-btn" data-sort="progress" onclick="setSort('progress')">الأقرب اكتمالاً</button>
 </div>
 
 <div class="content">
   <div id="personsList"></div>
   <div class="empty-box" id="emptyState">
-    <div class="empty-icon"><i class="fa-solid fa-user-slash"></i></div>
-    <div class="empty-title">لا يوجد أشخاص بعد</div>
-    <div class="empty-sub">ابدأ بإضافة شخص لتتبع أقساطه</div>
+    <div class="empty-icon"><i class="fa-solid fa-user-plus"></i></div>
+    <div class="empty-title">لا يوجد عملاء بعد</div>
+    <div class="empty-sub">ابدأ بإضافة عميل جديد لتتبع صفقاته وأقساطه</div>
   </div>
   <div class="empty-box" id="noResults" style="display:none">
     <div class="empty-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
-    <div class="empty-title">لا توجد نتائج</div>
-    <div class="empty-sub">جرب تغيير البحث أو التبويب</div>
+    <div class="empty-title">لا توجد نتائج مطابقة</div>
+    <div class="empty-sub">جرب تغيير عبارة البحث أو التبويب المحدد</div>
   </div>
-  <button class="add-bottom" onclick="openAddPerson()"><i class="fa-solid fa-user-plus"></i> إضافة شخص جديد</button>
+  <button type="button" class="add-bottom" onclick="openAddPerson()"><i class="fa-solid fa-plus"></i> إضافة عميل جديد</button>
 </div>
 
 <nav class="mobile-thumb-bar" id="mobileThumbBar" aria-label="الوصول السريع" style="display:none">
@@ -177,12 +200,12 @@
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 <div class="sidebar" id="sidebar">
   <div class="sidebar-user">
-    <img id="userAvatar" src="" class="sidebar-avatar" style="display:none"/>
+    <img id="userAvatar" src="" alt="صورة المستخدم" class="sidebar-avatar" style="display:none"/>
     <div id="userAvatarFallback" class="sidebar-avatar-fallback">?</div>
     <div class="sidebar-user-info">
       <div class="sidebar-user-name" id="userName">مستخدم</div>
       <div class="sidebar-user-email" id="userEmail">example@gmail.com</div>
-      <div class="sidebar-user-badge"><i class="fa-solid fa-circle" style="font-size:6px;color:var(--green);margin-left:4px"></i>نشط</div>
+      <div class="sidebar-user-badge">حساب نشط</div>
     </div>
   </div>
   <div class="sidebar-section-title" onclick="toggleSection('sec1')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
@@ -556,28 +579,28 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="modalConfirm" role="dialog" aria-modal="true" aria-label="تأكيد الإجراء">
-  <div class="modal-box">
-    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-triangle-exclamation"></i>تأكيد الإجراء</span><button class="modal-close" onclick="closeModal('modalConfirm')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
-    <div class="confirm-icon"><i class="fa-solid fa-trash"></i></div>
-    <div class="confirm-msg" id="confirmMsg">هل أنت متأكد؟</div>
-    <div class="confirm-sub" id="confirmSub">هذا الإجراء لا يمكن التراجع عنه</div>
-    <div class="modal-acts">
-      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalConfirm')">إلغاء</button>
-      <button class="btn btn-danger btn-sm" id="confirmBtn"><i class="fa-solid fa-trash"></i> حذف</button>
+<div class="modal-overlay" id="modalConfirm" role="alertdialog" aria-modal="true" aria-labelledby="confirmMsg" aria-describedby="confirmSub">
+  <div class="modal-box alert-dialog-box">
+    <div class="alert-dialog-head">
+      <h2 class="alert-dialog-title" id="confirmMsg">هل أنت متأكد؟</h2>
+      <p class="alert-dialog-desc" id="confirmSub">هذا الإجراء لا يمكن التراجع عنه</p>
+    </div>
+    <div class="alert-dialog-acts">
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('modalConfirm')">إلغاء</button>
+      <button type="button" class="btn btn-destructive btn-sm" id="confirmBtn">حذف</button>
     </div>
   </div>
 </div>
 
-<div class="modal-overlay" id="modalLogout" role="dialog" aria-modal="true" aria-label="تسجيل الخروج">
-  <div class="modal-box">
-    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-right-from-bracket"></i>تسجيل الخروج</span><button class="modal-close" onclick="closeModal('modalLogout')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
-    <div class="confirm-icon"><i class="fa-solid fa-right-from-bracket"></i></div>
-    <div class="confirm-msg">هل تريد تسجيل الخروج؟</div>
-    <div class="confirm-sub">سيتم إنهاء جلستك الحالية</div>
-    <div class="modal-acts">
-      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalLogout')">إلغاء</button>
-      <button class="btn btn-danger btn-sm" id="logoutConfirmBtn"><i class="fa-solid fa-right-from-bracket"></i> خروج</button>
+<div class="modal-overlay" id="modalLogout" role="alertdialog" aria-modal="true" aria-labelledby="logoutDialogTitle" aria-describedby="logoutDialogDesc">
+  <div class="modal-box alert-dialog-box">
+    <div class="alert-dialog-head">
+      <h2 class="alert-dialog-title" id="logoutDialogTitle">هل تريد تسجيل الخروج؟</h2>
+      <p class="alert-dialog-desc" id="logoutDialogDesc">سيتم إنهاء جلستك الحالية على هذا الجهاز.</p>
+    </div>
+    <div class="alert-dialog-acts">
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('modalLogout')">إلغاء</button>
+      <button type="button" class="btn btn-destructive btn-sm" id="logoutConfirmBtn">تسجيل الخروج</button>
     </div>
   </div>
 </div>

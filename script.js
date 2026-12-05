@@ -25,8 +25,8 @@ let periodFilter = 'all';
 let tagFilter = 'all';
 let appSettings = loadSettings();
 
-// ========== لوحة الألوان للتمييز البصري ==========
-const PALETTE = ['#1a1a1a','#DC2626','#059669','#1E3A5F','#059669','#D97706','#1a1a1a'];
+// ========== لوحة الألوان المتوازنة ==========
+const PALETTE = ['#18181b','#3f3f46','#52525b','#27272a','#18181b','#3f3f46','#18181b'];
 
 // ========== أسماء الشهور بالعربية ==========
 const MN = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
@@ -195,10 +195,10 @@ function monthsBetween(from, to) {
 }
 
 // ========== دوال العرض ==========
-function showToast(msg, type = 'success', duration = 3000, customIcon = null, undoFn = null) {
+function showToast(msg, type = 'success', duration = 2300, customIcon = null, undoFn = null) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
-  const effectiveDuration = typeof undoFn === 'function' ? Math.max(duration, 5000) : duration;
+  const effectiveDuration = typeof undoFn === 'function' ? Math.max(duration, 4800) : duration;
   const icons = {
     success: 'fa-solid fa-circle-check',
     error:   'fa-solid fa-circle-xmark',
@@ -225,27 +225,89 @@ function showToast(msg, type = 'success', duration = 3000, customIcon = null, un
     }
   });
   let closed = false;
-  const remove = () => {
+  const remove = (swipedUp = false) => {
     if (closed) return;
     closed = true;
-    el.classList.remove('show');
-    setTimeout(() => el.remove(), 250);
+    clearTimeout(timer);
+    if (swipedUp) {
+      el.style.transition = 'transform 0.16s ease-out, opacity 0.16s ease-out';
+      el.style.transform = 'translateY(-135%) scale(0.96)';
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 170);
+    } else {
+      el.classList.remove('show');
+      setTimeout(() => el.remove(), 220);
+    }
   };
-  const timer = setTimeout(remove, effectiveDuration);
-  el.querySelector('.toast-close-btn').onclick = () => { clearTimeout(timer); remove(); };
+  const timer = setTimeout(() => remove(false), effectiveDuration);
+  el.querySelector('.toast-close-btn').onclick = () => remove(false);
   if (typeof undoFn === 'function') {
     el.querySelector('.toast-undo-btn').onclick = () => {
-      clearTimeout(timer);
-      remove();
+      remove(false);
       try { undoFn(); } catch (err) { console.error('Undo failed:', err); }
     };
   }
+
+  let dragActive = false;
+  let startY = 0;
+  let startTime = 0;
+  let lastDy = 0;
+  const onStart = y => {
+    if (closed) return;
+    dragActive = true;
+    startY = y;
+    startTime = Date.now();
+    lastDy = 0;
+    el.style.transition = 'none';
+  };
+  const onMove = y => {
+    if (!dragActive || closed) return;
+    const rawDy = y - startY;
+    lastDy = rawDy < 0 ? rawDy : rawDy * 0.18;
+    el.style.transform = `translateY(${lastDy}px)`;
+    el.style.opacity = lastDy < 0 ? String(Math.max(0.15, 1 + lastDy / 72)) : '1';
+  };
+  const onEnd = () => {
+    if (!dragActive || closed) return;
+    dragActive = false;
+    const dt = Date.now() - startTime;
+    if (lastDy <= -14 || (lastDy <= -5 && dt < 240)) {
+      remove(true);
+    } else {
+      el.style.transition = '';
+      el.style.transform = '';
+      el.style.opacity = '';
+    }
+  };
+  el.addEventListener('touchstart', e => {
+    if (e.target.closest('button') || !e.touches?.[0]) return;
+    onStart(e.touches[0].clientY);
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (!dragActive || !e.touches?.[0]) return;
+    onMove(e.touches[0].clientY);
+  }, { passive: true });
+  el.addEventListener('touchend', onEnd, { passive: true });
+  el.addEventListener('touchcancel', onEnd, { passive: true });
+  el.addEventListener('mousedown', e => {
+    if (e.target.closest('button') || e.button !== 0) return;
+    onStart(e.clientY);
+    const handleMouseMove = ev => onMove(ev.clientY);
+    const handleMouseUp = () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+      onEnd();
+    };
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  });
 }
 
-function showConfirm(msg, sub, onConfirm) {
+function showConfirm(msg, sub, onConfirm, confirmLabel = 'حذف') {
   document.getElementById('confirmMsg').textContent = msg;
   document.getElementById('confirmSub').textContent = sub || 'هذا الإجراء لا يمكن التراجع عنه';
   const btn = document.getElementById('confirmBtn');
+  btn.textContent = confirmLabel;
   btn.onclick = () => { closeModal('modalConfirm'); onConfirm(); };
   openModal('modalConfirm');
 }
@@ -1254,7 +1316,7 @@ function renderDealCard(deal, ci, personName, pid, pci) {
   const late      = daysLate(deal);
   const isLate    = late > 0 && !done;
   const uid       = deal.id;
-  const pgColor   = isLate ? '#DC2626' : done ? '#059669' : color;
+  const pgColor   = isLate ? 'var(--red)' : done ? 'var(--green)' : 'var(--primary)';
   const isOpen    = openDetails.has(uid);
 
   const partnerShare = calcPartnerShare(deal);
@@ -1268,16 +1330,18 @@ function renderDealCard(deal, ci, personName, pid, pci) {
   const sadaqaPaid = calcSadaqaPaid(deal);
   const sadaqaRemaining = calcSadaqaRemaining(deal);
   const sadaqaStatus = sadaqaRemaining <= 0 ? 'مدفوعة بالكامل' : sadaqaPaid > 0 ? 'مدفوعة جزئيًا' : 'غير مدفوعة';
-  const sadaqaStatusColor = sadaqaRemaining <= 0 ? '#059669' : sadaqaPaid > 0 ? '#D97706' : '#DC2626';
-  const sadaqaBadge = sadaqa > 0 ? `<span class="status-badge" style="background:${sadaqaStatusColor}15;color:${sadaqaStatusColor};border:1px solid ${sadaqaStatusColor}40"><i class="fa-solid fa-hand-holding-heart"></i> ${sadaqaStatus}</span>` : '';
+  const sadaqaStatusColor = sadaqaRemaining <= 0 ? 'var(--green)' : sadaqaPaid > 0 ? 'var(--amber)' : 'var(--red)';
+  const sadaqaBadge = sadaqa > 0 ? `<span class="status-badge" style="background:var(--panel);color:${sadaqaStatusColor};border:1px solid var(--border)"><i class="fa-solid fa-hand-holding-heart"></i> ${sadaqaStatus}</span>` : '';
   const charityHtml = sadaqa > 0 ? `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--green-l);border:1px solid var(--green-b);border-radius:10px;padding:10px;margin-bottom:10px">
+    <div class="sadaqa-inline-box">
       <div>
-        <strong style="font-size:12px;color:var(--text)"><i class="fa-solid fa-hand-holding-heart" style="margin-left:4px;color:var(--green)"></i>الصدقة: ${sadaqaStatus}</strong>
-        <div style="font-size:11px;color:var(--muted);margin-top:3px">المستحق <span class="money-mask">${fmtMoney(sadaqa)}</span> · المدفوع <span class="money-mask">${fmtMoney(sadaqaPaid)}</span> · المتبقي <span class="money-mask">${fmtMoney(sadaqaRemaining)}</span></div>
+        <strong style="font-size:12px;color:var(--text)"><i class="fa-solid fa-hand-holding-heart" style="margin-left:5px;color:var(--green)"></i>الصدقة: ${sadaqaStatus}</strong>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">المستحق <span class="money-mask">${fmtMoney(sadaqa)}</span> · المدفوع <span class="money-mask">${fmtMoney(sadaqaPaid)}</span> · المتبقي <span class="money-mask">${fmtMoney(sadaqaRemaining)}</span></div>
       </div>
-      ${sadaqaRemaining > 0 ? `<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); markSadaqaPaid('${escapeHTML(uid)}')" style="color:var(--green);border-color:var(--green-b)!important">تسجيل دفع المتبقي</button>` : ''}
-      <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); openSadaqaDetails()">سجل الصدقة</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${sadaqaRemaining > 0 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); markSadaqaPaid('${escapeHTML(uid)}')" style="color:var(--green);border-color:var(--green-b)!important">تسجيل دفع المتبقي</button>` : ''}
+        <button type="button" class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); openSadaqaDetails()">سجل الصدقة</button>
+      </div>
     </div>` : '';
 
   const pendingBadge = !done && deal.status === 'pending'
@@ -1291,21 +1355,20 @@ function renderDealCard(deal, ci, personName, pid, pci) {
     ? pendingBadge
     : deal.status === 'closed'
     ? `<span class="status-badge sb-done"><i class="fa-solid fa-check-double"></i> مغلقة</span>`
-    : `<span class="status-badge sb-active"><i class="fa-solid fa-circle-dot"></i> نشط</span>`;
+    : `<span class="status-badge sb-active"><i class="fa-solid fa-circle-check"></i> نشط</span>`;
 
   const pmtsHtml = (deal.payments||[]).length === 0
     ? `<div class="no-pmts">لا توجد دفعات مسجلة بعد</div>`
     : [...(deal.payments||[])].reverse().map(pm => `
       <div class="pmt-item">
         <div class="pmt-left">
-          <div class="pmt-dot"></div>
           <span class="pmt-amt money-mask" style="color:var(--green)">${fmtMoney(pm.amount)}</span>
           ${pm.note ? `<span class="pmt-note">· ${escapeHTML(pm.note)}</span>` : ''}
         </div>
         <div class="pmt-right">
           <span class="pmt-date">${fmtDate(pm.date)}</span>
-          <button class="pmt-print" onclick="printPaymentReceipt('${escapeHTML(pid)}','${escapeHTML(uid)}','${escapeHTML(pm.id)}')" aria-label="طباعة إيصال الدفعة"><i class="fa-solid fa-print"></i></button>
-          <button class="pmt-del" onclick="deletePayment('${escapeHTML(pid)}','${escapeHTML(uid)}','${escapeHTML(pm.id)}')" aria-label="حذف الدفعة"><i class="fa-solid fa-xmark"></i></button>
+          <button type="button" class="pmt-print" onclick="printPaymentReceipt('${escapeHTML(pid)}','${escapeHTML(uid)}','${escapeHTML(pm.id)}')" aria-label="طباعة إيصال الدفعة"><i class="fa-solid fa-print"></i></button>
+          <button type="button" class="pmt-del" onclick="deletePayment('${escapeHTML(pid)}','${escapeHTML(uid)}','${escapeHTML(pm.id)}')" aria-label="حذف الدفعة"><i class="fa-solid fa-xmark"></i></button>
         </div>
       </div>`).join('');
 
@@ -1432,7 +1495,7 @@ function renderDealCard(deal, ci, personName, pid, pci) {
 
   const partnerHtml = hasPartners && partners.length ? `
 <div style="margin-bottom:10px">
-  <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); togglePartnerCard('${uid}')" style="width:100%;justify-content:center;gap:6px;color:var(--blue);border:1px solid var(--blue-b)!important">
+  <button type="button" class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); togglePartnerCard('${uid}')" style="width:100%;justify-content:center;gap:6px">
     <i class="fa-solid fa-handshake"></i> <span id="partnerBtnText_${uid}">إظهار الشركاء (${partners.length})</span>
     <i class="fa-solid fa-chevron-down" id="partnerChev_${uid}" style="font-size:10px;transition:transform 0.2s"></i>
   </button>
@@ -1442,24 +1505,23 @@ function renderDealCard(deal, ci, personName, pid, pci) {
   </div>
 </div>` : '';
 
-  const dateFromBadge = deal.dateFrom ? `<span class="date-badge"><i class="fa-solid fa-calendar-days"></i> ${fmtDate(deal.dateFrom)}</span>` : '';
-  const dateToBadge = deal.dateTo ? `<span class="date-badge"><i class="fa-solid fa-hourglass-end"></i> ${fmtDate(deal.dateTo)}</span>` : '';
-  const whatsappBtn = deal.phone ? `<button class="btn btn-whatsapp btn-sm" onclick="shareWhatsApp(${jsArg(deal.phone)},${jsArg(personName)},${jsArg(deal.deviceName)},${jsArg(fmtMoney(rem))})" title="واتساب" aria-label="إرسال تذكير واتساب" style="width:40px;height:40px;border-radius:8px;padding:0;justify-content:center;flex:0;min-width:40px"><i class="fa-brands fa-whatsapp" style="font-size:16px"></i></button>` : '';
+  const dateFromBadge = deal.dateFrom ? `<span class="date-badge"><i class="fa-regular fa-calendar"></i> ${fmtDate(deal.dateFrom)}</span>` : '';
+  const dateToBadge = deal.dateTo ? `<span class="date-badge">${fmtDate(deal.dateTo)}</span>` : '';
+  const whatsappBtn = deal.phone ? `<button type="button" class="btn btn-whatsapp btn-sm" onclick="shareWhatsApp(${jsArg(deal.phone)},${jsArg(personName)},${jsArg(deal.deviceName)},${jsArg(fmtMoney(rem))})" title="واتساب" aria-label="إرسال تذكير واتساب" style="width:38px;height:38px;padding:0;justify-content:center;flex:0;min-width:38px"><i class="fa-brands fa-whatsapp" style="font-size:15px"></i></button>` : '';
   const payBtn = done
-    ? `<button class="btn btn-sm" style="flex:1;justify-content:center;background:var(--green-l);border:1px solid var(--green-b)!important;color:var(--green);cursor:default" disabled><i class="fa-solid fa-circle-check" style="margin-left:4px"></i>المبلغ مكتمل</button>`
-    : `<button class="btn btn-pay btn-sm" onclick="openAddPayment('${pid}','${uid}')"><i class="fa-solid fa-plus" style="margin-left:4px"></i>دفعة جديدة</button>`;
+    ? `<button type="button" class="btn btn-sm" style="flex:1;justify-content:center;background:var(--green-l);border:1px solid var(--green-b)!important;color:var(--green);cursor:default" disabled><i class="fa-solid fa-circle-check"></i> المبلغ مكتمل</button>`
+    : `<button type="button" class="btn btn-pay btn-sm" onclick="openAddPayment('${pid}','${uid}')"><i class="fa-solid fa-plus"></i> دفعة جديدة</button>`;
 
   const archiveBtn = isFullyDone(deal) && !deal.archived
-    ? `<button class="btn btn-sm" style="width:100%;justify-content:center;background:var(--green-l);border:1px solid var(--green-b)!important;color:var(--green);gap:6px;" onclick="archiveDeal('${pid}','${uid}')"><i class="fa-solid fa-box-archive"></i> نقل إلى الأرشيف</button>`
+    ? `<button type="button" class="btn btn-ghost btn-sm" style="width:100%;justify-content:center;color:var(--green);border-color:var(--green-b)!important" onclick="archiveDeal('${pid}','${uid}')"><i class="fa-solid fa-box-archive"></i> نقل إلى الأرشيف</button>`
     : deal.archived
-    ? `<button class="btn btn-sm" style="width:100%;justify-content:center;background:var(--panel);border:1px solid var(--border)!important;color:var(--muted);gap:6px;" onclick="unarchiveDeal('${pid}','${uid}')"><i class="fa-solid fa-box-open"></i> استعادة من الأرشيف</button>`
+    ? `<button type="button" class="btn btn-ghost btn-sm" style="width:100%;justify-content:center;color:var(--muted)" onclick="unarchiveDeal('${pid}','${uid}')"><i class="fa-solid fa-box-open"></i> استعادة من الأرشيف</button>`
     : '';
 
   return `
 <div class="deal-card${isLate ? ' is-late' : done ? ' is-done' : ''}">
-  ${isLate ? `<div class="deal-late-bar"><i class="fa-solid fa-clock" style="margin-left:4px"></i>متأخر منذ <span class="num">${fmtNum(late)}</span> يوم — المتبقي: <span class="num money-mask" style="color:var(--red)">${fmtMoney(rem)}</span></div>` : ''}
+  ${isLate ? `<div class="deal-late-bar"><i class="fa-solid fa-clock"></i>متأخر منذ <span class="num">${fmtNum(late)}</span> يوم — المتبقي: <span class="num money-mask">${fmtMoney(rem)}</span></div>` : ''}
   <div class="deal-row" role="button" tabindex="0" aria-expanded="${isOpen}" onclick="toggleDeal('${escapeHTML(uid)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleDeal('${escapeHTML(uid)}')}">
-    <div class="deal-dot" style="background:${color}"></div>
     <div class="deal-info">
       <div class="deal-name">${escapeHTML(deal.deviceName || 'جهاز بدون اسم')}</div>
       ${(deal.tags||[]).length?`<div class="deal-tags">${deal.tags.map(tag=>`<span class="deal-tag">${escapeHTML(tag)}</span>`).join('')}</div>`:''}
@@ -1467,13 +1529,13 @@ function renderDealCard(deal, ci, personName, pid, pci) {
       <div class="deal-prog-wrap">
         <div class="deal-prog-track"><div class="deal-prog-fill" style="width:${pct.toFixed(1)}%;background:${pgColor}"></div></div>
         <div class="deal-prog-labels">
-          <span>مدفوع: <b class="money-mask" style="color:${pgColor};font-family:'Inter',sans-serif">${fmtMoney(paid)}</b> (<span class="num">${pct.toFixed(1)}</span>%)</span>
+          <span>مدفوع: <b class="money-mask" style="color:${pgColor};font-family:'IBM Plex Mono','Tajawal',monospace">${fmtMoney(paid)}</b> (<span class="num">${pct.toFixed(1)}</span>%)</span>
           <span>الإجمالي: <span class="num money-mask">${fmtMoney(total)}</span></span>
         </div>
       </div>
     </div>
     <div class="deal-right">
-      <button onclick="event.stopPropagation(); toggleDealFavorite('${escapeHTML(uid)}')" style="background:none;border:none;cursor:pointer;font-size:16px;padding:0;line-height:1" title="مفضلة" aria-label="تبديل المفضلة">${deal.favorite ? '<i class="fa-solid fa-star" style="color:#FFD700"></i>' : '<i class="fa-regular fa-star" style="color:var(--muted)"></i>'}</button>
+      <button type="button" onclick="event.stopPropagation(); toggleDealFavorite('${escapeHTML(uid)}')" style="background:none;border:none;cursor:pointer;font-size:15px;padding:0;line-height:1" title="مفضلة" aria-label="تبديل المفضلة">${deal.favorite ? '<i class="fa-solid fa-star" style="color:#f59e0b"></i>' : '<i class="fa-regular fa-star" style="color:var(--muted)"></i>'}</button>
       ${statusBadge}
       ${!done ? `<div class="deal-rem money-mask" style="color:${isLate ? 'var(--red)' : 'var(--amber)'}">${fmtMoney(rem)}</div>` : ''}
       ${sadaqaBadge}
@@ -1517,7 +1579,6 @@ function renderDealCard(deal, ci, personName, pid, pci) {
 window.viewDealImageById = id => { const deal = findDealById(id); if(deal && deal.image) { document.getElementById('fullDealImage').src = deal.image; openModal('modalImageView'); } };
 
 function renderPersonBlock(p, ci) {
-  const color = PALETTE[ci % PALETTE.length];
   const deals = p.deals || [];
   const activeDeals = deals.filter(d => !d.archived);
   const pTotal = activeDeals.reduce((sum, d) => sum + dTotal(d), 0);
@@ -1526,7 +1587,8 @@ function renderPersonBlock(p, ci) {
   const pPct   = pTotal > 0 ? Math.min(100, (pPaid / pTotal) * 100) : 0;
   const lateCount = activeDeals.filter(d => daysLate(d) > 0 && !isDone(d)).length;
   const allDone = activeDeals.length > 0 && pRem <= 0.01;
-  const barColor = lateCount > 0 ? 'var(--red)' : allDone ? 'var(--green)' : 'var(--blue)';
+  const barColor = lateCount > 0 ? 'var(--red)' : allDone ? 'var(--green)' : 'var(--primary)';
+  const avatarStateClass = lateCount > 0 ? ' is-late' : allDone ? ' is-done' : '';
   const isPersonOpen = openPersons.has(p.id);
   const dealsHtml = deals.length===0
     ? `<div class="person-empty-deals"><i class="fa-solid fa-file-circle-question"></i>لا توجد صفقات</div>`
@@ -1536,7 +1598,7 @@ function renderPersonBlock(p, ci) {
 <div class="person-block">
   <div class="person-head-clean" role="button" tabindex="0" aria-expanded="${isPersonOpen}" aria-controls="content_${escapeHTML(p.id)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();togglePerson('${escapeHTML(p.id)}')}" onclick="togglePerson('${escapeHTML(p.id)}')">
     <div class="person-head-main">
-      <div class="person-avatar-badge" style="background:linear-gradient(135deg, ${color}, var(--blue))">
+      <div class="person-avatar-badge${avatarStateClass}">
         ${escapeHTML((p.name||'?').charAt(0))}
       </div>
       <div class="person-info-col">
@@ -1545,26 +1607,23 @@ function renderPersonBlock(p, ci) {
           ${lateCount > 0 ? `<span class="person-late-tag"><i class="fa-solid fa-triangle-exclamation"></i> ${fmtNum(lateCount)} متأخرة</span>` : ''}
         </div>
         <div class="person-meta-line">
-          <span>${fmtNum(activeDeals.length)} صفقات</span>
           ${activeDeals.length > 0 ? `
-            <span aria-hidden="true">·</span>
-            <span>المتبقي: ${allDone ? `<strong class="is-rem-done">مكتمل</strong>` : `<strong class="money-mask ${lateCount > 0 ? 'is-rem-late' : ''}">${fmtMoney(pRem)}</strong>`}</span>
-            <span aria-hidden="true">·</span>
-            <span>السداد ${fmtPct(pPct)}</span>
-          ` : ''}
+            <span class="person-meta-group">المتبقي: ${allDone ? `<strong class="is-rem-done">مكتمل</strong>` : `<strong class="money-mask ${lateCount > 0 ? 'is-rem-late' : ''}">${fmtMoney(pRem)}</strong>`}</span>
+            <span class="person-meta-group">${fmtNum(activeDeals.length)} صفقات · ${fmtPct(pPct)}</span>
+          ` : `<span class="person-meta-group">لا توجد صفقات</span>`}
         </div>
         ${activeDeals.length > 0 ? `<div class="person-mini-track"><div class="person-mini-fill" style="width:${pPct.toFixed(1)}%;background:${barColor}"></div></div>` : ''}
       </div>
     </div>
     <div class="person-actions-bar">
-      <button type="button" class="person-act-btn" onclick="event.stopPropagation(); togglePersonFavorite('${escapeHTML(p.id)}')" title="مفضلة" aria-label="تبديل مفضلة الشخص">${p.favorite ? '<i class="fa-solid fa-star" style="color:#FFD700"></i>' : '<i class="fa-regular fa-star"></i>'}</button>
+      <button type="button" class="person-act-btn" onclick="event.stopPropagation(); togglePersonFavorite('${escapeHTML(p.id)}')" title="مفضلة" aria-label="تبديل مفضلة الشخص">${p.favorite ? '<i class="fa-solid fa-star" style="color:#f59e0b"></i>' : '<i class="fa-regular fa-star"></i>'}</button>
       <button type="button" class="person-act-btn" onclick="event.stopPropagation(); openEditPerson('${escapeHTML(p.id)}')" title="تعديل" aria-label="تعديل الشخص"><i class="fa-regular fa-pen-to-square"></i></button>
-      <button type="button" class="person-act-btn is-danger" onclick="event.stopPropagation(); deletePerson('${escapeHTML(p.id)}')" title="حذف" aria-label="حذف الشخص"><i class="fa-solid fa-trash"></i></button>
+      <button type="button" class="person-act-btn is-danger" onclick="event.stopPropagation(); deletePerson('${escapeHTML(p.id)}')" title="حذف" aria-label="حذف الشخص"><i class="fa-solid fa-trash-can"></i></button>
     </div>
   </div>
   <div class="person-deals-wrap" id="content_${escapeHTML(p.id)}" style="display:${isPersonOpen ? 'block' : 'none'}">
     <div class="deals-container">${dealsHtml}</div>
-    <button class="btn btn-ghost btn-sm" style="width:100%; margin-top:10px; height:40px; color:var(--blue); display:flex; justify-content:center; align-items:center; border:1px dashed var(--blue-b)!important; border-radius:10px; font-weight:bold;" onclick="openAddDeal('${escapeHTML(p.id)}')">
+    <button type="button" class="btn btn-ghost btn-sm person-add-deal-btn" onclick="openAddDeal('${escapeHTML(p.id)}')">
       <i class="fa-solid fa-plus"></i> إضافة صفقة جديدة
     </button>
   </div>
@@ -1573,19 +1632,23 @@ function renderPersonBlock(p, ci) {
 
 function updateAlertsBellBadge() {
   const badge = document.getElementById('notifBellCount');
-  if (!badge) return;
+  const menuBadge = document.getElementById('menuAlertsCount');
   const reminderDays = Number(appSettings.reminderDays) || 3;
   let count = 0;
   persons.forEach(p => (p.deals || []).forEach(d => {
     if (d.archived || isDone(d)) return;
     if (daysLate(d) > 0 || isDueWithinDays(d, reminderDays)) count++;
   }));
-  if (count > 0) {
-    badge.textContent = count > 99 ? '99+' : String(count);
-    badge.style.display = 'inline-flex';
-  } else {
-    badge.style.display = 'none';
-  }
+  const txt = count > 99 ? '99+' : String(count);
+  [badge, menuBadge].forEach(el => {
+    if (!el) return;
+    if (count > 0) {
+      el.textContent = txt;
+      el.style.display = 'inline-flex';
+    } else {
+      el.style.display = 'none';
+    }
+  });
 }
 
 function render() {
@@ -1610,23 +1673,38 @@ function render() {
     const lt  = persons.reduce((s,p)=>s+activeDealsForPerson(p).filter(d=>daysLate(d)>0).length,0);
     const dt  = persons.reduce((s,p)=>s+activeDealsForPerson(p).length,0);
     const totalPartner = persons.reduce((s,p)=>s+activeDealsForPerson(p).reduce((ds,d)=>ds+calcPartnerShare(d),0),0);
+    const pct = tot > 0 ? Math.min(100, Math.round((pd / tot) * 100)) : 0;
 
-    const chips = [
-      { label:'الأشخاص', value:fmtNum(persons.length), color:'var(--text)', money:false },
-      { label:'الصفقات', value:fmtNum(dt),             color:'var(--text)', money:false },
-      { label:'الإجمالي',value:fmtMoney(tot),          color:'var(--text)', money:true },
-      { label:'مدفوع',   value:fmtMoney(pd),           color:'var(--green)', money:true },
-      { label:'متبقي',   value:fmtMoney(rem),          color:'var(--amber)', money:true },
-    ];
-    if(lt>0) chips.push({ label:'متأخر', value:fmtNum(lt)+' صفقة', color:'var(--red)', money:false });
-    if(totalPartner>0) chips.push({ label:'أرباح الشركاء', value:fmtMoney(totalPartner), color:'var(--blue)', money:true });
-
-    statsContainer.innerHTML = chips.map(c=>`
-<div class="stat-chip${c.featured?' stat-chip-featured':''}">
-  <span class="stat-chip-label" style="color:${c.featured?'#fff':c.color}">${c.label}</span>
-  ${c.detail?`<span class="stat-chip-note">${c.detail}</span>`:''}
-  <span class="stat-chip-val${c.money ? ' money-mask' : ''}" style="color:${c.featured?'#fff':c.color}">${c.value}</span>
-</div>`).join('');
+    statsContainer.innerHTML = `
+<div class="stats-bento">
+  <div class="stats-bento-cols">
+    <div class="stats-bento-col">
+      <div class="stats-bento-lbl"><i class="fa-solid fa-wallet" aria-hidden="true"></i><span>الإجمالي</span></div>
+      <div class="stats-bento-val money-mask" style="color:var(--text)">${fmtMoney(tot)}</div>
+    </div>
+    <div class="stats-bento-col">
+      <div class="stats-bento-lbl"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>المحصّل</span></div>
+      <div class="stats-bento-val money-mask" style="color:var(--green)">${fmtMoney(pd)}</div>
+    </div>
+    <div class="stats-bento-col">
+      <div class="stats-bento-lbl"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i><span>المتبقي</span></div>
+      <div class="stats-bento-val money-mask" style="color:var(--amber)">${fmtMoney(rem)}</div>
+    </div>
+  </div>
+  <div class="stats-bento-prog" aria-hidden="true">
+    <div class="stats-bento-prog-fill" style="width:${pct}%"></div>
+  </div>
+  <div class="stats-bento-foot">
+    <div class="stats-bento-meta">
+      <span class="stats-bento-chip"><strong>${fmtNum(persons.length)}</strong> عملاء</span>
+      <span>·</span>
+      <span class="stats-bento-chip"><strong>${fmtNum(dt)}</strong> صفقات</span>
+      ${lt > 0 ? `<span>·</span><button type="button" class="stats-bento-link is-danger" onclick="setTab('late')"><i class="fa-solid fa-triangle-exclamation"></i> ${fmtNum(lt)} متأخرة</button>` : ''}
+      ${totalPartner > 0 ? `<span>·</span><button type="button" class="stats-bento-link is-info" onclick="openPartnersHub()"><i class="fa-solid fa-handshake"></i> الشركاء: <span class="money-mask">${fmtMoney(totalPartner)}</span></button>` : ''}
+    </div>
+    <span class="stats-bento-pct">التحصيل ${fmtNum(pct)}%</span>
+  </div>
+</div>`;
   } else {
     tabsBar.style.display = 'none'; statsBar.style.display= 'none'; sortBar.style.display = 'none';
   }
@@ -1640,8 +1718,27 @@ function render() {
   syncPrivacyMasks();
 }
 
-// ========== القائمة الجانبية ==========
-function toggleSidebar(){const sidebar=document.getElementById('sidebar');const overlay=document.getElementById('sidebarOverlay');if(sidebar.classList.contains('open')){closeSidebar();}else{sidebar.classList.add('open');overlay.classList.add('open');}}
+// ========== قائمة الهيدر والقائمة الجانبية ==========
+function toggleHeaderMoreMenu(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById('headerMoreMenu');
+  const btn = document.getElementById('btnHeaderMore');
+  if (!menu) return;
+  const willOpen = !menu.classList.contains('open');
+  menu.classList.toggle('open', willOpen);
+  if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+}
+function closeHeaderMoreMenu() {
+  const menu = document.getElementById('headerMoreMenu');
+  const btn = document.getElementById('btnHeaderMore');
+  if (menu) menu.classList.remove('open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('click', e => {
+  const wrap = document.querySelector('.header-menu-wrap');
+  if (wrap && !wrap.contains(e.target)) closeHeaderMoreMenu();
+});
+function toggleSidebar(){closeHeaderMoreMenu();const sidebar=document.getElementById('sidebar');const overlay=document.getElementById('sidebarOverlay');if(sidebar.classList.contains('open')){closeSidebar();}else{sidebar.classList.add('open');overlay.classList.add('open');}}
 function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebarOverlay').classList.remove('open');}
 function toggleSection(id){const el=document.getElementById(id);const arr=document.getElementById('arr-'+id);const isOpen=el.style.display!=='none';document.querySelectorAll('.sidebar-menu').forEach(menu=>{menu.style.display='none';});document.querySelectorAll('[id^="arr-"] i').forEach(icon=>{icon.style.transform='rotate(0deg)';});if(!isOpen){el.style.display='flex';if(arr){const icon=arr.querySelector('i');if(icon)icon.style.transform='rotate(90deg)';}}}
 function openSettings(){
@@ -1667,17 +1764,26 @@ function saveSettings(){
   window._syncSettings?.(appSettings);
   window._checkDueReminders?.();
 }
-function setDarkMode(enabled){
-  document.body.classList.toggle('dark-mode',enabled);
-  appSettings.darkMode=enabled;
+function syncThemeControls(enabled){
   const label=document.getElementById('darkModeLabel');
   if(label)label.textContent=enabled?'الوضع الفاتح':'الوضع الليلي';
   const icon=document.querySelector('#btnDarkMode .item-icon');
   if(icon)icon.innerHTML=enabled?'<i class="fa-solid fa-sun"></i>':'<i class="fa-solid fa-moon"></i>';
   const quick=document.getElementById('quickDark');
   if(quick)quick.innerHTML=enabled?'<i class="fa-solid fa-sun"></i>':'<i class="fa-solid fa-moon"></i>';
+  const hdrThemeIcon=document.querySelector('#btnHeaderTheme i');
+  if(hdrThemeIcon)hdrThemeIcon.className=enabled?'fa-solid fa-sun':'fa-solid fa-moon';
+  const hdrThemeLabel=document.getElementById('headerThemeLabel');
+  if(hdrThemeLabel)hdrThemeLabel.textContent=enabled?'الوضع الفاتح':'الوضع الليلي';
+  const metaTheme=document.querySelector('meta[name="theme-color"]');
+  if(metaTheme)metaTheme.setAttribute('content',enabled?'#09090b':'#ffffff');
   const setting=document.getElementById('settingsDarkMode');
   if(setting)setting.checked=enabled;
+}
+function setDarkMode(enabled){
+  document.body.classList.toggle('dark-mode',enabled);
+  appSettings.darkMode=enabled;
+  syncThemeControls(enabled);
   try{localStorage.setItem('installmentSettings',JSON.stringify(appSettings));}
   catch(error){console.error('تعذر حفظ تفضيل المظهر:',error);showToast('تعذر حفظ تفضيل المظهر','error');}
   window._syncSettings?.(appSettings);
@@ -1948,7 +2054,7 @@ function importData(){
         showConfirm('استبدال بيانات الحساب؟',`سيتم استبدال بياناتك الحالية بـ ${imported.length} شخص. نزّل نسخة احتياطية قبل المتابعة.`,()=>{
           persons=imported;recordActivity('استيراد بيانات',`${imported.length} شخص`);render();window._syncData?.();
           showToast('تم استيراد البيانات والتحقق منها','success');
-        });
+        },'استبدال');
       }catch(error){console.error('فشل استيراد البيانات:',error);showToast(`تعذر الاستيراد: ${escapeHTML(error.message||'الملف غير صالح')}`,'error',5000);}
     };
     reader.readAsText(file);
@@ -2352,24 +2458,19 @@ window._applySettings=settings=>{
   catch(error){console.error('تعذر حفظ الإعدادات المتزامنة:',error);}
   const enabled=appSettings.darkMode===true;
   document.body.classList.toggle('dark-mode',enabled);
-  const label=document.getElementById('darkModeLabel');
-  if(label)label.textContent=enabled?'الوضع الفاتح':'الوضع الليلي';
-  const icon=document.querySelector('#btnDarkMode .item-icon');
-  if(icon)icon.innerHTML=enabled?'<i class="fa-solid fa-sun"></i>':'<i class="fa-solid fa-moon"></i>';
-  const quick=document.getElementById('quickDark');
-  if(quick)quick.innerHTML=enabled?'<i class="fa-solid fa-sun"></i>':'<i class="fa-solid fa-moon"></i>';
-  const setting=document.getElementById('settingsDarkMode');
-  if(setting)setting.checked=enabled;
+  syncThemeControls(enabled);
   applyPrivacyUI(appSettings.privacyMode===true);
   render();
 };
 document.body.classList.toggle('dark-mode',appSettings.darkMode===true);
+syncThemeControls(appSettings.darkMode===true);
 applyPrivacyUI(appSettings.privacyMode===true);
 document.addEventListener('keydown',event=>{
   const modal=[...document.querySelectorAll('.modal-overlay.open')].at(-1);
   if(event.key==='Escape'){
     if(modal)closeModal(modal.id);
     closeSidebar();
+    closeHeaderMoreMenu();
   }else if(event.key==='Tab'&&modal){
     const focusable=[...modal.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(el=>el.offsetParent!==null);
     if(!focusable.length)return;
