@@ -697,9 +697,6 @@ function previewDeal() {
   updatePreviewElement('pv_cost',fmtMoney(priceAll),'#1a1a1a');
   updatePreviewElement('pv_total',fmtMoney(total),'#1a1a1a');
   updatePreviewElement('pv_profit',fmtMoney(netYourProfit),'#059669');
-  updatePreviewElement('pv_owner_capital',fmtMoney(ownerCapital),'#1E3A5F');
-  updatePreviewElement('pv_owner_profit',fmtMoney(netYourProfit),'#059669');
-  updatePreviewElement('pv_owner_total',fmtMoney(ownerCapital+netYourProfit),'#1E3A5F');
   updatePreviewElement('pv_monthly',`<b style="color:#1a1a1a">${fmtMoney(installment)}</b> <small>(قسط)</small>`,null,'html');
   updatePreviewElement('pv_roi',fmtPct(roi),'#1a1a1a');
   updatePreviewElement('pv_pct',fmtMoney(monthlyProfit),'#1a1a1a');
