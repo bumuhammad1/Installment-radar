@@ -195,21 +195,31 @@ function monthsBetween(from, to) {
 }
 
 // ========== دوال العرض ==========
-function showToast(msg, type = 'success', duration = 3000, customEmoji = null) {
+function showToast(msg, type = 'success', duration = 3000, customIcon = null) {
   const container = document.getElementById('toastContainer');
   if (!container) return;
   const icons = {
-    success: { icon: 'fa-solid fa-circle-check', emoji: '<i class="fa-solid fa-circle-check"></i>' },
-    error:   { icon: 'fa-solid fa-circle-xmark', emoji: '<i class="fa-solid fa-circle-xmark"></i>' },
-    info:    { icon: 'fa-solid fa-circle-info',  emoji: '<i class="fa-solid fa-circle-info"></i>' },
+    success: 'fa-solid fa-circle-check',
+    error:   'fa-solid fa-circle-xmark',
+    info:    'fa-solid fa-circle-info',
+    warning: 'fa-solid fa-triangle-exclamation',
   };
-  const { icon, emoji } = icons[type] || icons.info;
-  const finalEmoji = customEmoji || emoji;
+  const safeType = icons[type] ? type : 'info';
+  const iconHtml = customIcon && String(customIcon).includes('<i ')
+    ? customIcon
+    : `<i class="${icons[safeType]}"></i>`;
   const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
-  el.innerHTML = `<div class="toast-top-row"><span class="toast-icon"><i class="${icon}"></i></span><span class="toast-text">${msg}</span><button class="toast-close-btn"><i class="fa-solid fa-xmark"></i></button></div><div class="toast-emoji">${finalEmoji}</div>`;
+  el.className = `toast toast-${safeType}`;
+  el.innerHTML = `<div class="toast-top-row"><span class="toast-icon">${iconHtml}</span><span class="toast-text">${msg}</span><button class="toast-close-btn" aria-label="إغلاق الإشعار"><i class="fa-solid fa-xmark"></i></button></div><div class="toast-progress"></div>`;
   container.appendChild(el);
-  requestAnimationFrame(() => el.classList.add('show'));
+  const progress = el.querySelector('.toast-progress');
+  requestAnimationFrame(() => {
+    el.classList.add('show');
+    if (progress) {
+      progress.style.transition = `transform ${duration}ms linear`;
+      progress.style.transform = 'scaleX(0)';
+    }
+  });
   const remove = () => { el.classList.remove('show'); setTimeout(() => el.remove(), 250); };
   const timer = setTimeout(remove, duration);
   el.querySelector('.toast-close-btn').onclick = () => { clearTimeout(timer); remove(); };
@@ -322,8 +332,8 @@ function savePersonModal() {
 function deletePerson(pid) { const p = persons.find(x=>x.id===pid); if(!p)return; showConfirm(`حذف "${p.name}" وجميع صفقاته؟`, `سيتم حذف ${p.deals.length} صفقة نهائياً`, () => { recordActivity('حذف شخص وصفقاته',p.name); persons = persons.filter(x=>x.id!==pid); showToast('تم حذف الشخص وصفقاته', 'error', 3000, '<i class="fa-solid fa-user-slash"></i>'); render(); }); }
 function deleteDeal(pid, did) { const p = persons.find(x => x.id === pid); const deal = p?.deals?.find(x => x.id === did); if(!deal)return; const name = deal.deviceName || 'بدون اسم'; showConfirm(`حذف صفقة "${name}"؟`, `سيتم حذف الصفقة وكل دفعاتها نهائياً`, () => { recordActivity('حذف صفقة',`${p.name} · ${name}`); p.deals = p.deals.filter(x => x.id !== did); showToast('تم حذف الصفقة', 'error', 3000, '<i class="fa-solid fa-file-circle-xmark"></i>'); render(); }); }
 
-function archiveDeal(pid, did) { const p = persons.find(x => x.id === pid); const deal = p?.deals?.find(x => x.id === did); if(!deal) return; deal.archived = true; recordActivity('أرشفة صفقة',`${p.name} · ${deal.deviceName||'بدون اسم'}`); showToast('تمت أرشفة الصفقة 📁', 'success', 3000, '<i class="fa-solid fa-box-archive"></i>'); render(); }
-function unarchiveDeal(pid, did) { const p = persons.find(x => x.id === pid); const deal = p?.deals?.find(x => x.id === did); if(!deal) return; deal.archived = false; recordActivity('استعادة صفقة',`${p.name} · ${deal.deviceName||'بدون اسم'}`); showToast('تمت استعادة الصفقة ✅', 'success', 3000, '<i class="fa-solid fa-box-open"></i>'); render(); }
+function archiveDeal(pid, did) { const p = persons.find(x => x.id === pid); const deal = p?.deals?.find(x => x.id === did); if(!deal) return; deal.archived = true; recordActivity('أرشفة صفقة',`${p.name} · ${deal.deviceName||'بدون اسم'}`); showToast('تمت أرشفة الصفقة', 'success', 3000, '<i class="fa-solid fa-box-archive"></i>'); render(); }
+function unarchiveDeal(pid, did) { const p = persons.find(x => x.id === pid); const deal = p?.deals?.find(x => x.id === did); if(!deal) return; deal.archived = false; recordActivity('استعادة صفقة',`${p.name} · ${deal.deviceName||'بدون اسم'}`); showToast('تمت استعادة الصفقة', 'success', 3000, '<i class="fa-solid fa-box-open"></i>'); render(); }
 function unarchiveDealFromModal(pid, did) { unarchiveDeal(pid, did); openArchive(); }
 
 function openArchive() {
@@ -353,24 +363,75 @@ function togglePerson(pid) {
 }
 
 // ========== إدارة الصفقات ==========
+function refreshPartnerNameSuggestions() {
+  const list = document.getElementById('partnerNameSuggestions');
+  if(!list) return;
+  const names = [...new Set(persons.flatMap(person => (person.deals || []).flatMap(deal => normalizePartners(deal).map(partner => partner.name).filter(Boolean))))]
+    .sort((a, b) => a.localeCompare(b, 'ar'));
+  list.innerHTML = names.map(name => `<option value="${escapeHTML(name)}"></option>`).join('');
+}
+
+function syncDurationPresetUI() {
+  const months = Number(document.getElementById('d_months')?.value || 0);
+  document.querySelectorAll('#modalDeal .preset-chip').forEach(btn => {
+    btn.classList.toggle('active', Number(btn.dataset.months) === months);
+  });
+}
+
+window.setDealDurationPreset = function(months) {
+  const el = document.getElementById('d_months');
+  if(!el) return;
+  el.value = String(months);
+  autoSetEndDate();
+  syncDurationPresetUI();
+  previewDeal();
+};
+
+window.setDealStartToday = function() {
+  setDateSelects('d_from', new Date());
+  autoSetEndDate();
+  previewDeal();
+};
+
+window.fillRemainingPartnerCapital = function(button) {
+  const row = button.closest('[data-partner-row]');
+  if(!row) return;
+  const paidInput = row.querySelector('.partner-paid');
+  if(!paidInput) return;
+  const cnt = Math.max(1, Number(document.getElementById('d_count')?.value || 1));
+  const priceAll = Number(document.getElementById('d_price')?.value || 0) * cnt;
+  const otherPaid = [...document.querySelectorAll('#partnerRows [data-partner-row]')]
+    .filter(item => item !== row)
+    .reduce((sum, item) => sum + Number(item.querySelector('.partner-paid')?.value || 0), 0);
+  const remaining = Math.max(0, round2(priceAll - otherPaid));
+  paidInput.value = remaining > 0 ? remaining.toFixed(2) : '0';
+  previewDeal();
+};
+
 function partnerRowTemplate(partner = {}, index = 0) {
   const type = partner.type || 'capital';
   const value = Number(partner.value || 0);
   const paid = Number(partner.paid || 0);
   return `
-    <div class="partner-row" data-partner-row style="border-top:1px solid var(--amber-b);padding:10px 0">
-      <div class="field">
-        <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-user" style="margin-left:4px"></i>اسم الشريك ${index + 1}</span></div>
-        <input class="inp partner-name" placeholder="اسم الشريك..." value="${escapeHTML(partner.name || '')}"/>
+    <div class="partner-form-card" data-partner-row>
+      <div class="partner-form-card-head">
+        <span class="partner-num-badge"><i class="fa-solid fa-user-tie"></i><span class="partner-row-title">شريك ${index + 1}</span></span>
+        <button type="button" class="partner-del-btn" onclick="removePartnerRow(this)">
+          <i class="fa-solid fa-trash"></i> حذف
+        </button>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div class="field">
+        <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-user"></i>اسم الشريك</span></div>
+        <input class="inp partner-name" list="partnerNameSuggestions" placeholder="اكتب اسم الشريك أو اختر من القائمة..." value="${escapeHTML(partner.name || '')}"/>
+      </div>
+      <div class="field-row">
         <div class="field">
-          <div class="field-lbl-row"><span class="field-lbl">نوع الحصة</span></div>
+          <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-sliders"></i>نوع الحصة</span></div>
           <select class="inp partner-type" onchange="togglePartnerRowValue(this); previewDeal()" style="appearance:menulist">
-            <option value="capital" ${type === 'capital' ? 'selected' : ''}>💹 حسب رأس المال</option>
-            <option value="percent" ${type === 'percent' ? 'selected' : ''}>📊 نسبة ربح يدوية</option>
-            <option value="amount" ${type === 'amount' ? 'selected' : ''}>💰 مبلغ ربح ثابت</option>
-            <option value="half" ${type === 'half' ? 'selected' : ''}>🤝 نصف الربح</option>
+            <option value="capital" ${type === 'capital' ? 'selected' : ''}>حسب رأس المال</option>
+            <option value="percent" ${type === 'percent' ? 'selected' : ''}>نسبة ربح يدوية</option>
+            <option value="amount" ${type === 'amount' ? 'selected' : ''}>مبلغ ربح ثابت</option>
+            <option value="half" ${type === 'half' ? 'selected' : ''}>نصف الربح</option>
           </select>
         </div>
         <div class="field partner-value-field" ${type === 'half' || type === 'capital' ? 'style="display:none"' : ''}>
@@ -379,13 +440,13 @@ function partnerRowTemplate(partner = {}, index = 0) {
         </div>
       </div>
       <div class="field">
-        <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-money-bill-wave" style="margin-left:4px"></i>مساهمة الشريك في رأس المال (ر.ق)</span></div>
+        <div class="field-lbl-row">
+          <span class="field-lbl"><i class="fa-solid fa-money-bill-wave"></i>مساهمة الشريك في رأس المال (ر.ق)</span>
+          <button type="button" class="partner-fill-btn" onclick="fillRemainingPartnerCapital(this)">تعبئة المتبقي</button>
+        </div>
         <input class="inp partner-paid" type="number" min="0" step="0.01" value="${paid}" oninput="previewDeal()"/>
       </div>
-      <div class="partner-capital-preview" style="font-size:11px;color:#1E3A5F;margin:-4px 0 8px"></div>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="removePartnerRow(this)" style="color:#DC2626;min-height:34px">
-        <i class="fa-solid fa-trash" style="margin-left:4px"></i> حذف الشريك
-      </button>
+      <div class="partner-capital-preview"></div>
     </div>`;
 }
 
@@ -409,8 +470,8 @@ window.addPartnerRow = function(partner) {
 window.removePartnerRow = function(button) {
   button.closest('[data-partner-row]').remove();
   [...document.querySelectorAll('#partnerRows [data-partner-row]')].forEach((row, index) => {
-    const label = row.querySelector('.field-lbl');
-    if(label) label.innerHTML = `<i class="fa-solid fa-user" style="margin-left:4px"></i>اسم الشريك ${index + 1}`;
+    const title = row.querySelector('.partner-row-title');
+    if(title) title.textContent = `شريك ${index + 1}`;
   });
   previewDeal();
 };
@@ -430,6 +491,9 @@ window.togglePartnerRowValue = function(select) {
 function openAddDeal(pid) {
   ctx = { mode:'add', pid };
   document.getElementById('dealModalTitle').textContent = 'إضافة صفقة جديدة';
+  const icon = document.getElementById('dealModalIcon');
+  if(icon) icon.className = 'fa-solid fa-file-signature';
+  refreshPartnerNameSuggestions();
   ['d_name','d_phone','d_notes','d_tags'].forEach(id=>document.getElementById(id).value='');
   ['d_price','d_profit'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('d_count').value=1; document.getElementById('d_months').value=1;
@@ -438,7 +502,11 @@ function openAddDeal(pid) {
   document.getElementById('d_img_preview').style.display='none'; document.getElementById('d_img_section').style.display='none'; document.getElementById('d_img_size_warn').style.display='none';
   document.getElementById('d_hasPartner').checked=false; document.getElementById('partnerFields').style.display='none';
   document.getElementById('partnerRows').innerHTML='';
-  document.getElementById('partnerSharePreview').textContent='';
+  document.getElementById('partnerSharePreview').innerHTML='';
+  const allocBar = document.getElementById('partnerAllocBar');
+  if(allocBar) { allocBar.style.display='none'; allocBar.innerHTML=''; }
+  const collapse = document.getElementById('dealAttachmentsCollapse');
+  if(collapse) collapse.open = false;
   ctx.currentImage=null;
   const today=new Date(); setDateSelects('d_from',today); const end=new Date(today); end.setMonth(end.getMonth()+1); setDateSelects('d_to',end);
   previewDeal(); openModal('modalDeal');
@@ -448,12 +516,17 @@ function openEditDeal(pid, did) {
   const p=persons.find(x=>x.id===pid); const d=p.deals.find(x=>x.id===did);
   ctx={ mode:'edit', pid, did };
   document.getElementById('dealModalTitle').textContent='تعديل الصفقة';
+  const icon = document.getElementById('dealModalIcon');
+  if(icon) icon.className = 'fa-solid fa-pen-to-square';
+  refreshPartnerNameSuggestions();
   document.getElementById('d_name').value=d.deviceName||''; document.getElementById('d_count').value=d.deviceCount||1;
   document.getElementById('d_price').value=d.devicePrice||''; document.getElementById('d_profit').value=d.profit||'';
   document.getElementById('d_months').value=d.months||monthsBetween(d.dateFrom,d.dateTo)||1;
   document.getElementById('d_check_amount').value=d.checkAmount||''; document.getElementById('d_status').value=d.status||'active'; document.getElementById('d_notes').value=d.notes||'';
   ctx.currentImage=d.image||null; document.getElementById('d_img_section').style.display=d.image?'block':'none'; document.getElementById('d_img_preview').style.display='none';
   document.getElementById('d_phone').value=d.phone||''; document.getElementById('d_tags').value=(d.tags||[]).join('، '); document.getElementById('d_img_size_warn').style.display='none'; document.getElementById('d_image').value='';
+  const collapse = document.getElementById('dealAttachmentsCollapse');
+  if(collapse) collapse.open = Boolean(d.notes || (d.tags && d.tags.length) || d.image);
   const savedPartners=normalizePartners(d);
   const hasSavedPartners=d.hasPartner||savedPartners.length>0;
   document.getElementById('d_hasPartner').checked=hasSavedPartners; document.getElementById('partnerFields').style.display=hasSavedPartners?'block':'none';
@@ -692,27 +765,70 @@ function previewDeal() {
       ? `نسبة المشاركة: ${fmtPct(capitalShare)} · الربح المتوقع: ${fmtMoney(share)}`
       : `مساهمة: ${fmtMoney(partner.paid)}${rate === null ? '' : ` · نسبة الربح: ${fmtPct(rate)}`} · الربح المتوقع: ${fmtMoney(share)}`;
   });
+  syncDurationPresetUI();
   const dPriceAll=document.getElementById('d_price_all'); const dProfitAll=document.getElementById('d_profit_all'); const dCheckAmt=document.getElementById('d_check_amount');
   if(dPriceAll)dPriceAll.value=priceAll.toFixed(2); if(dProfitAll)dProfitAll.value=profitAll.toFixed(2); if(dCheckAmt)dCheckAmt.value=total.toFixed(2);
-  updatePreviewElement('pv_cost',fmtMoney(priceAll),'#1a1a1a');
-  updatePreviewElement('pv_total',fmtMoney(total),'#1a1a1a');
-  updatePreviewElement('pv_profit',fmtMoney(netYourProfit),'#059669');
-  updatePreviewElement('pv_monthly',`<b style="color:#1a1a1a">${fmtMoney(installment)}</b> <small>(قسط)</small>`,null,'html');
-  updatePreviewElement('pv_roi',fmtPct(roi),'#1a1a1a');
-  updatePreviewElement('pv_pct',fmtMoney(monthlyProfit),'#1a1a1a');
-  updatePreviewElement('pv_expire',to?fmtDate(to):'—','#1a1a1a');
-  updatePreviewElement('pv_sadaqa',fmtMoney(sadaqa),'#059669');
+  updatePreviewElement('pv_cost',fmtMoney(priceAll),'var(--text)');
+  updatePreviewElement('pv_total',fmtMoney(total),'var(--text)');
+  updatePreviewElement('pv_profit',fmtMoney(netYourProfit),'var(--green)');
+  updatePreviewElement('pv_monthly',`${fmtMoney(installment)} <small style="font-size:10px;color:var(--muted);font-family:'Tajawal',sans-serif">/ شهر</small>`,null,'html');
+  updatePreviewElement('pv_roi',fmtPct(roi),'var(--text)');
+  updatePreviewElement('pv_pct',fmtMoney(monthlyProfit),'var(--text)');
+  updatePreviewElement('pv_expire',to?fmtDate(to):'—','var(--text)');
+  updatePreviewElement('pv_sadaqa',fmtMoney(sadaqa),'var(--green)');
   updatePreviewElement('pv_sadaqa_status',sadaqaStatus);
   const pvPartner=document.getElementById('pv_partner'); const pvPartnerVal=document.getElementById('pv_partner_val');
   if(pvPartner&&pvPartnerVal){if(hasPartner&&(partnerShare>0||partnersPaid>0)){pvPartner.style.display='flex';pvPartnerVal.textContent=fmtMoney(partnersEntitled);}else{pvPartner.style.display='none';}}
+  const allocBar = document.getElementById('partnerAllocBar');
+  if(allocBar) {
+    if(hasPartner && partnerRows.length && priceAll > 0) {
+      const segColors = ['#174ea6','#3b82f6','#6366f1','#0284c7','#0ea5e9'];
+      const partnerSegs = partnerRows.map((partner, idx) => {
+        const pct = Math.max(0, Math.min(100, partner.paid / priceAll * 100));
+        return { name: partner.name || `شريك ${idx + 1}`, pct, color: segColors[idx % segColors.length] };
+      });
+      const ownerPct = Math.max(0, ownerCapital / priceAll * 100);
+      allocBar.style.display = 'block';
+      allocBar.innerHTML = `
+        <div class="partner-alloc-head">
+          <span><i class="fa-solid fa-chart-bar" style="margin-left:4px;color:var(--blue)"></i>توزيع رأس المال (${fmtMoney(priceAll)})</span>
+          <span>المتبقي لك: ${fmtPct(ownerPct)}</span>
+        </div>
+        <div class="partner-alloc-bar">
+          ${partnerSegs.map(seg => `<div class="partner-alloc-seg" style="width:${seg.pct.toFixed(2)}%;background:${seg.color}"></div>`).join('')}
+          ${ownerPct > 0 ? `<div class="partner-alloc-seg" style="width:${ownerPct.toFixed(2)}%;background:var(--green)"></div>` : ''}
+        </div>
+        <div class="partner-alloc-legend">
+          ${partnerSegs.map(seg => `<span class="partner-legend-item"><span class="partner-legend-dot" style="background:${seg.color}"></span>${escapeHTML(seg.name)} (${fmtPct(seg.pct)})</span>`).join('')}
+          <span class="partner-legend-item" style="color:var(--green)"><span class="partner-legend-dot" style="background:var(--green)"></span>مبلغي (${fmtPct(ownerPct)})</span>
+        </div>`;
+    } else {
+      allocBar.style.display = 'none';
+      allocBar.innerHTML = '';
+    }
+  }
   const partnerPreview=document.getElementById('partnerSharePreview');
   if(partnerPreview){
     if(hasPartner && partnerRows.length){
       const warnings=[];
       if(partnerRows.some(partner=>partner.type==='capital')&&partnersPaid>priceAll+0.01)warnings.push('مجموع مساهماتهم يتجاوز رأس مال الصفقة');
       if(requestedPartnerShare>profitAll+0.01)warnings.push('مجموع حصص الربح يتجاوز ربح الصفقة');
-      partnerPreview.textContent=`💼 رأس مال الشركاء: ${fmtMoney(partnersPaid)} | مساهمتك المقدرة: ${fmtMoney(ownerCapital)} | أرباحهم: ${fmtMoney(partnerShare)} | ربحك: ${fmtMoney(netYourProfit)} | الصدقة: ${fmtMoney(sadaqa)}${warnings.length?` ⚠ ${warnings.join(' · ')}`:''}`;
-    }else{partnerPreview.textContent='';}
+      const ownerPct = priceAll > 0 ? (ownerCapital / priceAll) * 100 : 0;
+      partnerPreview.innerHTML=`
+        <div class="partner-summary-cards">
+          <div class="partner-summary-box">
+            <div class="partner-summary-box-title"><i class="fa-solid fa-users"></i>الشركاء (${partnerRows.length})</div>
+            <div class="partner-summary-box-line">رأس المال: <strong>${fmtMoney(partnersPaid)}</strong></div>
+            <div class="partner-summary-box-line">أرباحهم: <strong>${fmtMoney(partnerShare)}</strong></div>
+          </div>
+          <div class="partner-summary-box is-owner">
+            <div class="partner-summary-box-title"><i class="fa-solid fa-wallet"></i>مبلغي (${fmtPct(ownerPct)})</div>
+            <div class="partner-summary-box-line">مساهمتي: <strong>${fmtMoney(ownerCapital)}</strong></div>
+            <div class="partner-summary-box-line">ربحي: <strong>${fmtMoney(netYourProfit)}</strong> · الإجمالي: <strong>${fmtMoney(ownerCapital + netYourProfit)}</strong></div>
+          </div>
+        </div>
+        ${warnings.length ? `<div class="partner-summary-warn"><i class="fa-solid fa-triangle-exclamation"></i><span>${escapeHTML(warnings.join(' · '))}</span></div>` : ''}`;
+    }else{partnerPreview.innerHTML='';}
   }
   const fromPrev=document.getElementById('d_from_preview'); const toPrev=document.getElementById('d_to_preview');
   if(fromPrev)fromPrev.textContent=from?fmtDate(from):''; if(toPrev)toPrev.textContent=to?fmtDate(to):'';
@@ -903,7 +1019,7 @@ function renderDealCard(deal, ci, personName, pid, pci) {
   const sadaqaRemaining = calcSadaqaRemaining(deal);
   const sadaqaStatus = sadaqaRemaining <= 0 ? 'مدفوعة بالكامل' : sadaqaPaid > 0 ? 'مدفوعة جزئيًا' : 'غير مدفوعة';
   const sadaqaStatusColor = sadaqaRemaining <= 0 ? '#059669' : sadaqaPaid > 0 ? '#D97706' : '#DC2626';
-  const sadaqaBadge = sadaqa > 0 ? `<span class="status-badge" style="background:${sadaqaStatusColor}15;color:${sadaqaStatusColor};border:1px solid ${sadaqaStatusColor}40">🤲 ${sadaqaStatus}</span>` : '';
+  const sadaqaBadge = sadaqa > 0 ? `<span class="status-badge" style="background:${sadaqaStatusColor}15;color:${sadaqaStatusColor};border:1px solid ${sadaqaStatusColor}40"><i class="fa-solid fa-hand-holding-heart"></i> ${sadaqaStatus}</span>` : '';
   const charityHtml = sadaqa > 0 ? `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:rgba(5,150,105,0.06);border:1px solid rgba(5,150,105,0.18);border-radius:10px;padding:10px;margin-bottom:10px">
       <div>
@@ -915,17 +1031,17 @@ function renderDealCard(deal, ci, personName, pid, pci) {
     </div>` : '';
 
   const pendingBadge = !done && deal.status === 'pending'
-    ? `<span class="status-badge sb-pending">◷ انتظار شيك</span>`
+    ? `<span class="status-badge sb-pending"><i class="fa-solid fa-money-check-dollar"></i> انتظار شيك</span>`
     : '';
   const statusBadge = done
-    ? `<span class="status-badge sb-done">✓ مكتمل</span>`
+    ? `<span class="status-badge sb-done"><i class="fa-solid fa-circle-check"></i> مكتمل</span>`
     : isLate
-    ? `<span class="status-badge sb-late">⚠ متأخر ${fmtNum(late)} يوم</span>${pendingBadge}`
+    ? `<span class="status-badge sb-late"><i class="fa-solid fa-triangle-exclamation"></i> متأخر ${fmtNum(late)} يوم</span>${pendingBadge}`
     : deal.status === 'pending'
     ? pendingBadge
     : deal.status === 'closed'
-    ? `<span class="status-badge sb-done">✔ مغلقة</span>`
-    : `<span class="status-badge sb-active">نشط</span>`;
+    ? `<span class="status-badge sb-done"><i class="fa-solid fa-check-double"></i> مغلقة</span>`
+    : `<span class="status-badge sb-active"><i class="fa-solid fa-circle-dot"></i> نشط</span>`;
 
   const pmtsHtml = (deal.payments||[]).length === 0
     ? `<div class="no-pmts">لا توجد دفعات مسجلة بعد</div>`
@@ -959,6 +1075,9 @@ function renderDealCard(deal, ci, personName, pid, pci) {
   const partnerRowsHtml = partnerShareDetails.map(({partner, share: partnerShareForPartner}) => {
     const partnerEntitlement = partner.paid + partnerShareForPartner;
     const capitalPercent = priceAll > 0 ? partner.paid / priceAll * 100 : 0;
+    const profitPercent = profitAll > 0 ? partnerShareForPartner / profitAll * 100 : 0;
+    const barPercent = Math.max(0, Math.min(100, partner.type === 'capital' ? capitalPercent : profitPercent));
+    const partnerInitial = escapeHTML((partner.name || 'ش').trim().charAt(0) || 'ش');
     const partnerDescription = partner.type === 'half'
       ? 'نصف الربح'
       : partner.type === 'amount'
@@ -967,40 +1086,49 @@ function renderDealCard(deal, ci, personName, pid, pci) {
       ? `حسب رأس المال · ${fmtPct(capitalPercent)}`
       : `نسبة ربح ${fmtPct(partner.value)}`;
     return `
-      <div style="background:rgba(255,255,255,0.55);border:1px solid rgba(30,58,95,0.15);border-radius:10px;padding:10px;margin-bottom:8px">
-        <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px">
-          <strong style="color:#1E3A5F">${escapeHTML(partner.name || 'شريك')}</strong>
-          <span style="font-size:10px;color:#5c3d2e">${partnerDescription}</span>
+      <div class="partner-detail-card">
+        <div class="partner-detail-top">
+          <div class="partner-detail-identity">
+            <span class="partner-mini-avatar">${partnerInitial}</span>
+            <strong class="partner-detail-name">${escapeHTML(partner.name || 'شريك')}</strong>
+          </div>
+          <span class="partner-rule-pill">${partnerDescription}</span>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center">
-          <div><div style="font-size:9px;color:#64748B">مساهمته</div><strong style="color:#1E3A5F">${fmtMoney(partner.paid)}</strong></div>
-          <div><div style="font-size:9px;color:#64748B">نصيبه من الربح</div><strong style="color:#1E3A5F">${fmtMoney(partnerShareForPartner)}</strong></div>
-          <div><div style="font-size:9px;color:#64748B">رأس المال + الربح</div><strong style="color:#1E3A5F">${fmtMoney(partnerEntitlement)}</strong></div>
+        <div class="partner-share-track"><div class="partner-share-fill" style="width:${barPercent.toFixed(1)}%"></div></div>
+        <div class="partner-metrics-grid">
+          <div class="partner-metric-cell"><span>مساهمته</span><strong>${fmtMoney(partner.paid)}</strong></div>
+          <div class="partner-metric-cell"><span>نصيبه من الربح</span><strong>${fmtMoney(partnerShareForPartner)}</strong></div>
+          <div class="partner-metric-cell"><span>رأس المال + الربح</span><strong>${fmtMoney(partnerEntitlement)}</strong></div>
         </div>
       </div>`;
   }).join('');
 
   const ownerCapitalPercent = priceAll > 0 ? (ownerCapital / priceAll) * 100 : 0;
+  const ownerBarPercent = Math.max(0, Math.min(100, ownerCapitalPercent));
   const ownerCardHtml = `
-      <div style="background:var(--green-l);border:1px solid var(--green-b);border-radius:10px;padding:10px">
-        <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px">
-          <strong style="color:var(--green)">مبلغي</strong>
-          <span style="font-size:10px;color:var(--sub)">المتبقي بعد الشركاء · ${fmtPct(ownerCapitalPercent)}</span>
+      <div class="partner-detail-card is-owner">
+        <div class="partner-detail-top">
+          <div class="partner-detail-identity">
+            <span class="partner-mini-avatar"><i class="fa-solid fa-wallet"></i></span>
+            <strong class="partner-detail-name">مبلغي</strong>
+          </div>
+          <span class="partner-rule-pill" style="color:var(--green);border-color:var(--green-b)">المتبقي بعد الشركاء · ${fmtPct(ownerCapitalPercent)}</span>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center">
-          <div><div style="font-size:9px;color:var(--muted)">مساهمتي</div><strong style="color:var(--green)">${fmtMoney(ownerCapital)}</strong></div>
-          <div><div style="font-size:9px;color:var(--muted)">نصيبي من الربح</div><strong style="color:var(--green)">${fmtMoney(netProfit)}</strong></div>
-          <div><div style="font-size:9px;color:var(--muted)">رأس المال + الربح</div><strong style="color:var(--green)">${fmtMoney(yourExpectedReceivable)}</strong></div>
+        <div class="partner-share-track"><div class="partner-share-fill" style="width:${ownerBarPercent.toFixed(1)}%"></div></div>
+        <div class="partner-metrics-grid">
+          <div class="partner-metric-cell"><span>مساهمتي</span><strong>${fmtMoney(ownerCapital)}</strong></div>
+          <div class="partner-metric-cell"><span>نصيبي من الربح</span><strong>${fmtMoney(netProfit)}</strong></div>
+          <div class="partner-metric-cell"><span>رأس المال + الربح</span><strong>${fmtMoney(yourExpectedReceivable)}</strong></div>
         </div>
       </div>`;
 
   const partnerHtml = hasPartners && partners.length ? `
 <div style="margin-bottom:10px">
-  <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); togglePartnerCard('${uid}')" style="width:100%;justify-content:center;gap:6px;color:#1E3A5F;border:1px solid rgba(30,58,95,0.3)!important">
+  <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); togglePartnerCard('${uid}')" style="width:100%;justify-content:center;gap:6px;color:var(--blue);border:1px solid var(--blue-b)!important">
     <i class="fa-solid fa-handshake"></i> <span id="partnerBtnText_${uid}">إظهار الشركاء (${partners.length})</span>
     <i class="fa-solid fa-chevron-down" id="partnerChev_${uid}" style="font-size:10px;transition:transform 0.2s"></i>
   </button>
-  <div id="partnerCard_${uid}" style="display:none;background:rgba(30,58,95,0.05);border:1px solid rgba(30,58,95,0.2);border-radius:14px;padding:14px;margin-top:8px">
+  <div id="partnerCard_${uid}" class="partner-detail-drawer">
     ${partnerRowsHtml}
     ${ownerCardHtml}
   </div>

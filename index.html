@@ -279,7 +279,7 @@
 <div class="modal-overlay" id="modalInfo" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
   <div class="modal-box">
     <div class="modal-head">
-      <span class="modal-title" id="infoTitle">معلومات</span>
+      <span class="modal-title"><i class="fa-solid fa-circle-info"></i><span id="infoTitle">معلومات</span></span>
       <button class="modal-close" onclick="closeModal('modalInfo')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div id="infoContent" class="info-content"></div>
@@ -324,93 +324,175 @@
 </div>
 
 <div class="modal-overlay" id="modalDeal" role="dialog" aria-modal="true" aria-labelledby="dealModalTitle">
-  <div class="modal-box">
+  <div class="modal-box deal-modal-box">
     <div class="modal-head">
-      <span class="modal-title" id="dealModalTitle">إضافة صفقة جديدة</span>
-      <button class="modal-close" onclick="closeModal('modalDeal')"><i class="fa-solid fa-xmark"></i></button>
+      <span class="modal-title"><i class="fa-solid fa-file-signature" id="dealModalIcon"></i><span id="dealModalTitle">إضافة صفقة جديدة</span></span>
+      <button class="modal-close" onclick="closeModal('modalDeal')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
-    <h3 class="form-section-heading">بيانات العميل والصفقة</h3>
-    <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-tag" style="margin-left:4px"></i>اسم العميل / نوع الجهاز</span></div><input class="inp" id="d_name" placeholder="مثال: iPhone 15 Pro Max، حمد..." oninput="previewDeal()"/></div>
+    <div class="deal-modal-body">
+      <section class="form-card" aria-label="بيانات العميل والصفقة">
+        <div class="form-card-head">
+          <div class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-user-tag"></i></span>بيانات العميل والصفقة</div>
+          <span class="form-card-sub">أساسي</span>
+        </div>
+        <div class="field-row">
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-mobile-screen-button"></i>اسم العميل / نوع الجهاز</span></div><input class="inp" id="d_name" placeholder="مثال: iPhone 15 Pro Max، حمد..." oninput="previewDeal()"/></div>
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-brands fa-whatsapp"></i>رقم العميل (واتساب)</span><span class="field-hint">اختياري</span></div><input class="inp" type="tel" id="d_phone" placeholder="مثال: 974XXXXXXXX" oninput="previewDeal()"/></div>
+        </div>
+      </section>
 
-    <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-brands fa-whatsapp" style="margin-left:4px"></i>رقم العميل (واتساب)</span><span class="field-hint">اختياري</span></div><input class="inp" type="tel" id="d_phone" placeholder="مثال: 974XXXXXXXX" oninput="previewDeal()"/></div>
+      <section class="form-card" aria-label="التسعير والمدة والتواريخ">
+        <div class="form-card-head">
+          <div class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-calculator"></i></span>التسعير والمدة والأقساط</div>
+          <span class="form-card-sub">بالريال القطري</span>
+        </div>
+        <div class="field-row">
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-tag"></i>سعر الجهاز (ر.ق)</span></div><input class="inp" type="number" id="d_price" min="0" step="0.01" placeholder="0.00" oninput="previewDeal()"/></div>
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-chart-line"></i>الربح لكل جهاز (ر.ق)</span></div><input class="inp" type="number" id="d_profit" min="0" step="0.01" placeholder="0.00" oninput="previewDeal()"/></div>
+        </div>
 
-    <h3 class="form-section-heading">السعر والأقساط</h3>
-    <div class="field-row">
-      <div class="field"><div class="field-lbl-row"><span class="field-lbl">سعر الجهاز (ر.ق)</span></div><input class="inp" type="number" id="d_price" min="0" step="0.01" placeholder="0" oninput="previewDeal()"/></div>
-      <div class="field"><div class="field-lbl-row"><span class="field-lbl">سعر جميع الأجهزة</span><span class="field-hint">تلقائي</span></div><input class="inp inp-ro" type="number" id="d_price_all" placeholder="0" readonly/></div>
+        <div class="field-row">
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-layer-group"></i>عدد الأجهزة</span></div><input class="inp" type="number" id="d_count" min="1" step="1" oninput="previewDeal()" placeholder="1"/></div>
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-clock"></i>المدة (شهر)</span></div><input class="inp" type="number" id="d_months" min="1" step="1" oninput="previewDeal(); autoSetEndDate()" placeholder="1"/></div>
+        </div>
+
+        <div class="duration-presets" aria-label="اختيار سريع للمدة">
+          <button type="button" class="preset-chip" data-months="3" onclick="setDealDurationPreset(3)">3 شهور</button>
+          <button type="button" class="preset-chip" data-months="6" onclick="setDealDurationPreset(6)">6 شهور</button>
+          <button type="button" class="preset-chip" data-months="9" onclick="setDealDurationPreset(9)">9 شهور</button>
+          <button type="button" class="preset-chip" data-months="12" onclick="setDealDurationPreset(12)">12 شهر</button>
+        </div>
+
+        <div class="auto-totals-strip">
+          <div class="auto-total-cell">
+            <label for="d_price_all">مجموع الأسعار</label>
+            <input class="inp inp-ro" type="number" id="d_price_all" placeholder="0.00" readonly/>
+          </div>
+          <div class="auto-total-cell">
+            <label for="d_profit_all">مجموع الأرباح</label>
+            <input class="inp inp-ro" type="number" id="d_profit_all" placeholder="0.00" readonly/>
+          </div>
+          <div class="auto-total-cell auto-total-cell-primary">
+            <label for="d_check_amount">إجمالي الصفقة</label>
+            <input class="inp inp-ro" type="number" id="d_check_amount" placeholder="0.00" readonly/>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <div class="field-lbl-row">
+              <label class="field-lbl"><i class="fa-solid fa-calendar-days"></i>تاريخ الشراء</label>
+              <button type="button" class="date-today-btn" onclick="setDealStartToday()">اليوم</button>
+            </div>
+            <div class="date-picker">
+              <select class="fsel" id="d_from_d" onchange="previewDeal(); autoSetEndDate()"><option value="">يوم</option></select>
+              <select class="fsel" id="d_from_m" onchange="previewDeal(); autoSetEndDate()"><option value="">الشهر</option></select>
+              <select class="fsel" id="d_from_y" onchange="previewDeal(); autoSetEndDate()"><option value="">السنة</option></select>
+            </div>
+            <div class="date-display" id="d_from_preview"></div>
+          </div>
+
+          <div class="field">
+            <div class="field-lbl-row"><label class="field-lbl"><i class="fa-solid fa-hourglass-end"></i>تاريخ الانتهاء</label></div>
+            <div class="date-picker">
+              <select class="fsel" id="d_to_d" onchange="previewDeal()"><option value="">يوم</option></select>
+              <select class="fsel" id="d_to_m" onchange="previewDeal()"><option value="">الشهر</option></select>
+              <select class="fsel" id="d_to_y" onchange="previewDeal()"><option value="">السنة</option></select>
+            </div>
+            <div class="date-display" id="d_to_preview"></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-list-check"></i>حالة الصفقة</span></div>
+          <select class="inp" id="d_status" style="appearance:menulist">
+            <option value="active">نشطة</option>
+            <option value="pending">انتظار شيك</option>
+            <option value="closed">مكتملة</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="form-card" aria-label="الشركاء وتوزيع رأس المال">
+        <div class="form-card-head">
+          <div class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-handshake"></i></span>الشركاء وتوزيع رأس المال</div>
+          <span class="form-card-sub">اختياري</span>
+        </div>
+        <label class="partner-toggle-row" for="d_hasPartner">
+          <span class="partner-toggle-info">
+            <span class="form-card-icon"><i class="fa-solid fa-users"></i></span>
+            <span>
+              <strong>يوجد شركاء في الصفقة</strong>
+              <small>أدخل الشركاء فقط، والمبلغ المتبقي يُحسب تلقائياً لك مع ربحه</small>
+            </span>
+          </span>
+          <input type="checkbox" class="partner-toggle-check" id="d_hasPartner" onchange="togglePartnerFields()"/>
+        </label>
+
+        <datalist id="partnerNameSuggestions"></datalist>
+
+        <div id="partnerFields" class="partner-panel">
+          <div id="partnerAllocBar" class="partner-alloc-wrap" style="display:none"></div>
+          <div id="partnerRows" style="max-height:45vh;overflow-y:auto;overscroll-behavior:contain"></div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="addPartnerRow()" style="width:100%;justify-content:center;margin-top:4px">
+            <i class="fa-solid fa-user-plus"></i> إضافة شريك جديد
+          </button>
+          <div id="partnerSharePreview"></div>
+        </div>
+      </section>
+
+      <details class="form-card form-collapsible" id="dealAttachmentsCollapse">
+        <summary>
+          <span class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-paperclip"></i></span>الملاحظات والتصنيفات وصورة الشيك</span>
+          <i class="fa-solid fa-chevron-down collapse-chev"></i>
+        </summary>
+        <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-note-sticky"></i>ملاحظات</span><span class="field-hint">اختياري</span></div><textarea class="inp" id="d_notes" rows="2" placeholder="أي تفاصيل إضافية..."></textarea></div>
+        <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-tags"></i>تصنيفات</span><span class="field-hint">افصل بينها بفاصلة</span></div><input class="inp" id="d_tags" placeholder="مثال: آيفون، مستعمل، أولوية"/></div>
+        <div class="field">
+          <div class="field-lbl-row"><label class="field-lbl"><i class="fa-solid fa-image"></i>صورة الشيك</label><span class="field-hint">اختياري</span></div>
+          <div id="d_img_section" style="display:none;margin-bottom:8px"><div class="img-section"><span style="font-size:12px;flex:1;color:var(--sub);font-weight:700"><i class="fa-solid fa-paperclip" style="margin-left:5px;color:var(--blue)"></i>يوجد صورة مرفقة</span><button type="button" class="bsm b-img" onclick="viewDealImage()"><i class="fa-solid fa-eye"></i> عرض</button><button type="button" class="bsm b-del" onclick="deleteDealImage()"><i class="fa-solid fa-trash"></i> حذف</button></div></div>
+          <input class="inp" type="file" id="d_image" accept="image/*" onchange="handleImageUpload()"/>
+          <div id="d_img_size_warn" class="img-size-warn"><i class="fa-solid fa-circle-exclamation"></i> حجم الصورة كبير — سيتم ضغطها، لكن يُنصح بعدم إكثار الصور الكبيرة للحفاظ على حد التخزين السحابي.</div>
+          <img id="d_img_preview" class="img-preview" style="display:none"/>
+        </div>
+      </details>
+
+      <section class="form-card" aria-label="الملخص المالي للصفقة">
+        <div class="form-card-head">
+          <div class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-file-invoice-dollar"></i></span>الملخص المالي للصفقة</div>
+          <span class="form-card-sub">تحديث فوري</span>
+        </div>
+        <div class="exec-kpi-grid">
+          <div class="exec-kpi-card">
+            <span class="exec-kpi-lbl">إجمالي المطلوب من العميل</span>
+            <strong class="exec-kpi-val" id="pv_total">—</strong>
+          </div>
+          <div class="exec-kpi-card">
+            <span class="exec-kpi-lbl">القسط الشهري</span>
+            <strong class="exec-kpi-val" id="pv_monthly">—</strong>
+          </div>
+          <div class="exec-kpi-card is-profit">
+            <span class="exec-kpi-lbl">صافي ربحك بعد الشركاء</span>
+            <strong class="exec-kpi-val" id="pv_profit">—</strong>
+          </div>
+          <div class="exec-kpi-card">
+            <span class="exec-kpi-lbl"><i class="fa-solid fa-hand-holding-heart" style="margin-left:4px;color:var(--green)"></i>الصدقة (1%)</span>
+            <strong class="exec-kpi-val" id="pv_sadaqa" style="color:var(--green)">—</strong>
+            <small class="exec-kpi-sub" id="pv_sadaqa_status"></small>
+          </div>
+        </div>
+        <div class="exec-rows-list">
+          <div class="exec-row"><span class="exec-row-lbl">رأس مال الصفقة الكلي</span><span class="exec-row-val" id="pv_cost">—</span></div>
+          <div class="exec-row"><span class="exec-row-lbl">العائد على الاستثمار (ROI)</span><span class="exec-row-val" id="pv_roi">—</span></div>
+          <div class="exec-row"><span class="exec-row-lbl">متوسط الربح الشهري</span><span class="exec-row-val" id="pv_pct">—</span></div>
+          <div class="exec-row"><span class="exec-row-lbl">تاريخ الانتهاء</span><span class="exec-row-val" id="pv_expire">—</span></div>
+          <div class="exec-row" id="pv_partner" style="display:none"><span class="exec-row-lbl" style="color:var(--blue)"><i class="fa-solid fa-handshake" style="margin-left:4px"></i>إجمالي مستحقات الشركاء</span><span class="exec-row-val" id="pv_partner_val" style="color:var(--blue)">—</span></div>
+        </div>
+      </section>
     </div>
 
-    <div class="field-row">
-      <div class="field"><div class="field-lbl-row"><span class="field-lbl">الربح لكل جهاز (ر.ق)</span></div><input class="inp" type="number" id="d_profit" min="0" step="0.01" placeholder="0" oninput="previewDeal()"/></div>
-      <div class="field"><div class="field-lbl-row"><span class="field-lbl">ربح جميع الأجهزة</span><span class="field-hint">تلقائي</span></div><input class="inp inp-ro" type="number" id="d_profit_all" placeholder="0" readonly/></div>
-    </div>
-
-    <div class="field-row">
-      <div class="field"><div class="field-lbl-row"><span class="field-lbl">عدد الأجهزة</span></div><input class="inp" type="number" id="d_count" min="1" step="1" oninput="previewDeal()" placeholder="1"/></div>
-      <div class="field"><div class="field-lbl-row"><span class="field-lbl">المدة (شهر)</span></div><input class="inp" type="number" id="d_months" min="1" step="1" oninput="previewDeal(); autoSetEndDate()" placeholder="1"/></div>
-    </div>
-
-    <h3 class="form-section-heading">مدة الصفقة</h3>
-    <div class="field"><label class="field-lbl"><i class="fa-solid fa-calendar-days" style="margin-left:4px"></i>تاريخ الشراء</label>
-      <div class="date-picker">
-        <select class="fsel" id="d_from_d" onchange="previewDeal(); autoSetEndDate()"><option value="">يوم</option></select>
-        <select class="fsel" id="d_from_m" onchange="previewDeal(); autoSetEndDate()"><option value="">الشهر</option></select>
-        <select class="fsel" id="d_from_y" onchange="previewDeal(); autoSetEndDate()"><option value="">السنة</option></select>
-      </div><div class="date-display" id="d_from_preview"></div></div>
-
-    <div class="field"><label class="field-lbl"><i class="fa-solid fa-hourglass-end" style="margin-left:4px"></i>تاريخ الانتهاء</label>
-      <div class="date-picker">
-        <select class="fsel" id="d_to_d" onchange="previewDeal()"><option value="">يوم</option></select>
-        <select class="fsel" id="d_to_m" onchange="previewDeal()"><option value="">الشهر</option></select>
-        <select class="fsel" id="d_to_y" onchange="previewDeal()"><option value="">السنة</option></select>
-      </div><div class="date-display" id="d_to_preview"></div></div>
-
-    <div class="field"><div class="field-lbl-row"><span class="field-lbl">إجمالي الصفقة (ر.ق)</span><span class="field-hint">يتعبأ تلقائياً</span></div><input class="inp inp-ro" type="number" id="d_check_amount" placeholder="0" readonly/></div>
-
-    <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-circle-question" style="margin-left:4px"></i>حالة الصفقة</span></div><select class="inp" id="d_status" style="appearance:menulist"><option value="active">◉ نشطة</option><option value="pending">◷ انتظار شيك</option><option value="closed">✔ مكتملة</option></select></div>
-
-    <h3 class="form-section-heading">الشركاء (اختياري)</h3>
-    <div class="field" style="margin-top:12px">
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
-        <input type="checkbox" id="d_hasPartner" onchange="togglePartnerFields()" style="width:18px;height:18px;accent-color:#B8860B;">
-        <span style="font-weight:700;font-size:13px;color:var(--text)"><i class="fa-solid fa-handshake" style="margin-left:5px;color:#B8860B"></i>يوجد شركاء في الصفقة</span>
-      </label>
-    </div>
-
-    <div id="partnerFields" style="display:none;background:var(--amber-l);border:1px solid var(--amber-b);border-radius:12px;padding:12px;margin-bottom:13px">
-      <div id="partnerRows" style="max-height:45vh;overflow-y:auto;overscroll-behavior:contain"></div>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="addPartnerRow()" style="width:100%;justify-content:center;margin-top:8px">
-        <i class="fa-solid fa-user-plus" style="margin-left:5px"></i> إضافة شريك
-      </button>
-      <div id="partnerSharePreview" style="font-size:12px;font-weight:700;color:#B8860B;text-align:center;margin-top:8px"></div>
-    </div>
-
-    <h3 class="form-section-heading">التصنيف والمرفقات</h3>
-    <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-note-sticky" style="margin-left:4px"></i>ملاحظات (اختياري)</span></div><textarea class="inp" id="d_notes" rows="2" placeholder="أي تفاصيل إضافية..."></textarea></div>
-    <div class="field"><div class="field-lbl-row"><span class="field-lbl">تصنيفات (اختياري)</span><span class="field-hint">افصل بينها بفاصلة</span></div><input class="inp" id="d_tags" placeholder="مثال: آيفون، مستعمل، أولوية"/></div>
-
-    <div class="field"><label class="field-lbl"><i class="fa-solid fa-image"></i> صورة الشيك (اختياري)</label>
-      <div id="d_img_section" style="display:none;margin-bottom:8px"><div class="img-section"><span style="font-size:12px;flex:1"><i class="fa-solid fa-paperclip" style="margin-left:4px"></i>يوجد صورة مرفقة</span><button type="button" class="bsm b-img" onclick="viewDealImage()"><i class="fa-solid fa-eye" style="margin-left:4px"></i>عرض</button><button type="button" class="bsm b-del" onclick="deleteDealImage()"><i class="fa-solid fa-trash"></i>حذف</button></div></div>
-      <input class="inp" type="file" id="d_image" accept="image/*" onchange="handleImageUpload()"/>
-      <div id="d_img_size_warn" class="img-size-warn"><i class="fa-solid fa-circle-exclamation"></i>حجم الصورة كبير — سيتم ضغطها، لكن يُنصح بعدم إكثار الصور الكبيرة للحفاظ على حد التخزين السحابي.</div>
-      <img id="d_img_preview" class="img-preview" style="display:none"/>
-    </div>
-
-    <div class="sec-title" style="margin:13px 0 9px;font-size:12px;font-weight:800;color:var(--sub)">معاينة فورية</div>
-    <div class="prev-box" style="background:var(--panel);border:1px solid var(--border);border-radius:13px;padding:13px;margin-bottom:11px">
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">رأس مال الصفقة الكلي</span><span id="pv_cost" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">إجمالي المطلوب من العميل</span><span id="pv_total" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">صافي ربحك بعد الشركاء</span><span id="pv_profit" style="color:#7C3AED"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">القسط الشهري</span><span id="pv_monthly" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">ROI الكلي</span><span id="pv_roi" style="color:#8B0000"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">ربح/شهر</span><span id="pv_pct" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--sub)">تاريخ الانتهاء</span><span id="pv_expire" style="color:#1a1a1a"><i class="fa-solid fa-minus"></i></span></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:12px"><span style="color:var(--sub)"><i class="fa-solid fa-hand-holding-heart" style="margin-left:4px"></i>الصدقة (1% من صافي ربحك)</span><span style="text-align:left"><b id="pv_sadaqa" style="color:var(--gold)">—</b><small id="pv_sadaqa_status" style="display:block;color:var(--muted);font-size:10px"></small></span></div>
-      <div id="pv_partner" style="display:none;justify-content:space-between;padding:5px 0;font-size:12px;border-top:1px solid var(--amber-b);margin-top:4px;padding-top:8px"><span style="color:#B8860B"><i class="fa-solid fa-handshake" style="margin-left:4px"></i>إجمالي مستحقات الشركاء</span><span id="pv_partner_val" style="color:#B8860B;font-weight:800">—</span></div>
-    </div>
-
-    <div class="modal-acts">
+    <div class="modal-acts deal-modal-footer">
       <button class="btn btn-ghost btn-sm" onclick="closeModal('modalDeal')">إلغاء</button>
       <button class="btn btn-green btn-sm" onclick="saveDeal()"><i class="fa-solid fa-floppy-disk"></i> حفظ الصفقة</button>
     </div>
@@ -451,25 +533,25 @@
 </div>
 
 <div class="modal-overlay" id="modalConfirm" role="dialog" aria-modal="true" aria-label="تأكيد الإجراء">
-  <div class="modal-box" style="max-width:380px">
-    <div class="modal-head"><span class="modal-title">تأكيد الحذف</span><button class="modal-close" onclick="closeModal('modalConfirm')"><i class="fa-solid fa-xmark"></i></button></div>
-    <div class="confirm-icon"><i class="fa-solid fa-trash" style="color:#8B0000;font-size:36px"></i></div>
+  <div class="modal-box">
+    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-triangle-exclamation"></i>تأكيد الإجراء</span><button class="modal-close" onclick="closeModal('modalConfirm')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="confirm-icon"><i class="fa-solid fa-trash"></i></div>
     <div class="confirm-msg" id="confirmMsg">هل أنت متأكد؟</div>
     <div class="confirm-sub" id="confirmSub">هذا الإجراء لا يمكن التراجع عنه</div>
-    <div class="modal-acts" style="justify-content:center">
+    <div class="modal-acts">
       <button class="btn btn-ghost btn-sm" onclick="closeModal('modalConfirm')">إلغاء</button>
-      <button class="btn btn-danger btn-sm" id="confirmBtn"><i class="fa-solid fa-trash"></i>️ حذف</button>
+      <button class="btn btn-danger btn-sm" id="confirmBtn"><i class="fa-solid fa-trash"></i> حذف</button>
     </div>
   </div>
 </div>
 
 <div class="modal-overlay" id="modalLogout" role="dialog" aria-modal="true" aria-label="تسجيل الخروج">
-  <div class="modal-box" style="max-width:380px">
-    <div class="modal-head"><span class="modal-title">تسجيل الخروج</span><button class="modal-close" onclick="closeModal('modalLogout')"><i class="fa-solid fa-xmark"></i></button></div>
-    <div class="confirm-icon"><i class="fa-solid fa-right-from-bracket" style="color:#8B0000"></i></div>
+  <div class="modal-box">
+    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-right-from-bracket"></i>تسجيل الخروج</span><button class="modal-close" onclick="closeModal('modalLogout')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="confirm-icon"><i class="fa-solid fa-right-from-bracket"></i></div>
     <div class="confirm-msg">هل تريد تسجيل الخروج؟</div>
     <div class="confirm-sub">سيتم إنهاء جلستك الحالية</div>
-    <div class="modal-acts" style="justify-content:center">
+    <div class="modal-acts">
       <button class="btn btn-ghost btn-sm" onclick="closeModal('modalLogout')">إلغاء</button>
       <button class="btn btn-danger btn-sm" id="logoutConfirmBtn"><i class="fa-solid fa-right-from-bracket"></i> خروج</button>
     </div>
