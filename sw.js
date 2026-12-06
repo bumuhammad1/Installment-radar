@@ -1,12 +1,25 @@
-const CACHE_NAME = 'installment-tracker-v22';
+const CACHE_NAME = 'installment-tracker-v24';
 const ASSETS = [
   './',
   './index.html',
-  './script.js',
-  './style.css',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './css/tokens.css',
+  './css/layout.css',
+  './css/cards.css',
+  './css/modals.css',
+  './lang/i18n.js',
+  './lang/ar.js',
+  './lang/en.js',
+  './js/config.js',
+  './js/state.js',
+  './js/finance.js',
+  './js/ui-helpers.js',
+  './js/storage.js',
+  './js/render-deals.js',
+  './js/render-hubs.js',
+  './js/app.js'
 ];
 
 const CDN_CACHE_HOSTS = new Set([

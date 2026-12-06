@@ -1,0 +1,649 @@
+import { getLang, setLang, applyStaticTranslations, t } from '../lang/i18n.js';
+import {
+  state,
+  saveLocalSettings,
+  fmtMoney,
+  fmtNum,
+  escapeHTML,
+  todayISO,
+  parseISODate,
+  round2,
+  utcDayNum
+} from './state.js';
+import {
+  dTotal,
+  dPaid,
+  isDone,
+  daysLate,
+  isDueWithinDays
+} from './finance.js';
+
+const uiCallbacks = {
+  render: null,
+  syncSettings: null,
+  onLanguageApplied: null
+};
+
+export function setUiCallbacks(callbacks = {}) {
+  if (typeof callbacks.render === 'function') uiCallbacks.render = callbacks.render;
+  if (typeof callbacks.syncSettings === 'function') uiCallbacks.syncSettings = callbacks.syncSettings;
+  if (typeof callbacks.onLanguageApplied === 'function') uiCallbacks.onLanguageApplied = callbacks.onLanguageApplied;
+}
+
+// ========== التنبيهات (Toasts) ==========
+export function showToast(msg, type = 'success', duration = 2300, customIcon = null, undoFn = null) {
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+  const effectiveDuration = typeof undoFn === 'function' ? Math.max(duration, 4800) : duration;
+  const icons = {
+    success: 'fa-solid fa-circle-check',
+    error:   'fa-solid fa-circle-xmark',
+    info:    'fa-solid fa-circle-info',
+    warning: 'fa-solid fa-triangle-exclamation',
+  };
+  const safeType = icons[type] ? type : 'info';
+  const iconHtml = customIcon && String(customIcon).includes('<i ')
+    ? customIcon
+    : `<i class="${icons[safeType]}"></i>`;
+  const undoBtnHtml = typeof undoFn === 'function'
+    ? `<button type="button" class="toast-undo-btn"><i class="fa-solid fa-rotate-left"></i> ${escapeHTML(t('undoLabel'))}</button>`
+    : '';
+  const el = document.createElement('div');
+  el.className = `toast toast-${safeType}`;
+  el.innerHTML = `<div class="toast-top-row"><span class="toast-icon">${iconHtml}</span><span class="toast-text">${msg}</span>${undoBtnHtml}<button class="toast-close-btn" aria-label="${escapeHTML(t('closeNotifAria'))}"><i class="fa-solid fa-xmark"></i></button></div><div class="toast-progress"></div>`;
+  container.appendChild(el);
+  const progress = el.querySelector('.toast-progress');
+  requestAnimationFrame(() => {
+    el.classList.add('show');
+    if (progress) {
+      progress.style.transition = `transform ${effectiveDuration}ms linear`;
+      progress.style.transform = 'scaleX(0)';
+    }
+  });
+  let closed = false;
+  const remove = (swipedUp = false) => {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timer);
+    if (swipedUp) {
+      el.style.transition = 'transform 0.16s ease-out, opacity 0.16s ease-out';
+      el.style.transform = 'translateY(-135%) scale(0.96)';
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 170);
+    } else {
+      el.classList.remove('show');
+      setTimeout(() => el.remove(), 220);
+    }
+  };
+  const timer = setTimeout(() => remove(false), effectiveDuration);
+  el.querySelector('.toast-close-btn').onclick = () => remove(false);
+  if (typeof undoFn === 'function') {
+    el.querySelector('.toast-undo-btn').onclick = () => {
+      remove(false);
+      try { undoFn(); } catch (err) { console.error('Undo failed:', err); }
+    };
+  }
+
+  let dragActive = false;
+  let startY = 0;
+  let startTime = 0;
+  let lastDy = 0;
+  const onStart = y => {
+    if (closed) return;
+    dragActive = true;
+    startY = y;
+    startTime = Date.now();
+    lastDy = 0;
+    el.style.transition = 'none';
+  };
+  const onMove = y => {
+    if (!dragActive || closed) return;
+    const rawDy = y - startY;
+    lastDy = rawDy < 0 ? rawDy : rawDy * 0.18;
+    el.style.transform = `translateY(${lastDy}px)`;
+    el.style.opacity = lastDy < 0 ? String(Math.max(0.15, 1 + lastDy / 72)) : '1';
+  };
+  const onEnd = () => {
+    if (!dragActive || closed) return;
+    dragActive = false;
+    const dt = Date.now() - startTime;
+    if (lastDy <= -14 || (lastDy <= -5 && dt < 240)) {
+      remove(true);
+    } else {
+      el.style.transition = '';
+      el.style.transform = '';
+      el.style.opacity = '';
+    }
+  };
+  el.addEventListener('touchstart', e => {
+    if (e.target.closest('button') || !e.touches?.[0]) return;
+    onStart(e.touches[0].clientY);
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (!dragActive || !e.touches?.[0]) return;
+    onMove(e.touches[0].clientY);
+  }, { passive: true });
+  el.addEventListener('touchend', onEnd, { passive: true });
+  el.addEventListener('touchcancel', onEnd, { passive: true });
+  el.addEventListener('mousedown', e => {
+    if (e.target.closest('button') || e.button !== 0) return;
+    onStart(e.clientY);
+    const handleMouseMove = ev => onMove(ev.clientY);
+    const handleMouseUp = () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+      onEnd();
+    };
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  });
+}
+
+// ========== النوافذ المنبثقة والتأكيد ==========
+export function showConfirm(msg, sub, onConfirm, confirmLabel = null) {
+  const effectiveLabel = confirmLabel || t('btnDelete');
+  document.getElementById('confirmMsg').textContent = msg;
+  document.getElementById('confirmSub').textContent = sub || t('confirmDefaultSub');
+  const btn = document.getElementById('confirmBtn');
+  btn.innerHTML = effectiveLabel === t('btnReplace')
+    ? `<i class="fa-solid fa-rotate"></i> ${escapeHTML(effectiveLabel)}`
+    : `<i class="fa-solid fa-trash"></i> ${escapeHTML(effectiveLabel)}`;
+  btn.onclick = () => { closeModal('modalConfirm'); onConfirm(); };
+  openModal('modalConfirm');
+}
+
+let lastFocusedElement = null;
+
+export function isTouchViewport() {
+  return Boolean(window.matchMedia?.('(pointer: coarse)')?.matches || window.innerWidth <= 768);
+}
+
+function resetSheetTransform(modal) {
+  if (!modal) return;
+  modal.style.backgroundColor = '';
+  const box = modal.querySelector('.modal-box');
+  if (box) {
+    box.style.transform = '';
+    box.style.opacity = '';
+    box.style.transition = '';
+    box.style.animation = '';
+  }
+}
+
+function syncModalBodyLock() {
+  const anyOpen = Boolean(document.querySelector('.modal-overlay.open'));
+  document.body.classList.toggle('modal-open', anyOpen);
+}
+
+export function openModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  lastFocusedElement = document.activeElement;
+  resetSheetTransform(modal);
+  modal.classList.add('open');
+  syncModalBodyLock();
+  const box = modal.querySelector('.modal-box');
+  if (box && !box.hasAttribute('tabindex')) box.setAttribute('tabindex', '-1');
+  setTimeout(() => {
+    if (isTouchViewport()) {
+      box?.focus({ preventScroll: true });
+    } else {
+      modal.querySelector('input:not([type="hidden"]),select,textarea,button')?.focus({ preventScroll: true });
+    }
+  }, 0);
+}
+
+export function closeModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  modal.classList.remove('open');
+  resetSheetTransform(modal);
+  syncModalBodyLock();
+  if (!isTouchViewport() && lastFocusedElement?.isConnected) {
+    lastFocusedElement.focus({ preventScroll: true });
+  }
+}
+
+function initBottomSheetSwipeDismiss() {
+  const hasScrolledChild = (target, root) => {
+    let node = target;
+    while (node && node !== root) {
+      if (node.scrollHeight > node.clientHeight + 2 && node.scrollTop > 0) return true;
+      node = node.parentElement;
+    }
+    return false;
+  };
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    if (overlay.id === 'modalConfirm' || overlay.id === 'modalLogout') return;
+    const box = overlay.querySelector('.modal-box');
+    if (!box) return;
+    let startY = 0, startX = 0, startTime = 0, currentY = 0, canDrag = false, isDragging = false, inTopZone = false;
+    box.addEventListener('touchstart', e => {
+      if (!overlay.classList.contains('open') || e.touches.length !== 1) return;
+      if (e.target.closest('input, textarea, select, option')) { canDrag = false; return; }
+      const t = e.touches[0];
+      const rect = box.getBoundingClientRect();
+      startY = t.clientY;
+      startX = t.clientX;
+      startTime = Date.now();
+      currentY = 0;
+      isDragging = false;
+      inTopZone = (t.clientY - rect.top <= 58) || Boolean(e.target.closest('.modal-head'));
+      canDrag = inTopZone || (box.scrollTop <= 0 && !hasScrolledChild(e.target, box));
+    }, { passive: true });
+    box.addEventListener('touchmove', e => {
+      if (!canDrag || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dy = t.clientY - startY;
+      const dx = t.clientX - startX;
+      if (!isDragging) {
+        if (dy > 8 && Math.abs(dy) > Math.abs(dx)) {
+          if (!inTopZone && (box.scrollTop > 0 || hasScrolledChild(e.target, box))) {
+            canDrag = false;
+            return;
+          }
+          isDragging = true;
+          box.style.animation = 'none';
+          box.style.transition = 'none';
+        } else if (dy < -6 || Math.abs(dx) > 12) {
+          canDrag = false;
+          return;
+        } else {
+          return;
+        }
+      }
+      if (e.cancelable) e.preventDefault();
+      currentY = Math.max(0, dy);
+      box.style.transform = `translateY(${currentY}px)`;
+      const fade = Math.min(1, currentY / 320);
+      overlay.style.backgroundColor = `rgba(15,23,42,${(0.54 * (1 - fade * 0.65)).toFixed(3)})`;
+    }, { passive: false });
+    const finishDrag = () => {
+      if (!isDragging) { canDrag = false; return; }
+      const dt = Math.max(1, Date.now() - startTime);
+      const velocity = currentY / dt;
+      const shouldClose = currentY > 95 || (currentY > 36 && velocity > 0.42);
+      isDragging = false;
+      canDrag = false;
+      if (shouldClose) {
+        box.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
+        box.style.transform = 'translateY(100%)';
+        box.style.opacity = '0';
+        overlay.style.backgroundColor = 'rgba(15,23,42,0)';
+        setTimeout(() => {
+          if (overlay.classList.contains('open')) closeModal(overlay.id);
+          else resetSheetTransform(overlay);
+        }, 190);
+      } else {
+        box.style.transition = 'transform .24s cubic-bezier(0.16, 1, 0.3, 1)';
+        box.style.transform = 'translateY(0)';
+        overlay.style.backgroundColor = '';
+        setTimeout(() => {
+          box.style.transition = '';
+          if (!isDragging) box.style.transform = '';
+        }, 250);
+      }
+    };
+    box.addEventListener('touchend', finishDrag, { passive: true });
+    box.addEventListener('touchcancel', finishDrag, { passive: true });
+  });
+}
+
+// ========== قائمة الهيدر والقائمة الجانبية ==========
+export function toggleHeaderMoreMenu(e) {
+  if (e) e.stopPropagation();
+  const menu = document.getElementById('headerMoreMenu');
+  const btn = document.getElementById('btnHeaderMore');
+  if (!menu) return;
+  const willOpen = !menu.classList.contains('open');
+  menu.classList.toggle('open', willOpen);
+  if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+}
+
+export function closeHeaderMoreMenu() {
+  const menu = document.getElementById('headerMoreMenu');
+  const btn = document.getElementById('btnHeaderMore');
+  if (menu) menu.classList.remove('open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+export function toggleSidebar() {
+  closeHeaderMoreMenu();
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('sidebarOverlay');
+  if (sidebar.classList.contains('open')) {
+    closeSidebar();
+  } else {
+    sidebar.classList.add('open');
+    overlay.classList.add('open');
+  }
+}
+
+export function closeSidebar() {
+  document.getElementById('sidebar')?.classList.remove('open');
+  document.getElementById('sidebarOverlay')?.classList.remove('open');
+}
+
+export function toggleSection(id) {
+  const el = document.getElementById(id);
+  const arr = document.getElementById('arr-' + id);
+  const isOpen = el.style.display !== 'none';
+  document.querySelectorAll('.sidebar-menu').forEach(menu => {
+    menu.style.display = 'none';
+  });
+  document.querySelectorAll('[id^="arr-"] i').forEach(icon => {
+    icon.style.transform = 'rotate(0deg)';
+  });
+  if (!isOpen) {
+    el.style.display = 'flex';
+    if (arr) {
+      const icon = arr.querySelector('i');
+      if (icon) icon.style.transform = 'rotate(90deg)';
+    }
+  }
+}
+
+// ========== الإعدادات والمظهر والخصوصية ==========
+export function openSettings() {
+  document.getElementById('reminderEnabled').checked = state.appSettings.reminderEnabled !== false;
+  document.getElementById('reminderDays').value = String(state.appSettings.reminderDays || 3);
+  document.getElementById('browserNotifications').checked = state.appSettings.browserNotifications === true;
+  document.getElementById('settingsDarkMode').checked = document.body.classList.contains('dark-mode');
+  const privChk = document.getElementById('settingsPrivacyMode');
+  if (privChk) privChk.checked = document.body.classList.contains('privacy-mode');
+  document.getElementById('arabicNumerals').checked = state.appSettings.arabicNumerals === true;
+  const langSel = document.getElementById('settingsLanguage');
+  if (langSel) langSel.value = getLang();
+  openModal('modalSettings');
+}
+
+export function saveSettings() {
+  state.appSettings = {
+    ...state.appSettings,
+    reminderEnabled: document.getElementById('reminderEnabled').checked,
+    reminderDays: Number(document.getElementById('reminderDays').value) || 3,
+    arabicNumerals: document.getElementById('arabicNumerals').checked
+  };
+  try {
+    saveLocalSettings(state.appSettings);
+  } catch (error) {
+    console.error('Failed to save preferences:', error);
+    showToast(t('toastSettingsSaveError'), 'error');
+    return;
+  }
+  uiCallbacks.render?.();
+  uiCallbacks.syncSettings?.(state.appSettings);
+  checkDueReminders();
+}
+
+export function syncThemeControls(enabled) {
+  const label = document.getElementById('darkModeLabel');
+  if (label) label.textContent = enabled ? t('headerLightMode') : t('headerDarkMode');
+  const icon = document.querySelector('#btnDarkMode .item-icon');
+  if (icon) icon.innerHTML = enabled ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
+  const quick = document.getElementById('quickDark');
+  if (quick) quick.innerHTML = enabled ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
+  const hdrThemeIcon = document.querySelector('#btnHeaderTheme i');
+  if (hdrThemeIcon) hdrThemeIcon.className = enabled ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+  const hdrThemeLabel = document.getElementById('headerThemeLabel');
+  if (hdrThemeLabel) hdrThemeLabel.textContent = enabled ? t('headerLightMode') : t('headerDarkMode');
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', enabled ? '#09090b' : '#ffffff');
+  const setting = document.getElementById('settingsDarkMode');
+  if (setting) setting.checked = enabled;
+}
+
+export function setDarkMode(enabled) {
+  document.body.classList.toggle('dark-mode', enabled);
+  state.appSettings.darkMode = enabled;
+  syncThemeControls(enabled);
+  try {
+    saveLocalSettings(state.appSettings);
+  } catch (error) {
+    console.error('Failed to save theme preference:', error);
+    showToast(t('toastThemeSaveError'), 'error');
+  }
+  uiCallbacks.syncSettings?.(state.appSettings);
+}
+
+export function toggleDarkMode() {
+  setDarkMode(!document.body.classList.contains('dark-mode'));
+}
+
+export function syncPrivacyMasks(root = document) {
+  if (!root || !root.querySelectorAll) return;
+  const masked = document.body.classList.contains('privacy-mode');
+  root.querySelectorAll('.money-mask').forEach(el => {
+    if (masked) {
+      if (!el.hasAttribute('data-real-val')) {
+        el.setAttribute('data-real-val', el.textContent);
+      }
+      el.textContent = '*.**';
+    } else if (el.hasAttribute('data-real-val')) {
+      el.textContent = el.getAttribute('data-real-val');
+      el.removeAttribute('data-real-val');
+    }
+  });
+}
+
+export function applyPrivacyUI(enabled) {
+  document.body.classList.toggle('privacy-mode', Boolean(enabled));
+  const btn = document.getElementById('btnPrivacyToggle');
+  if (btn) {
+    btn.classList.toggle('is-active', Boolean(enabled));
+    btn.setAttribute('aria-pressed', String(Boolean(enabled)));
+    btn.innerHTML = enabled ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+  }
+  const setting = document.getElementById('settingsPrivacyMode');
+  if (setting) setting.checked = Boolean(enabled);
+  syncPrivacyMasks();
+}
+
+export function setPrivacyMode(enabled) {
+  state.appSettings.privacyMode = Boolean(enabled);
+  applyPrivacyUI(Boolean(enabled));
+  try {
+    saveLocalSettings(state.appSettings);
+  } catch (error) {
+    console.error('تعذر حفظ وضع الخصوصية:', error);
+  }
+  uiCallbacks.syncSettings?.(state.appSettings);
+}
+
+export function togglePrivacyMode() {
+  const next = !document.body.classList.contains('privacy-mode');
+  setPrivacyMode(next);
+  showToast(t(next ? 'toastPrivacyOn' : 'toastPrivacyOff'), 'info', 2200);
+}
+
+export function applyRemoteSettings(settings) {
+  state.appSettings = { ...state.appSettings, ...settings };
+  if (settings?.lang === 'ar' || settings?.lang === 'en') {
+    const nextLang = setLang(settings.lang);
+    state.appSettings.lang = nextLang;
+    applyStaticTranslations(nextLang);
+    uiCallbacks.onLanguageApplied?.(nextLang);
+  }
+  try {
+    saveLocalSettings(state.appSettings);
+  } catch (error) {
+    console.error('Failed to save synced settings:', error);
+  }
+  const enabled = state.appSettings.darkMode === true;
+  document.body.classList.toggle('dark-mode', enabled);
+  syncThemeControls(enabled);
+  applyPrivacyUI(state.appSettings.privacyMode === true);
+  uiCallbacks.render?.();
+}
+
+export function applyInitialThemeAndPrivacy() {
+  document.body.classList.toggle('dark-mode', state.appSettings.darkMode === true);
+  syncThemeControls(state.appSettings.darkMode === true);
+  applyPrivacyUI(state.appSettings.privacyMode === true);
+}
+
+export function scrollToTopHome() {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+export async function toggleBrowserNotifications(enabled) {
+  if (!enabled) {
+    state.appSettings.browserNotifications = false;
+    saveSettings();
+    return;
+  }
+  if (!('Notification' in window)) {
+    document.getElementById('browserNotifications').checked = false;
+    showToast(t('toastNotifUnsupported'), 'error');
+    return;
+  }
+  let permission = Notification.permission;
+  if (permission === 'default') {
+    try {
+      permission = await Notification.requestPermission();
+    } catch (error) {
+      console.error('Failed to request notification permission:', error);
+      document.getElementById('browserNotifications').checked = false;
+      showToast(t('toastNotifReqError'), 'error');
+      return;
+    }
+  }
+  if (permission !== 'granted') {
+    document.getElementById('browserNotifications').checked = false;
+    showToast(t('toastNotifDenied'), 'error');
+    return;
+  }
+  state.appSettings.browserNotifications = true;
+  saveSettings();
+}
+
+// ========== تنبيه الأقساط ==========
+let alertTimer = null;
+
+export function showAlert(title, body) {
+  const overlay = document.getElementById('alertOverlay');
+  const bar = document.getElementById('alertBar');
+  const line = document.getElementById('alertLine');
+  const titleEl = document.getElementById('alertTitle');
+  const bodyEl = document.getElementById('alertBody');
+  if (!overlay || !bar) return;
+  titleEl.textContent = title || t('alertTitleDefault');
+  bodyEl.innerHTML = body || '';
+  line.style.transition = 'none';
+  line.style.width = '0%';
+  setTimeout(() => {
+    line.style.transition = 'width 5s linear';
+    line.style.width = '100%';
+  }, 50);
+  overlay.classList.add('show');
+  bar.classList.add('show');
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(closeAlert, 5000);
+}
+
+export function closeAlert() {
+  clearTimeout(alertTimer);
+  const bar = document.getElementById('alertBar');
+  const overlay = document.getElementById('alertOverlay');
+  if (bar) bar.classList.remove('show');
+  if (overlay) overlay.classList.remove('show');
+}
+
+export function checkDueReminders() {
+  if (state.appSettings.reminderEnabled === false || !state.persons.length) return;
+  const reminders = [];
+  state.persons.forEach(person => (person.deals || []).forEach(deal => {
+    if (deal.archived || isDone(deal) || !deal.dateTo) return;
+    const lateDays = daysLate(deal);
+    if (lateDays > 0) reminders.push({ person, deal, lateDays });
+    else if (isDueWithinDays(deal, Number(state.appSettings.reminderDays) || 3)) {
+      const due = parseISODate(deal.dateTo);
+      const today = parseISODate(todayISO());
+      reminders.push({ person, deal, daysLeft: utcDayNum(due) - utcDayNum(today) });
+    }
+  }));
+  if (!reminders.length) return;
+  const today = todayISO();
+  const reminderKey = `remindersShownOn:${state.currentUser?.uid || 'local'}`;
+  try {
+    if (localStorage.getItem(reminderKey) === today) return;
+    localStorage.setItem(reminderKey, today);
+  } catch (error) {
+    console.error('Failed to store daily reminder state:', error);
+  }
+  const message = reminders.slice(0, 8).map(({ person, deal, daysLeft, lateDays }) =>
+    `${escapeHTML(deal.deviceName || t('dealWord'))} · ${escapeHTML(person.name)} — ${lateDays ? escapeHTML(t('statusLateDays', { n: fmtNum(lateDays) })) : escapeHTML(t('alertDueInDays', { n: fmtNum(daysLeft) }))} · ${escapeHTML(fmtMoney(Math.max(0, round2(dTotal(deal) - dPaid(deal)))))}`
+  ).join('\n');
+  if (state.appSettings.browserNotifications && 'Notification' in window && Notification.permission === 'granted') {
+    try {
+      new Notification(t('alertReminderTitle'), { body: message.replace(/\n/g, ' | '), icon: './icon-192.png' });
+    } catch (error) {
+      console.error('Failed to show browser notification:', error);
+      showToast(t('toastNotifShowError'), 'error');
+    }
+  } else {
+    showAlert(t('alertReminderTitle'), message.replace(/\n/g, '<br>'));
+  }
+}
+
+export function shareWhatsApp(phone, name, device, remaining) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15) {
+    showToast(t('whatsappInvalidPhone'), 'error');
+    return;
+  }
+  const msg = t('whatsappTemplate', { name, device, remaining });
+  const url = `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+export function copyTextWithFallback(text, successMsg = null) {
+  const okMsg = successMsg || t('toastCopied');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => showToast(okMsg, 'success'))
+      .catch(() => showToast(t('toastCopyFailed'), 'error'));
+  } else {
+    showToast(t('toastCopyUnsupported'), 'info');
+  }
+}
+
+let listenersInitialized = false;
+export function initGlobalDocumentListeners() {
+  if (listenersInitialized) return;
+  listenersInitialized = true;
+
+  document.querySelectorAll('.modal-overlay').forEach(el => {
+    el.addEventListener('click', e => {
+      if (e.target === el) closeModal(el.id);
+    });
+  });
+
+  initBottomSheetSwipeDismiss();
+
+  document.addEventListener('click', e => {
+    const wrap = document.querySelector('.header-menu-wrap');
+    if (wrap && !wrap.contains(e.target)) closeHeaderMoreMenu();
+  });
+
+  document.addEventListener('keydown', event => {
+    const modal = [...document.querySelectorAll('.modal-overlay.open')].at(-1);
+    if (event.key === 'Escape') {
+      if (modal) closeModal(modal.id);
+      closeSidebar();
+      closeHeaderMoreMenu();
+    } else if (event.key === 'Tab' && modal) {
+      const focusable = [...modal.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+        .filter(el => el.offsetParent !== null);
+      if (!focusable.length) return;
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  });
+}

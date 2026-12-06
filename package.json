@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check script.js && node --check sw.js",
-    "lint": "node --check server.js && node --check script.js && node --check sw.js"
+    "build": "node --check server.js && node --check sw.js && node -e \"const fs=require('fs'),cp=require('child_process');for(const dir of ['lang','js'])for(const f of fs.readdirSync(dir))if(f.endsWith('.js')){const r=cp.spawnSync(process.execPath,['--input-type=module','--check'],{input:fs.readFileSync(dir+'/'+f,'utf8')});if(r.status!==0){process.stderr.write(r.stderr);process.exit(1)}}\"",
+    "lint": "npm run build"
   }
 }

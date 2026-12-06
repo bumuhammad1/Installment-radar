@@ -1,0 +1,200 @@
+import {
+  state,
+  round2,
+  parseISODate,
+  utcDayNum,
+  monthsBetween,
+  addMonthsToISO
+} from './state.js';
+
+export const dTotal = d =>
+  round2(((Number(d.devicePrice) || 0) + (Number(d.profit) || 0)) * (Number(d.deviceCount) || 1));
+
+export const dPaid = d =>
+  round2((d.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0));
+
+export const isDone = d => dPaid(d) + 0.005 >= dTotal(d);
+
+export const isFullyDone = d => {
+  if (!isDone(d) || !d.dateTo) return false;
+  const endDate = parseISODate(d.dateTo);
+  if (!endDate) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today >= endDate;
+};
+
+export function daysLate(d) {
+  if (!d.dateTo) return 0;
+  if (isDone(d)) return 0;
+  const endDate = parseISODate(d.dateTo);
+  if (!endDate) return 0;
+  const today = new Date();
+  const startDate = parseISODate(d.dateFrom);
+  if (startDate && utcDayNum(today) < utcDayNum(startDate)) return 0;
+  const diff = utcDayNum(today) - utcDayNum(endDate);
+  return diff > 0 ? diff : 0;
+}
+
+export function isDueWithinDays(deal, days) {
+  const due = parseISODate(deal.dateTo);
+  if (!due || isDone(deal)) return false;
+  const delta = utcDayNum(due) - utcDayNum(new Date());
+  return delta >= 0 && delta <= days;
+}
+
+export function normalizePartners(d) {
+  if (Array.isArray(d?.partners)) {
+    const partners = d.partners
+      .map(partner => ({
+        name: String(partner.name || '').trim(),
+        type: partner.type || 'percent',
+        value: Number(partner.value || 0),
+        paid: Number(partner.paid || 0)
+      }))
+      .filter(partner => partner.name || partner.type === 'percent' || partner.type === 'half');
+    if (partners.length > 0) return partners;
+  }
+  if (d?.hasPartner) {
+    return [{
+      name: String(d.partnerName || '').trim(),
+      type: d.partnerType || 'amount',
+      value: Number(d.partnerValue || 0),
+      paid: Number(d.partnerPaid || 0)
+    }];
+  }
+  return [];
+}
+
+export function calcPartnerProfitShares(partners, profit, capital) {
+  return partners.map(partner => {
+    let share = 0;
+    const contribution = Math.max(0, Number(partner.paid || 0));
+    const value = Math.max(0, Number(partner.value || 0));
+    if (partner.type === 'half') share = profit / 2;
+    else if (partner.type === 'amount') share = Math.min(value, profit);
+    else if (partner.type === 'percent') share = profit * (value / 100);
+    else if (partner.type === 'capital' && capital > 0) share = profit * (contribution / capital);
+    return { partner, share };
+  });
+}
+
+export function allocatePartnerProfitShares(partners, profit, capital) {
+  const shares = calcPartnerProfitShares(partners, profit, capital);
+  const total = shares.reduce((sum, item) => sum + item.share, 0);
+  const available = Math.max(0, profit);
+  return total > available && total > 0
+    ? shares.map(item => ({ ...item, share: item.share * available / total }))
+    : shares;
+}
+
+export function calcPartnerShare(d) {
+  const profit = Number(d.profit || 0) * Number(d.deviceCount || 1);
+  const capital = Number(d.devicePrice || 0) * Number(d.deviceCount || 1);
+  return Math.min(
+    Math.max(
+      0,
+      calcPartnerProfitShares(normalizePartners(d), profit, capital)
+        .reduce((sum, item) => sum + item.share, 0)
+    ),
+    Math.max(0, profit)
+  );
+}
+
+export function calcYourNetProfit(d) {
+  const profitAll = Number(d.profit || 0) * Number(d.deviceCount || 1);
+  const partnerShare = calcPartnerShare(d);
+  return profitAll - partnerShare;
+}
+
+export function calcYourCapital(d) {
+  const capital = Number(d.devicePrice || 0) * Number(d.deviceCount || 1);
+  const partnerCapital = normalizePartners(d).reduce(
+    (sum, partner) => sum + Math.max(0, partner.paid),
+    0
+  );
+  return Math.max(0, capital - partnerCapital);
+}
+
+export function calcYourExpectedReceivable(d) {
+  return calcYourCapital(d) + calcYourNetProfit(d);
+}
+
+export function calcSadaqaAmount(deal) {
+  return round2(Math.max(0, calcYourNetProfit(deal) * 0.01));
+}
+
+export function calcSadaqaPaid(deal) {
+  return round2(
+    (deal.sadaqaPayments || []).reduce(
+      (sum, payment) => sum + Math.max(0, Number(payment.amount) || 0),
+      0
+    )
+  );
+}
+
+export function calcSadaqaRemaining(deal) {
+  return Math.max(0, round2(calcSadaqaAmount(deal) - calcSadaqaPaid(deal)));
+}
+
+export function buildDealSchedule(deal) {
+  const total = dTotal(deal);
+  const months = Math.max(1, Number(deal.months) || monthsBetween(deal.dateFrom, deal.dateTo));
+  const monthly = months > 0 ? round2(total / months) : total;
+  let paidPool = dPaid(deal);
+  const todayDay = utcDayNum(new Date());
+  const reminderDays = Number(state.appSettings.reminderDays) || 3;
+  const rows = [];
+  for (let i = 1; i <= months; i++) {
+    const dueAmount = i === months ? Math.max(0, round2(total - monthly * (months - 1))) : monthly;
+    const covered = round2(Math.min(dueAmount, Math.max(0, paidPool)));
+    paidPool = round2(Math.max(0, paidPool - covered));
+    const remainingForMonth = round2(Math.max(0, dueAmount - covered));
+    const dueIso = deal.dateFrom ? addMonthsToISO(deal.dateFrom, i) : '';
+    const dueDateObj = parseISODate(dueIso);
+    const deltaDays = dueDateObj ? utcDayNum(dueDateObj) - todayDay : null;
+    let stateCode = 'upcoming';
+    if (remainingForMonth <= 0.01) stateCode = 'paid';
+    else if (covered > 0.01) stateCode = deltaDays !== null && deltaDays < 0 ? 'late' : 'partial';
+    else if (deltaDays !== null && deltaDays < 0) stateCode = 'late';
+    else if (deltaDays !== null && deltaDays <= reminderDays) stateCode = 'due';
+    rows.push({ index: i, dueIso, dueAmount, covered, remainingForMonth, state: stateCode });
+  }
+  return rows;
+}
+
+export function moneyInputToCents(input) {
+  const raw = input.value.trim();
+  if (!raw) return null;
+  const amount = Number(raw);
+  if (!Number.isFinite(amount) || amount < 0 || amount > Number.MAX_SAFE_INTEGER / 100) return NaN;
+  const cents = Math.round(amount * 100);
+  return Number.isSafeInteger(cents) ? cents : NaN;
+}
+
+export function allocateProRataProfitCents(partners, profitCents, capitalCents) {
+  const allocations = partners.map((partner, index) => {
+    const weightedProfit = BigInt(profitCents) * BigInt(partner.amountCents);
+    return {
+      ...partner,
+      index,
+      profitCents: Number(weightedProfit / BigInt(capitalCents)),
+      remainder: weightedProfit % BigInt(capitalCents)
+    };
+  });
+  const totalPartnerCapitalCents = partners.reduce((sum, partner) => sum + partner.amountCents, 0);
+  const totalWeightedProfit = BigInt(profitCents) * BigInt(totalPartnerCapitalCents);
+  let targetPartnerProfitCents = totalWeightedProfit / BigInt(capitalCents);
+  if ((totalWeightedProfit % BigInt(capitalCents)) * 2n >= BigInt(capitalCents)) {
+    targetPartnerProfitCents++;
+  }
+  const allocatedProfitCents = allocations.reduce((sum, partner) => sum + partner.profitCents, 0);
+  const undistributedCents = Number(targetPartnerProfitCents - BigInt(allocatedProfitCents));
+  const remainderOrder = [...allocations].sort((a, b) =>
+    a.remainder === b.remainder ? a.index - b.index : (a.remainder > b.remainder ? -1 : 1)
+  );
+  for (let i = 0; i < undistributedCents; i++) {
+    remainderOrder[i % remainderOrder.length].profitCents++;
+  }
+  return allocations;
+}

@@ -15,13 +15,16 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./css/tokens.css">
+<link rel="stylesheet" href="./css/layout.css">
+<link rel="stylesheet" href="./css/cards.css">
+<link rel="stylesheet" href="./css/modals.css">
 </head>
 <body>
 
 <div id="alertOverlay" onclick="closeAlert()">
   <div id="alertBar" onclick="event.stopPropagation()">
-    <div class="alert-title"><span class="alert-icon"><i class="fa-solid fa-bell"></i></span><span id="alertTitle">تنبيه أقساط</span></div>
+    <div class="alert-title"><span class="alert-icon"><i class="fa-solid fa-bell"></i></span><span id="alertTitle" data-i18n="alertTitleDefault">تنبيه أقساط</span></div>
     <div class="alert-body" id="alertBody"></div>
     <div class="alert-line" id="alertLine"></div>
   </div>
@@ -29,41 +32,41 @@
 
 <div id="loadingOverlay">
   <div class="loading-spinner"></div>
-  <div class="loading-text">جاري تحميل بياناتك...</div>
+  <div class="loading-text" data-i18n="loadingText">جاري تحميل بياناتك...</div>
 </div>
 
 <div id="authOverlay" style="display:none">
   <div class="login-card">
     <div class="login-brand">
-      <img src="./icon-192.png" alt="متتبع الأقساط" class="login-logo">
-      <div class="login-brand-name">متتبع الأقساط</div>
-      <p class="login-brand-sub">إدارة العملاء والصفقات بالريال القطري</p>
+      <img src="./icon-192.png" alt="متتبع الأقساط" data-i18n-alt="appName" class="login-logo">
+      <div class="login-brand-name" data-i18n="appName">متتبع الأقساط</div>
+      <p class="login-brand-sub" data-i18n="appSubtitle">الريال القطري · إدارة الصفقات</p>
     </div>
-    <div class="auth-tabs" role="tablist" aria-label="وضع المصادقة">
-      <button type="button" class="auth-tab active" id="authTabLogin" role="tab" aria-selected="true" onclick="setAuthMode('login')">تسجيل الدخول</button>
-      <button type="button" class="auth-tab" id="authTabSignup" role="tab" aria-selected="false" onclick="setAuthMode('signup')">إنشاء حساب</button>
+    <div class="auth-tabs" role="tablist" aria-label="وضع المصادقة" data-i18n-aria-label="authModeAriaLabel">
+      <button type="button" class="auth-tab active" id="authTabLogin" role="tab" aria-selected="true" onclick="setAuthMode('login')" data-i18n="authLoginTab">تسجيل الدخول</button>
+      <button type="button" class="auth-tab" id="authTabSignup" role="tab" aria-selected="false" onclick="setAuthMode('signup')" data-i18n="authSignupTab">إنشاء حساب</button>
     </div>
-    <h2 id="authTitle" class="login-heading">تسجيل الدخول</h2>
-    <input type="email" id="emailInput" class="inp" style="margin-bottom:10px" placeholder="البريد الإلكتروني" autocomplete="email"
+    <h2 id="authTitle" class="login-heading" data-i18n="authLoginHeading">تسجيل الدخول</h2>
+    <input type="email" id="emailInput" class="inp" style="margin-bottom:10px" placeholder="البريد الإلكتروني" data-i18n-placeholder="authEmailPlaceholder" autocomplete="email"
       onkeydown="if(event.key==='Enter')document.getElementById('passInput').focus()"/>
-    <input type="password" id="passInput" class="inp" style="margin-bottom:8px" placeholder="كلمة المرور" autocomplete="current-password"
+    <input type="password" id="passInput" class="inp" style="margin-bottom:8px" placeholder="كلمة المرور" data-i18n-placeholder="authPasswordPlaceholder" autocomplete="current-password"
       onkeydown="if(event.key==='Enter')submitAuth()"/>
-    <div id="authResetRow" style="text-align:left;margin-bottom:12px">
-      <button type="button" class="auth-link-btn" onclick="resetPassword()">نسيت كلمة المرور؟</button>
+    <div id="authResetRow" style="text-align:end;margin-bottom:12px">
+      <button type="button" class="auth-link-btn" onclick="resetPassword()" data-i18n="authForgotPassword">نسيت كلمة المرور؟</button>
     </div>
     <button type="button" id="authSubmitBtn" class="btn btn-blue" style="width:100%;justify-content:center;margin-bottom:14px" onclick="submitAuth()">
-      <i class="fa-solid fa-right-to-bracket"></i> دخول
+      <i class="fa-solid fa-right-to-bracket"></i> <span data-i18n="authSubmitLogin">دخول</span>
     </button>
     <div class="auth-divider">
-      <span>أو</span>
+      <span data-i18n="authOr">أو</span>
     </div>
     <button type="button" class="btn btn-ghost" style="width:100%; justify-content:center; gap:10px; margin-bottom:8px;" onclick="loginWithGoogle()">
       <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="16" alt="">
-      الدخول بواسطة Google
+      <span data-i18n="authGoogleBtn">الدخول بواسطة Google</span>
     </button>
     <button type="button" class="btn btn-ghost" style="width:100%; justify-content:center; gap:8px; font-size:12px; color:var(--muted);" onclick="enterLocalMode()">
       <i class="fa-solid fa-mobile-screen"></i>
-      الدخول بالوضع المحلي (على هذا الجهاز فقط)
+      <span data-i18n="authLocalBtn">الدخول بالوضع المحلي (على هذا الجهاز فقط)</span>
     </button>
   </div>
 </div>
@@ -71,67 +74,67 @@
 <header class="header">
   <div class="header-inner">
     <div class="header-brand-zone">
-      <button type="button" class="btn-hamburger" id="btnHamburger" onclick="toggleSidebar()" aria-label="فتح القائمة">
+      <button type="button" class="btn-hamburger" id="btnHamburger" onclick="toggleSidebar()" aria-label="فتح القائمة" data-i18n-aria-label="btnOpenMenu">
         <i class="fa-solid fa-bars"></i>
       </button>
       <div class="logo">
-        <div class="logo-mark"><img src="./icon-192.png" alt="متتبع الأقساط"></div>
+        <div class="logo-mark"><img src="./icon-192.png" alt="متتبع الأقساط" data-i18n-alt="appName"></div>
         <div class="logo-text-wrap">
-          <div class="logo-text">متتبع الأقساط</div>
-          <div class="logo-sub">الريال القطري · إدارة الصفقات</div>
+          <div class="logo-text" data-i18n="appName">متتبع الأقساط</div>
+          <div class="logo-sub" data-i18n="appSubtitle">الريال القطري · إدارة الصفقات</div>
         </div>
       </div>
     </div>
     <div class="header-actions">
-      <span class="sync-status" id="syncStatus" role="status" aria-live="polite">غير متصل</span>
-      <button type="button" class="btn-header btn-header-outline header-desktop-only" onclick="openDashboard()" aria-label="فتح لوحة التحكم والتقارير">
+      <span class="sync-status" id="syncStatus" role="status" aria-live="polite" data-i18n="syncOffline">غير متصل</span>
+      <button type="button" class="btn-header btn-header-outline header-desktop-only" onclick="openDashboard()" aria-label="فتح لوحة التحكم والتقارير" data-i18n-aria-label="headerReportsAria">
         <i class="fa-solid fa-chart-column"></i>
-        <span class="btn-text">التقارير</span>
+        <span class="btn-text" data-i18n="headerReports">التقارير</span>
       </button>
       <button type="button" class="btn-header header-desktop-only" onclick="openAddPerson()">
         <i class="fa-solid fa-plus"></i>
-        <span class="btn-text">إضافة عميل</span>
+        <span class="btn-text" data-i18n="headerAddClient">إضافة عميل</span>
       </button>
       <div class="header-menu-wrap">
-        <button type="button" class="btn-icon-header" id="btnHeaderMore" onclick="toggleHeaderMoreMenu(event)" title="المزيد" aria-label="المزيد من الخيارات" aria-haspopup="menu" aria-expanded="false">
+        <button type="button" class="btn-icon-header" id="btnHeaderMore" onclick="toggleHeaderMoreMenu(event)" title="المزيد" data-i18n-title="headerMore" aria-label="المزيد من الخيارات" data-i18n-aria-label="headerMoreAria" aria-haspopup="menu" aria-expanded="false">
           <i class="fa-solid fa-ellipsis"></i>
           <span class="notif-dot-count" id="notifBellCount" style="display:none">0</span>
         </button>
-        <div class="header-dropdown" id="headerMoreMenu" role="menu" aria-label="خيارات سريعة">
+        <div class="header-dropdown" id="headerMoreMenu" role="menu" aria-label="خيارات سريعة" data-i18n-aria-label="headerQuickOptions">
           <button type="button" class="header-dropdown-item" role="menuitem" onclick="closeHeaderMoreMenu(); openDashboard()">
             <i class="fa-solid fa-chart-column"></i>
-            <span>التقارير ولوحة التحكم</span>
+            <span data-i18n="headerReportsDashboard">التقارير ولوحة التحكم</span>
           </button>
           <button type="button" class="header-dropdown-item" role="menuitem" onclick="closeHeaderMoreMenu(); openAlertsHub()">
             <i class="fa-solid fa-bell"></i>
-            <span>التنبيهات</span>
+            <span data-i18n="headerAlerts">التنبيهات</span>
             <span class="header-dropdown-badge" id="menuAlertsCount" style="display:none">0</span>
           </button>
           <button type="button" class="header-dropdown-item" role="menuitem" id="btnHeaderTheme" onclick="toggleDarkMode(); closeHeaderMoreMenu()">
             <i class="fa-solid fa-moon"></i>
-            <span id="headerThemeLabel">الوضع الليلي</span>
+            <span id="headerThemeLabel" data-i18n="headerDarkMode">الوضع الليلي</span>
           </button>
           <div class="header-dropdown-sep"></div>
           <button type="button" class="header-dropdown-item" role="menuitem" onclick="closeHeaderMoreMenu(); openSettings()">
             <i class="fa-solid fa-sliders"></i>
-            <span>الإعدادات</span>
+            <span data-i18n="headerSettings">الإعدادات</span>
           </button>
         </div>
       </div>
-      <button type="button" class="btn-icon-header" id="btnPrivacyToggle" onclick="togglePrivacyMode()" title="إخفاء / إظهار الأرقام" aria-label="إخفاء أو إظهار الأرقام" aria-pressed="false">
+      <button type="button" class="btn-icon-header" id="btnPrivacyToggle" onclick="togglePrivacyMode()" title="إخفاء / إظهار الأرقام" data-i18n-title="privacyToggleTitle" aria-label="إخفاء أو إظهار الأرقام" data-i18n-aria-label="privacyToggleAria" aria-pressed="false">
         <i class="fa-solid fa-eye"></i>
       </button>
-      <button type="button" class="btn-logout" id="btnLogout" style="display:none" onclick="logout()" title="تسجيل الخروج" aria-label="تسجيل الخروج">
+      <button type="button" class="btn-logout" id="btnLogout" style="display:none" onclick="logout()" title="تسجيل الخروج" data-i18n-title="headerLogoutAria" aria-label="تسجيل الخروج" data-i18n-aria-label="headerLogoutAria">
         <i class="fa-solid fa-right-from-bracket"></i>
-        <span class="btn-text">خروج</span>
+        <span class="btn-text" data-i18n="headerLogout">خروج</span>
       </button>
     </div>
   </div>
 </header>
 
 <div class="data-error-banner" id="dataErrorBanner" role="alert" style="display:none">
-  <span>تعذر تحميل بيانات الحساب. لم يتم استبدال بياناتك.</span>
-  <button class="btn btn-ghost btn-sm" onclick="window._retryLoadData?.()">إعادة المحاولة</button>
+  <span data-i18n="dataLoadErrorBanner">تعذر تحميل بيانات الحساب. لم يتم استبدال بياناتك.</span>
+  <button class="btn btn-ghost btn-sm" onclick="window._retryLoadData?.()" data-i18n="btnRetry">إعادة المحاولة</button>
 </div>
 
 <div class="stats-bar" id="statsBar" style="display:none">
@@ -140,58 +143,58 @@
 
 <div class="tabs-bar" id="tabsBar" style="display:none">
   <div class="tabs-inner">
-    <div class="tabs-group" role="tablist" aria-label="تصفية الصفقات">
-      <button type="button" class="tab active" data-t="all" onclick="setTab('all')">الكل <span class="tab-badge" id="cnt-all">0</span></button>
-      <button type="button" class="tab" data-t="late" onclick="setTab('late')">متأخر <span class="tab-badge" id="cnt-late">0</span></button>
-      <button type="button" class="tab" data-t="active" onclick="setTab('active')">نشط <span class="tab-badge" id="cnt-active">0</span></button>
-      <button type="button" class="tab" data-t="done" onclick="setTab('done')">مكتمل <span class="tab-badge" id="cnt-done">0</span></button>
-      <button type="button" class="tab" data-t="upcoming" onclick="setTab('upcoming')">قادم <span class="tab-badge" id="cnt-upcoming">0</span></button>
+    <div class="tabs-group" role="tablist" aria-label="تصفية الصفقات" data-i18n-aria-label="tabFilterAria">
+      <button type="button" class="tab active" data-t="all" onclick="setTab('all')"><span data-i18n="tabAll">الكل</span> <span class="tab-badge" id="cnt-all">0</span></button>
+      <button type="button" class="tab" data-t="late" onclick="setTab('late')"><span data-i18n="tabLate">متأخر</span> <span class="tab-badge" id="cnt-late">0</span></button>
+      <button type="button" class="tab" data-t="active" onclick="setTab('active')"><span data-i18n="tabActive">نشط</span> <span class="tab-badge" id="cnt-active">0</span></button>
+      <button type="button" class="tab" data-t="done" onclick="setTab('done')"><span data-i18n="tabDone">مكتمل</span> <span class="tab-badge" id="cnt-done">0</span></button>
+      <button type="button" class="tab" data-t="upcoming" onclick="setTab('upcoming')"><span data-i18n="tabUpcoming">قادم</span> <span class="tab-badge" id="cnt-upcoming">0</span></button>
     </div>
     <div class="tabs-spacer"></div>
     <div class="search-wrap">
       <span class="search-icon"><i class="fa-solid fa-magnifying-glass"></i></span>
-      <input class="search-input" id="searchInput" placeholder="بحث بالاسم أو الجهاز أو الرقم أو الملاحظة..." aria-label="البحث في العملاء والصفقات" oninput="onSearch(this.value)"/>
-      <button type="button" class="search-clear" id="searchClear" onclick="clearSearch()" style="display:none" aria-label="مسح البحث"><i class="fa-solid fa-xmark"></i></button>
+      <input class="search-input" id="searchInput" placeholder="بحث بالاسم أو الجهاز أو الرقم أو الملاحظة..." data-i18n-placeholder="searchPlaceholder" aria-label="البحث في العملاء والصفقات" data-i18n-aria-label="searchAriaLabel" oninput="onSearch(this.value)"/>
+      <button type="button" class="search-clear" id="searchClear" onclick="clearSearch()" style="display:none" aria-label="مسح البحث" data-i18n-aria-label="searchClearAria"><i class="fa-solid fa-xmark"></i></button>
     </div>
   </div>
 </div>
 
 <div class="sort-bar" id="sortBar" style="display:none">
-  <span class="sort-label">ترتيب:</span>
-  <button type="button" class="sort-btn active" data-sort="newest" onclick="setSort('newest')">الأحدث</button>
-  <button type="button" class="sort-btn" data-sort="oldest" onclick="setSort('oldest')">الأقدم</button>
-  <button type="button" class="sort-btn" data-sort="late" onclick="setSort('late')">الأكثر تأخراً</button>
-  <button type="button" class="sort-btn" data-sort="remaining" onclick="setSort('remaining')">الأعلى متبقي</button>
-  <button type="button" class="sort-btn" data-sort="progress" onclick="setSort('progress')">الأقرب اكتمالاً</button>
+  <span class="sort-label" data-i18n="sortLabel">ترتيب:</span>
+  <button type="button" class="sort-btn active" data-sort="newest" onclick="setSort('newest')" data-i18n="sortNewest">الأحدث</button>
+  <button type="button" class="sort-btn" data-sort="oldest" onclick="setSort('oldest')" data-i18n="sortOldest">الأقدم</button>
+  <button type="button" class="sort-btn" data-sort="late" onclick="setSort('late')" data-i18n="sortLate">الأكثر تأخراً</button>
+  <button type="button" class="sort-btn" data-sort="remaining" onclick="setSort('remaining')" data-i18n="sortRemaining">الأعلى متبقي</button>
+  <button type="button" class="sort-btn" data-sort="progress" onclick="setSort('progress')" data-i18n="sortProgress">الأقرب اكتمالاً</button>
 </div>
 
 <div class="content">
   <div id="personsList"></div>
   <div class="empty-box" id="emptyState">
     <div class="empty-icon"><i class="fa-solid fa-user-plus"></i></div>
-    <div class="empty-title">لا يوجد عملاء بعد</div>
-    <div class="empty-sub">ابدأ بإضافة عميل جديد لتتبع صفقاته وأقساطه</div>
+    <div class="empty-title" data-i18n="emptyTitle">لا يوجد عملاء بعد</div>
+    <div class="empty-sub" data-i18n="emptySubtitle">ابدأ بإضافة عميل جديد لتتبع صفقاته وأقساطه</div>
   </div>
   <div class="empty-box" id="noResults" style="display:none">
     <div class="empty-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
-    <div class="empty-title">لا توجد نتائج مطابقة</div>
-    <div class="empty-sub">جرب تغيير عبارة البحث أو التبويب المحدد</div>
+    <div class="empty-title" data-i18n="noResultsTitle">لا توجد نتائج مطابقة</div>
+    <div class="empty-sub" data-i18n="noResultsSubtitle">جرب تغيير عبارة البحث أو التبويب المحدد</div>
   </div>
-  <button type="button" class="add-bottom" onclick="openAddPerson()"><i class="fa-solid fa-plus"></i> إضافة عميل جديد</button>
+  <button type="button" class="add-bottom" onclick="openAddPerson()"><i class="fa-solid fa-plus"></i> <span data-i18n="addNewClientBtn">إضافة عميل جديد</span></button>
 </div>
 
-<nav class="mobile-thumb-bar" id="mobileThumbBar" aria-label="الوصول السريع" style="display:none">
+<nav class="mobile-thumb-bar" id="mobileThumbBar" aria-label="الوصول السريع" data-i18n-aria-label="mobileNavAria" style="display:none">
   <button type="button" class="thumb-tab" onclick="scrollToTopHome()">
     <i class="fa-solid fa-house"></i>
-    <span>الرئيسية</span>
+    <span data-i18n="navHome">الرئيسية</span>
   </button>
   <button type="button" class="thumb-tab is-primary" onclick="openAddPerson()">
     <i class="fa-solid fa-plus"></i>
-    <span>إضافة عميل</span>
+    <span data-i18n="navAddClient">إضافة عميل</span>
   </button>
   <button type="button" class="thumb-tab" onclick="openPartnersHub()">
     <i class="fa-solid fa-handshake"></i>
-    <span>الشركاء</span>
+    <span data-i18n="navPartners">الشركاء</span>
   </button>
 </nav>
 
@@ -200,84 +203,84 @@
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 <div class="sidebar" id="sidebar">
   <div class="sidebar-user">
-    <img id="userAvatar" src="" alt="صورة المستخدم" class="sidebar-avatar" style="display:none"/>
+    <img id="userAvatar" src="" alt="صورة المستخدم" data-i18n-alt="userAvatarAlt" class="sidebar-avatar" style="display:none"/>
     <div id="userAvatarFallback" class="sidebar-avatar-fallback">?</div>
     <div class="sidebar-user-info">
-      <div class="sidebar-user-name" id="userName">مستخدم</div>
+      <div class="sidebar-user-name" id="userName" data-i18n="userDefaultName">مستخدم</div>
       <div class="sidebar-user-email" id="userEmail">example@gmail.com</div>
-      <div class="sidebar-user-badge">حساب نشط</div>
+      <div class="sidebar-user-badge" data-i18n="userActiveBadge">حساب نشط</div>
     </div>
   </div>
   <div class="sidebar-section-title" onclick="toggleSection('sec1')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
-    <span><i class="fa-solid fa-house" style="margin-left:6px"></i>الرئيسية</span><span id="arr-sec1"><i class="fa-solid fa-chevron-left"></i></span>
+    <span><i class="fa-solid fa-house" style="margin-inline-end:6px"></i><span data-i18n="secHome">الرئيسية</span></span><span id="arr-sec1" class="sidebar-arr"><i class="fa-solid fa-chevron-left"></i></span>
   </div>
   <div class="sidebar-menu" id="sec1" style="display:none">
-    <button class="sidebar-item" onclick="closeSidebar(); openDashboard()"><span class="item-icon"><i class="fa-solid fa-chart-pie"></i></span><span class="item-label">لوحة التحكم</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openPartnersHub()"><span class="item-icon"><i class="fa-solid fa-handshake"></i></span><span class="item-label">ملف الشركاء</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openProfitCalculator()"><span class="item-icon"><i class="fa-solid fa-scale-balanced"></i></span><span class="item-label">حاسبة توزيع الأرباح</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openAddPerson()"><span class="item-icon"><i class="fa-solid fa-user-plus"></i></span><span class="item-label">إضافة شخص</span><span class="item-badge">+</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); showFavorites()"><span class="item-icon"><i class="fa-solid fa-star" style="color:#FFD700"></i></span><span class="item-label">المفضلة</span><span class="item-badge" id="cnt-fav">0</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); openDashboard()"><span class="item-icon"><i class="fa-solid fa-chart-pie"></i></span><span class="item-label" data-i18n="menuDashboard">لوحة التحكم</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); openPartnersHub()"><span class="item-icon"><i class="fa-solid fa-handshake"></i></span><span class="item-label" data-i18n="menuPartners">ملف الشركاء</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); openProfitCalculator()"><span class="item-icon"><i class="fa-solid fa-scale-balanced"></i></span><span class="item-label" data-i18n="menuProfitCalc">حاسبة توزيع الأرباح</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); openAddPerson()"><span class="item-icon"><i class="fa-solid fa-user-plus"></i></span><span class="item-label" data-i18n="menuAddPerson">إضافة شخص</span><span class="item-badge">+</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); showFavorites()"><span class="item-icon"><i class="fa-solid fa-star" style="color:#FFD700"></i></span><span class="item-label" data-i18n="menuFavorites">المفضلة</span><span class="item-badge" id="cnt-fav">0</span></button>
   </div>
   <div class="sidebar-divider"></div>
   <div class="sidebar-section-title" onclick="toggleSection('sec2')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
-    <span><i class="fa-solid fa-folder-tree" style="margin-left:6px"></i>البيانات</span><span id="arr-sec2"><i class="fa-solid fa-chevron-left"></i></span>
+    <span><i class="fa-solid fa-folder-tree" style="margin-inline-end:6px"></i><span data-i18n="secData">البيانات</span></span><span id="arr-sec2" class="sidebar-arr"><i class="fa-solid fa-chevron-left"></i></span>
   </div>
   <div class="sidebar-menu" id="sec2" style="display:none">
-    <button class="sidebar-item" onclick="closeSidebar(); exportData()"><span class="item-icon"><i class="fa-solid fa-file-export"></i></span><span class="item-label">تصدير البيانات</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); exportCsv()"><span class="item-icon"><i class="fa-solid fa-file-csv"></i></span><span class="item-label">تصدير CSV / Excel</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); importData()"><span class="item-icon"><i class="fa-solid fa-file-import"></i></span><span class="item-label">استيراد البيانات</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openArchive()"><span class="item-icon"><i class="fa-solid fa-box-archive"></i></span><span class="item-label">الأرشيف</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); createBackup()"><span class="item-icon"><i class="fa-solid fa-cloud-arrow-up"></i></span><span class="item-label">نسخ احتياطي</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openActivityLog()"><span class="item-icon"><i class="fa-solid fa-clock-rotate-left"></i></span><span class="item-label">سجل النشاطات</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); exportData()"><span class="item-icon"><i class="fa-solid fa-file-export"></i></span><span class="item-label" data-i18n="menuExportJson">تصدير البيانات</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); exportCsv()"><span class="item-icon"><i class="fa-solid fa-file-csv"></i></span><span class="item-label" data-i18n="menuExportCsv">تصدير CSV / Excel</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); importData()"><span class="item-icon"><i class="fa-solid fa-file-import"></i></span><span class="item-label" data-i18n="menuImport">استيراد البيانات</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); openArchive()"><span class="item-icon"><i class="fa-solid fa-box-archive"></i></span><span class="item-label" data-i18n="menuArchive">الأرشيف</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); createBackup()"><span class="item-icon"><i class="fa-solid fa-cloud-arrow-up"></i></span><span class="item-label" data-i18n="menuBackup">نسخ احتياطي</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); openActivityLog()"><span class="item-icon"><i class="fa-solid fa-clock-rotate-left"></i></span><span class="item-label" data-i18n="menuActivityLog">سجل النشاطات</span></button>
   </div>
   <div class="sidebar-divider"></div>
   <div class="sidebar-section-title" onclick="toggleSection('sec3')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
-    <span><i class="fa-solid fa-sliders" style="margin-left:6px"></i>الإعدادات</span><span id="arr-sec3"><i class="fa-solid fa-chevron-left"></i></span>
+    <span><i class="fa-solid fa-sliders" style="margin-inline-end:6px"></i><span data-i18n="secSettings">الإعدادات</span></span><span id="arr-sec3" class="sidebar-arr"><i class="fa-solid fa-chevron-left"></i></span>
   </div>
   <div class="sidebar-menu" id="sec3" style="display:none">
-    <button class="sidebar-item" id="btnDarkMode" onclick="toggleDarkMode()"><span class="item-icon"><i class="fa-solid fa-moon"></i></span><span class="item-label" id="darkModeLabel">الوضع الليلي</span></button>
-    <button class="sidebar-item" onclick="changeLanguage()"><span class="item-icon"><i class="fa-solid fa-earth-americas"></i></span><span class="item-label">تغيير اللغة</span></button>
-    <button class="sidebar-item" onclick="openSettings()"><span class="item-icon"><i class="fa-solid fa-bell"></i></span><span class="item-label">الإشعارات</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openPrivacy()"><span class="item-icon"><i class="fa-solid fa-fingerprint"></i></span><span class="item-label">الخصوصية والأمان</span></button>
+    <button class="sidebar-item" id="btnDarkMode" onclick="toggleDarkMode()"><span class="item-icon"><i class="fa-solid fa-moon"></i></span><span class="item-label" id="darkModeLabel" data-i18n="menuDarkMode">الوضع الليلي</span></button>
+    <button class="sidebar-item" onclick="changeLanguage()"><span class="item-icon"><i class="fa-solid fa-earth-americas"></i></span><span class="item-label" data-i18n="menuChangeLang">تغيير اللغة</span></button>
+    <button class="sidebar-item" onclick="openSettings()"><span class="item-icon"><i class="fa-solid fa-bell"></i></span><span class="item-label" data-i18n="menuNotifications">الإشعارات</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); openPrivacy()"><span class="item-icon"><i class="fa-solid fa-fingerprint"></i></span><span class="item-label" data-i18n="menuPrivacy">الخصوصية والأمان</span></button>
   </div>
   <div class="sidebar-divider"></div>
   <div class="sidebar-section-title" onclick="toggleSection('sec4')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
-    <span><i class="fa-solid fa-circle-question" style="margin-left:6px"></i>المساعدة</span><span id="arr-sec4"><i class="fa-solid fa-chevron-left"></i></span>
+    <span><i class="fa-solid fa-circle-question" style="margin-inline-end:6px"></i><span data-i18n="secHelp">المساعدة</span></span><span id="arr-sec4" class="sidebar-arr"><i class="fa-solid fa-chevron-left"></i></span>
   </div>
   <div class="sidebar-menu" id="sec4" style="display:none">
-    <button class="sidebar-item" onclick="openAbout()"><span class="item-icon"><i class="fa-solid fa-mobile-screen-button"></i></span><span class="item-label">حول التطبيق</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openHelp()"><span class="item-icon"><i class="fa-solid fa-headset"></i></span><span class="item-label">المساعدة والدعم</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openPrivacy()"><span class="item-icon"><i class="fa-solid fa-file-contract"></i></span><span class="item-label">سياسة الخصوصية</span></button>
+    <button class="sidebar-item" onclick="openAbout()"><span class="item-icon"><i class="fa-solid fa-mobile-screen-button"></i></span><span class="item-label" data-i18n="menuAbout">حول التطبيق</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); openHelp()"><span class="item-icon"><i class="fa-solid fa-headset"></i></span><span class="item-label" data-i18n="menuHelpSupport">المساعدة والدعم</span></button>
+    <button class="sidebar-item" onclick="closeSidebar(); openPrivacy()"><span class="item-icon"><i class="fa-solid fa-file-contract"></i></span><span class="item-label" data-i18n="menuPrivacyPolicy">سياسة الخصوصية</span></button>
   </div>
   <div class="sidebar-footer">
-    <button class="sidebar-quick-btn" onclick="closeSidebar(); render()" title="الرئيسية"><i class="fa-solid fa-house"></i></button>
-    <button class="sidebar-quick-btn" id="quickDark" onclick="toggleDarkMode()" title="الوضع الليلي"><i class="fa-solid fa-moon"></i></button>
-    <button class="sidebar-quick-btn" onclick="closeSidebar(); openAddPerson()" title="إضافة شخص"><i class="fa-solid fa-user-plus"></i></button>
-    <button class="sidebar-quick-btn" onclick="closeSidebar(); exportData()" title="تصدير"><i class="fa-solid fa-file-export"></i></button>
-    <button class="sidebar-quick-btn danger-btn" onclick="closeSidebar(); logout()" title="تسجيل الخروج"><i class="fa-solid fa-right-from-bracket"></i></button>
+    <button class="sidebar-quick-btn" onclick="closeSidebar(); render()" title="الرئيسية" data-i18n-title="quickHome"><i class="fa-solid fa-house"></i></button>
+    <button class="sidebar-quick-btn" id="quickDark" onclick="toggleDarkMode()" title="الوضع الليلي" data-i18n-title="quickDark"><i class="fa-solid fa-moon"></i></button>
+    <button class="sidebar-quick-btn" onclick="closeSidebar(); openAddPerson()" title="إضافة شخص" data-i18n-title="quickAddPerson"><i class="fa-solid fa-user-plus"></i></button>
+    <button class="sidebar-quick-btn" onclick="closeSidebar(); exportData()" title="تصدير" data-i18n-title="quickExport"><i class="fa-solid fa-file-export"></i></button>
+    <button class="sidebar-quick-btn danger-btn" onclick="closeSidebar(); logout()" title="تسجيل الخروج" data-i18n-title="quickLogout"><i class="fa-solid fa-right-from-bracket"></i></button>
   </div>
 </div>
 
 <div class="modal-overlay" id="modalProfitCalculator" role="dialog" aria-modal="true" aria-labelledby="profitCalculatorTitle">
   <div class="modal-box profit-calculator-box">
     <div class="modal-head">
-      <span class="modal-title" id="profitCalculatorTitle"><i class="fa-solid fa-scale-balanced" style="margin-left:6px"></i>حاسبة توزيع الأرباح</span>
-      <button class="modal-close" onclick="closeModal('modalProfitCalculator')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      <span class="modal-title" id="profitCalculatorTitle"><i class="fa-solid fa-scale-balanced" style="margin-inline-end:6px"></i><span data-i18n="profitCalcTitle">حاسبة توزيع الأرباح</span></span>
+      <button class="modal-close" onclick="closeModal('modalProfitCalculator')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button>
     </div>
-    <p class="profit-calculator-help">أدخل مساهمة كل شريك لتظهر نسبته وربحه تلقائياً من إجمالي التكلفة والربح، حتى لو لم يكتمل توزيع رأس المال.</p>
+    <p class="profit-calculator-help" data-i18n="profitCalcHelp">أدخل مساهمة كل شريك لتظهر نسبته وربحه تلقائياً من إجمالي التكلفة والربح، حتى لو لم يكتمل توزيع رأس المال.</p>
     <div class="field-row">
       <div class="field">
-        <div class="field-lbl-row"><label class="field-lbl" for="profitCalcCost">التكلفة الإجمالية (ر.ق)</label></div>
+        <div class="field-lbl-row"><label class="field-lbl" for="profitCalcCost" data-i18n="profitCalcCostLbl">التكلفة الإجمالية (ر.ق)</label></div>
         <input class="inp" type="number" id="profitCalcCost" min="0.01" step="0.01" placeholder="0.00" oninput="updateProfitCalculator()"/>
       </div>
       <div class="field">
-        <div class="field-lbl-row"><label class="field-lbl" for="profitCalcProfit">إجمالي الربح (ر.ق)</label></div>
+        <div class="field-lbl-row"><label class="field-lbl" for="profitCalcProfit" data-i18n="profitCalcProfitLbl">إجمالي الربح (ر.ق)</label></div>
         <input class="inp" type="number" id="profitCalcProfit" min="0" step="0.01" placeholder="0.00" oninput="updateProfitCalculator()"/>
       </div>
     </div>
     <div class="profit-partners-head">
-      <span class="field-lbl">الشركاء ومساهماتهم</span>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="addProfitPartnerRow()"><i class="fa-solid fa-plus"></i> إضافة شريك</button>
+      <span class="field-lbl" data-i18n="profitPartnersHead">الشركاء ومساهماتهم</span>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="addProfitPartnerRow()"><i class="fa-solid fa-plus"></i> <span data-i18n="btnAddPartner">إضافة شريك</span></button>
     </div>
     <div id="profitCalcPartners"></div>
     <div class="profit-calc-status" id="profitCalcCapitalStatus" role="status" aria-live="polite"></div>
@@ -289,8 +292,8 @@
 <div class="modal-overlay" id="modalDashboard" role="dialog" aria-modal="true" aria-labelledby="dashboardTitle">
   <div class="modal-box" style="max-width:700px">
     <div class="modal-head">
-      <span class="modal-title" id="dashboardTitle"><i class="fa-solid fa-chart-pie" style="margin-left:6px"></i>لوحة التحكم والتقارير</span>
-      <button class="modal-close" onclick="closeModal('modalDashboard')"><i class="fa-solid fa-xmark"></i></button>
+      <span class="modal-title" id="dashboardTitle"><i class="fa-solid fa-chart-pie" style="margin-inline-end:6px"></i><span data-i18n="dashboardTitle">لوحة التحكم والتقارير</span></span>
+      <button class="modal-close" onclick="closeModal('modalDashboard')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div id="dashboardContent"></div>
   </div>
@@ -299,35 +302,41 @@
 <div class="modal-overlay" id="modalSettings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="modal-box settings-box">
     <div class="modal-head">
-      <span class="modal-title" id="settingsTitle"><i class="fa-solid fa-sliders" style="margin-left:6px"></i>الإعدادات والتذكيرات</span>
-      <button class="modal-close" onclick="closeModal('modalSettings')" aria-label="إغلاق الإعدادات"><i class="fa-solid fa-xmark"></i></button>
+      <span class="modal-title" id="settingsTitle"><i class="fa-solid fa-sliders" style="margin-inline-end:6px"></i><span data-i18n="settingsTitle">الإعدادات والتذكيرات</span></span>
+      <button class="modal-close" onclick="closeModal('modalSettings')" aria-label="إغلاق الإعدادات" data-i18n-aria-label="settingsCloseAria"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="settings-card">
-      <h3>تذكيرات الأقساط</h3>
-      <label class="setting-row"><span>إظهار تذكير داخل الموقع</span><input id="reminderEnabled" type="checkbox" checked onchange="saveSettings()"></label>
-      <label class="setting-row"><span>موعد التذكير قبل الاستحقاق</span>
+      <h3 data-i18n="settingsRemindersTitle">تذكيرات الأقساط</h3>
+      <label class="setting-row"><span data-i18n="settingShowReminder">إظهار تذكير داخل الموقع</span><input id="reminderEnabled" type="checkbox" checked onchange="saveSettings()"></label>
+      <label class="setting-row"><span data-i18n="settingReminderDays">موعد التذكير قبل الاستحقاق</span>
         <select class="inp setting-select" id="reminderDays" onchange="saveSettings()">
-          <option value="1">يوم واحد</option><option value="3" selected>3 أيام</option><option value="7">7 أيام</option><option value="14">14 يومًا</option>
+          <option value="1" data-i18n="day1">يوم واحد</option><option value="3" selected data-i18n="days3">3 أيام</option><option value="7" data-i18n="days7">7 أيام</option><option value="14" data-i18n="days14">14 يومًا</option>
         </select>
       </label>
-      <label class="setting-row"><span>إشعارات المتصفح أثناء فتح الموقع</span><input id="browserNotifications" type="checkbox" onchange="toggleBrowserNotifications(this.checked)"></label>
-      <p class="settings-note">إشعارات المتصفح تعمل عند فتح الموقع فقط. الإشعارات عندما يكون مغلقًا تحتاج إلى خدمة إشعارات خلفية.</p>
+      <label class="setting-row"><span data-i18n="settingBrowserNotif">إشعارات المتصفح أثناء فتح الموقع</span><input id="browserNotifications" type="checkbox" onchange="toggleBrowserNotifications(this.checked)"></label>
+      <p class="settings-note" data-i18n="settingBrowserNotifNote">إشعارات المتصفح تعمل عند فتح الموقع فقط. الإشعارات عندما يكون مغلقًا تحتاج إلى خدمة إشعارات خلفية.</p>
     </div>
     <div class="settings-card">
-      <h3>المظهر وطريقة العرض</h3>
-      <label class="setting-row"><span>الوضع الليلي</span><input id="settingsDarkMode" type="checkbox" onchange="setDarkMode(this.checked)"></label>
-      <label class="setting-row"><span>إخفاء المبالغ المالية (وضع الخصوصية)</span><input id="settingsPrivacyMode" type="checkbox" onchange="setPrivacyMode(this.checked)"></label>
-      <label class="setting-row"><span>عرض الأرقام بالأرقام العربية</span><input id="arabicNumerals" type="checkbox" onchange="saveSettings()"></label>
+      <h3 data-i18n="settingsAppearanceTitle">المظهر وطريقة العرض</h3>
+      <label class="setting-row"><span data-i18n="settingLanguageLabel">لغة الواجهة</span>
+        <select class="inp setting-select" id="settingsLanguage" onchange="setAppLanguage(this.value)">
+          <option value="ar" data-i18n="langOptionAr">العربية</option>
+          <option value="en" data-i18n="langOptionEn">English</option>
+        </select>
+      </label>
+      <label class="setting-row"><span data-i18n="settingDarkMode">الوضع الليلي</span><input id="settingsDarkMode" type="checkbox" onchange="setDarkMode(this.checked)"></label>
+      <label class="setting-row"><span data-i18n="settingPrivacyMode">إخفاء المبالغ المالية (وضع الخصوصية)</span><input id="settingsPrivacyMode" type="checkbox" onchange="setPrivacyMode(this.checked)"></label>
+      <label class="setting-row"><span data-i18n="settingArabicNumerals">عرض الأرقام بالأرقام العربية</span><input id="arabicNumerals" type="checkbox" onchange="saveSettings()"></label>
     </div>
-    <div class="modal-acts"><button class="btn btn-ghost btn-sm" onclick="closeModal('modalSettings')">إغلاق</button></div>
+    <div class="modal-acts"><button class="btn btn-ghost btn-sm" onclick="closeModal('modalSettings')" data-i18n="btnClose">إغلاق</button></div>
   </div>
 </div>
 
 <div class="modal-overlay" id="modalInfo" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
   <div class="modal-box">
     <div class="modal-head">
-      <span class="modal-title"><i class="fa-solid fa-circle-info"></i><span id="infoTitle">معلومات</span></span>
-      <button class="modal-close" onclick="closeModal('modalInfo')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      <span class="modal-title"><i class="fa-solid fa-circle-info"></i><span id="infoTitle" data-i18n="infoTitleDefault">معلومات</span></span>
+      <button class="modal-close" onclick="closeModal('modalInfo')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div id="infoContent" class="info-content"></div>
   </div>
@@ -336,8 +345,8 @@
 <div class="modal-overlay" id="modalSadaqa" role="dialog" aria-modal="true" aria-labelledby="sadaqaTitle">
   <div class="modal-box" style="max-width:600px">
     <div class="modal-head">
-      <span class="modal-title" id="sadaqaTitle"><i class="fa-solid fa-hand-holding-heart" style="margin-left:6px"></i>تفاصيل الصدقة</span>
-      <button class="modal-close" onclick="closeModal('modalSadaqa')"><i class="fa-solid fa-xmark"></i></button>
+      <span class="modal-title" id="sadaqaTitle"><i class="fa-solid fa-hand-holding-heart" style="margin-inline-end:6px"></i><span data-i18n="sadaqaModalTitle">تفاصيل الصدقة</span></span>
+      <button class="modal-close" onclick="closeModal('modalSadaqa')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div id="sadaqaContent"></div>
   </div>
@@ -346,8 +355,8 @@
 <div class="modal-overlay" id="modalArchive" role="dialog" aria-modal="true" aria-labelledby="archiveTitle">
   <div class="modal-box" style="max-width:600px">
     <div class="modal-head">
-      <span class="modal-title" id="archiveTitle"><i class="fa-solid fa-box-archive" style="margin-left:6px"></i>الأرشيف</span>
-      <button class="modal-close" onclick="closeModal('modalArchive')"><i class="fa-solid fa-xmark"></i></button>
+      <span class="modal-title" id="archiveTitle"><i class="fa-solid fa-box-archive" style="margin-inline-end:6px"></i><span data-i18n="archiveTitle">الأرشيف</span></span>
+      <button class="modal-close" onclick="closeModal('modalArchive')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div id="archiveList"></div>
   </div>
@@ -356,16 +365,16 @@
 <div class="modal-overlay" id="modalPerson" role="dialog" aria-modal="true" aria-labelledby="personModalTitle">
   <div class="modal-box" style="max-width:400px">
     <div class="modal-head">
-      <span class="modal-title" id="personModalTitle"><i class="fa-solid fa-user-plus"></i> إضافة شخص جديد</span>
-      <button class="modal-close" onclick="closeModal('modalPerson')"><i class="fa-solid fa-xmark"></i></button>
+      <span class="modal-title" id="personModalTitle"><i class="fa-solid fa-user-plus"></i> <span data-i18n="modalPersonAddTitle">إضافة شخص جديد</span></span>
+      <button class="modal-close" onclick="closeModal('modalPerson')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="field">
-      <div class="field-lbl-row"><span class="field-lbl">الاسم الكامل</span></div>
-      <input class="inp" id="newPersonName" placeholder="أدخل الاسم..." onkeydown="if(event.key==='Enter')savePersonModal()"/>
+      <div class="field-lbl-row"><span class="field-lbl" data-i18n="personFullNameLbl">الاسم الكامل</span></div>
+      <input class="inp" id="newPersonName" placeholder="أدخل الاسم..." data-i18n-placeholder="personNamePlaceholder" onkeydown="if(event.key==='Enter')savePersonModal()"/>
     </div>
     <div class="modal-acts">
-      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalPerson')">إلغاء</button>
-      <button class="btn btn-blue btn-sm" onclick="savePersonModal()">حفظ</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalPerson')" data-i18n="btnCancel">إلغاء</button>
+      <button class="btn btn-blue btn-sm" onclick="savePersonModal()" data-i18n="btnSave">حفظ</button>
     </div>
   </div>
 </div>
@@ -373,55 +382,55 @@
 <div class="modal-overlay" id="modalDeal" role="dialog" aria-modal="true" aria-labelledby="dealModalTitle">
   <div class="modal-box deal-modal-box">
     <div class="modal-head">
-      <span class="modal-title"><i class="fa-solid fa-file-signature" id="dealModalIcon"></i><span id="dealModalTitle">إضافة صفقة جديدة</span></span>
-      <button class="modal-close" onclick="closeModal('modalDeal')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      <span class="modal-title"><i class="fa-solid fa-file-signature" id="dealModalIcon"></i><span id="dealModalTitle" data-i18n="dealAddTitle">إضافة صفقة جديدة</span></span>
+      <button class="modal-close" onclick="closeModal('modalDeal')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
     <div class="deal-modal-body">
-      <section class="form-card" aria-label="بيانات العميل والصفقة">
+      <section class="form-card" aria-label="بيانات العميل والصفقة" data-i18n-aria-label="dealSecClientTitle">
         <div class="form-card-head">
-          <div class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-user-tag"></i></span>بيانات العميل والصفقة</div>
-          <span class="form-card-sub">أساسي</span>
+          <div class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-user-tag"></i></span><span data-i18n="dealSecClientTitle">بيانات العميل والصفقة</span></div>
+          <span class="form-card-sub" data-i18n="dealSecClientSub">أساسي</span>
         </div>
         <div class="field-row">
-          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-mobile-screen-button"></i>اسم العميل / نوع الجهاز</span></div><input class="inp" id="d_name" placeholder="مثال: iPhone 15 Pro Max، حمد..." oninput="previewDeal()"/></div>
-          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-brands fa-whatsapp"></i>رقم العميل (واتساب)</span><span class="field-hint">اختياري</span></div><input class="inp" type="tel" id="d_phone" placeholder="مثال: 974XXXXXXXX" oninput="previewDeal()"/></div>
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-mobile-screen-button"></i><span data-i18n="dealDeviceClientLbl">اسم العميل / نوع الجهاز</span></span></div><input class="inp" id="d_name" placeholder="مثال: iPhone 15 Pro Max، حمد..." data-i18n-placeholder="dealDeviceClientPh" oninput="previewDeal()"/></div>
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-brands fa-whatsapp"></i><span data-i18n="dealPhoneLbl">رقم العميل (واتساب)</span></span><span class="field-hint" data-i18n="optionalHint">اختياري</span></div><input class="inp" type="tel" id="d_phone" placeholder="مثال: 974XXXXXXXX" data-i18n-placeholder="dealPhonePh" oninput="previewDeal()"/></div>
         </div>
       </section>
 
-      <section class="form-card" aria-label="التسعير والمدة والتواريخ">
+      <section class="form-card" aria-label="التسعير والمدة والتواريخ" data-i18n-aria-label="dealSecPricingTitle">
         <div class="form-card-head">
-          <div class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-calculator"></i></span>التسعير والمدة والأقساط</div>
-          <span class="form-card-sub">بالريال القطري</span>
+          <div class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-calculator"></i></span><span data-i18n="dealSecPricingTitle">التسعير والمدة والأقساط</span></div>
+          <span class="form-card-sub" data-i18n="dealSecPricingSub">بالريال القطري</span>
         </div>
         <div class="field-row">
-          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-tag"></i>سعر الجهاز (ر.ق)</span></div><input class="inp" type="number" id="d_price" min="0" step="0.01" placeholder="0.00" oninput="previewDeal()"/></div>
-          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-chart-line"></i>الربح لكل جهاز (ر.ق)</span></div><input class="inp" type="number" id="d_profit" min="0" step="0.01" placeholder="0.00" oninput="previewDeal()"/></div>
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-tag"></i><span data-i18n="dealPriceLbl">سعر الجهاز (ر.ق)</span></span></div><input class="inp" type="number" id="d_price" min="0" step="0.01" placeholder="0.00" oninput="previewDeal()"/></div>
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-chart-line"></i><span data-i18n="dealProfitLbl">الربح لكل جهاز (ر.ق)</span></span></div><input class="inp" type="number" id="d_profit" min="0" step="0.01" placeholder="0.00" oninput="previewDeal()"/></div>
         </div>
 
         <div class="field-row">
-          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-layer-group"></i>عدد الأجهزة</span></div><input class="inp" type="number" id="d_count" min="1" step="1" oninput="previewDeal()" placeholder="1"/></div>
-          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-clock"></i>المدة (شهر)</span></div><input class="inp" type="number" id="d_months" min="1" step="1" oninput="previewDeal(); autoSetEndDate()" placeholder="1"/></div>
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-layer-group"></i><span data-i18n="dealCountLbl">عدد الأجهزة</span></span></div><input class="inp" type="number" id="d_count" min="1" step="1" oninput="previewDeal()" placeholder="1"/></div>
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-clock"></i><span data-i18n="dealMonthsLbl">المدة (شهر)</span></span></div><input class="inp" type="number" id="d_months" min="1" step="1" oninput="previewDeal(); autoSetEndDate()" placeholder="1"/></div>
         </div>
 
-        <div class="duration-presets" aria-label="اختيار سريع للمدة">
-          <button type="button" class="preset-chip" data-months="3" onclick="setDealDurationPreset(3)">3 شهور</button>
-          <button type="button" class="preset-chip" data-months="6" onclick="setDealDurationPreset(6)">6 شهور</button>
-          <button type="button" class="preset-chip" data-months="9" onclick="setDealDurationPreset(9)">9 شهور</button>
-          <button type="button" class="preset-chip" data-months="12" onclick="setDealDurationPreset(12)">12 شهر</button>
+        <div class="duration-presets" aria-label="اختيار سريع للمدة" data-i18n-aria-label="durationPresetsAria">
+          <button type="button" class="preset-chip" data-months="3" onclick="setDealDurationPreset(3)" data-i18n="preset3m">3 شهور</button>
+          <button type="button" class="preset-chip" data-months="6" onclick="setDealDurationPreset(6)" data-i18n="preset6m">6 شهور</button>
+          <button type="button" class="preset-chip" data-months="9" onclick="setDealDurationPreset(9)" data-i18n="preset9m">9 شهور</button>
+          <button type="button" class="preset-chip" data-months="12" onclick="setDealDurationPreset(12)" data-i18n="preset12m">12 شهر</button>
         </div>
 
         <div class="auto-totals-strip">
           <div class="auto-total-cell">
-            <label for="d_price_all">مجموع الأسعار</label>
+            <label for="d_price_all" data-i18n="dealTotalPricesLbl">مجموع الأسعار</label>
             <input class="inp inp-ro" type="number" id="d_price_all" placeholder="0.00" readonly/>
           </div>
           <div class="auto-total-cell">
-            <label for="d_profit_all">مجموع الأرباح</label>
+            <label for="d_profit_all" data-i18n="dealTotalProfitsLbl">مجموع الأرباح</label>
             <input class="inp inp-ro" type="number" id="d_profit_all" placeholder="0.00" readonly/>
           </div>
           <div class="auto-total-cell auto-total-cell-primary">
-            <label for="d_check_amount">إجمالي الصفقة</label>
+            <label for="d_check_amount" data-i18n="dealGrandTotalLbl">إجمالي الصفقة</label>
             <input class="inp inp-ro" type="number" id="d_check_amount" placeholder="0.00" readonly/>
           </div>
         </div>
@@ -429,49 +438,49 @@
         <div class="field-row">
           <div class="field">
             <div class="field-lbl-row">
-              <label class="field-lbl"><i class="fa-solid fa-calendar-days"></i>تاريخ الشراء</label>
-              <button type="button" class="date-today-btn" onclick="setDealStartToday()">اليوم</button>
+              <label class="field-lbl"><i class="fa-solid fa-calendar-days"></i><span data-i18n="dealStartDateLbl">تاريخ الشراء</span></label>
+              <button type="button" class="date-today-btn" onclick="setDealStartToday()" data-i18n="btnToday">اليوم</button>
             </div>
             <div class="date-picker">
-              <select class="fsel" id="d_from_d" onchange="previewDeal(); autoSetEndDate()"><option value="">يوم</option></select>
-              <select class="fsel" id="d_from_m" onchange="previewDeal(); autoSetEndDate()"><option value="">الشهر</option></select>
-              <select class="fsel" id="d_from_y" onchange="previewDeal(); autoSetEndDate()"><option value="">السنة</option></select>
+              <select class="fsel" id="d_from_d" onchange="previewDeal(); autoSetEndDate()"><option value="" data-i18n="dateDay">يوم</option></select>
+              <select class="fsel" id="d_from_m" onchange="previewDeal(); autoSetEndDate()"><option value="" data-i18n="dateMonth">الشهر</option></select>
+              <select class="fsel" id="d_from_y" onchange="previewDeal(); autoSetEndDate()"><option value="" data-i18n="dateYear">السنة</option></select>
             </div>
             <div class="date-display" id="d_from_preview"></div>
           </div>
 
           <div class="field">
-            <div class="field-lbl-row"><label class="field-lbl"><i class="fa-solid fa-hourglass-end"></i>تاريخ الانتهاء</label></div>
+            <div class="field-lbl-row"><label class="field-lbl"><i class="fa-solid fa-hourglass-end"></i><span data-i18n="dealEndDateLbl">تاريخ الانتهاء</span></label></div>
             <div class="date-picker">
-              <select class="fsel" id="d_to_d" onchange="previewDeal()"><option value="">يوم</option></select>
-              <select class="fsel" id="d_to_m" onchange="previewDeal()"><option value="">الشهر</option></select>
-              <select class="fsel" id="d_to_y" onchange="previewDeal()"><option value="">السنة</option></select>
+              <select class="fsel" id="d_to_d" onchange="previewDeal()"><option value="" data-i18n="dateDay">يوم</option></select>
+              <select class="fsel" id="d_to_m" onchange="previewDeal()"><option value="" data-i18n="dateMonth">الشهر</option></select>
+              <select class="fsel" id="d_to_y" onchange="previewDeal()"><option value="" data-i18n="dateYear">السنة</option></select>
             </div>
             <div class="date-display" id="d_to_preview"></div>
           </div>
         </div>
 
         <div class="field">
-          <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-list-check"></i>حالة الصفقة</span></div>
+          <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-list-check"></i><span data-i18n="dealStatusLbl">حالة الصفقة</span></span></div>
           <select class="inp" id="d_status" style="appearance:menulist">
-            <option value="active">نشطة</option>
-            <option value="pending">انتظار شيك</option>
-            <option value="closed">مكتملة</option>
+            <option value="active" data-i18n="statusOptActive">نشطة</option>
+            <option value="pending" data-i18n="statusOptPending">انتظار شيك</option>
+            <option value="closed" data-i18n="statusOptClosed">مكتملة</option>
           </select>
         </div>
       </section>
 
-      <section class="form-card" aria-label="الشركاء وتوزيع رأس المال">
+      <section class="form-card" aria-label="الشركاء وتوزيع رأس المال" data-i18n-aria-label="dealSecPartnersTitle">
         <div class="form-card-head">
-          <div class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-handshake"></i></span>الشركاء وتوزيع رأس المال</div>
-          <span class="form-card-sub">اختياري</span>
+          <div class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-handshake"></i></span><span data-i18n="dealSecPartnersTitle">الشركاء وتوزيع رأس المال</span></div>
+          <span class="form-card-sub" data-i18n="optionalHint">اختياري</span>
         </div>
         <label class="partner-toggle-row" for="d_hasPartner">
           <span class="partner-toggle-info">
             <span class="form-card-icon"><i class="fa-solid fa-users"></i></span>
             <span>
-              <strong>يوجد شركاء في الصفقة</strong>
-              <small>أدخل الشركاء فقط، والمبلغ المتبقي يُحسب تلقائياً لك مع ربحه</small>
+              <strong data-i18n="hasPartnersTitle">يوجد شركاء في الصفقة</strong>
+              <small data-i18n="hasPartnersSub">أدخل الشركاء فقط، والمبلغ المتبقي يُحسب تلقائياً لك مع ربحه</small>
             </span>
           </span>
           <input type="checkbox" class="partner-toggle-check" id="d_hasPartner" onchange="togglePartnerFields()"/>
@@ -483,7 +492,7 @@
           <div id="partnerAllocBar" class="partner-alloc-wrap" style="display:none"></div>
           <div id="partnerRows" style="max-height:45vh;overflow-y:auto;overscroll-behavior:contain"></div>
           <button type="button" class="btn btn-ghost btn-sm" onclick="addPartnerRow()" style="width:100%;justify-content:center;margin-top:4px">
-            <i class="fa-solid fa-user-plus"></i> إضافة شريك جديد
+            <i class="fa-solid fa-user-plus"></i> <span data-i18n="btnAddNewPartner">إضافة شريك جديد</span>
           </button>
           <div id="partnerSharePreview"></div>
         </div>
@@ -491,116 +500,116 @@
 
       <details class="form-card form-collapsible" id="dealAttachmentsCollapse">
         <summary>
-          <span class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-paperclip"></i></span>الملاحظات والتصنيفات وصورة الشيك</span>
+          <span class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-paperclip"></i></span><span data-i18n="dealSecAttachmentsTitle">الملاحظات والتصنيفات وصورة الشيك</span></span>
           <i class="fa-solid fa-chevron-down collapse-chev"></i>
         </summary>
-        <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-note-sticky"></i>ملاحظات</span><span class="field-hint">اختياري</span></div><textarea class="inp" id="d_notes" rows="2" placeholder="أي تفاصيل إضافية..."></textarea></div>
-        <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-tags"></i>تصنيفات</span><span class="field-hint">افصل بينها بفاصلة</span></div><input class="inp" id="d_tags" placeholder="مثال: آيفون، مستعمل، أولوية"/></div>
+        <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-note-sticky"></i><span data-i18n="notesLbl">ملاحظات</span></span><span class="field-hint" data-i18n="optionalHint">اختياري</span></div><textarea class="inp" id="d_notes" rows="2" placeholder="أي تفاصيل إضافية..." data-i18n-placeholder="notesPh"></textarea></div>
+        <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-tags"></i><span data-i18n="tagsLbl">تصنيفات</span></span><span class="field-hint" data-i18n="tagsHint">افصل بينها بفاصلة</span></div><input class="inp" id="d_tags" placeholder="مثال: آيفون، مستعمل، أولوية" data-i18n-placeholder="tagsPh"/></div>
         <div class="field">
-          <div class="field-lbl-row"><label class="field-lbl"><i class="fa-solid fa-image"></i>صورة الشيك</label><span class="field-hint">اختياري</span></div>
-          <div id="d_img_section" style="display:none;margin-bottom:8px"><div class="img-section"><span style="font-size:12px;flex:1;color:var(--sub);font-weight:700"><i class="fa-solid fa-paperclip" style="margin-left:5px;color:var(--blue)"></i>يوجد صورة مرفقة</span><button type="button" class="bsm b-img" onclick="viewDealImage()"><i class="fa-solid fa-eye"></i> عرض</button><button type="button" class="bsm b-del" onclick="deleteDealImage()"><i class="fa-solid fa-trash"></i> حذف</button></div></div>
+          <div class="field-lbl-row"><label class="field-lbl"><i class="fa-solid fa-image"></i><span data-i18n="checkImgLbl">صورة الشيك</span></label><span class="field-hint" data-i18n="optionalHint">اختياري</span></div>
+          <div id="d_img_section" style="display:none;margin-bottom:8px"><div class="img-section"><span style="font-size:12px;flex:1;color:var(--sub);font-weight:700"><i class="fa-solid fa-paperclip" style="margin-inline-end:5px;color:var(--blue)"></i><span data-i18n="hasAttachedImg">يوجد صورة مرفقة</span></span><button type="button" class="bsm b-img" onclick="viewDealImage()"><i class="fa-solid fa-eye"></i> <span data-i18n="btnView">عرض</span></button><button type="button" class="bsm b-del" onclick="deleteDealImage()"><i class="fa-solid fa-trash"></i> <span data-i18n="btnDelete">حذف</span></button></div></div>
           <input class="inp" type="file" id="d_image" accept="image/*" onchange="handleImageUpload()"/>
-          <div id="d_img_size_warn" class="img-size-warn"><i class="fa-solid fa-circle-exclamation"></i> حجم الصورة كبير — سيتم ضغطها، لكن يُنصح بعدم إكثار الصور الكبيرة للحفاظ على حد التخزين السحابي.</div>
+          <div id="d_img_size_warn" class="img-size-warn"><i class="fa-solid fa-circle-exclamation"></i> <span data-i18n="imgWarnLarge">حجم الصورة كبير — سيتم ضغطها، لكن يُنصح بعدم إكثار الصور الكبيرة للحفاظ على حد التخزين السحابي.</span></div>
           <img id="d_img_preview" class="img-preview" style="display:none"/>
         </div>
       </details>
 
-      <section class="form-card" aria-label="الملخص المالي للصفقة">
+      <section class="form-card" aria-label="الملخص المالي للصفقة" data-i18n-aria-label="dealSecSummaryTitle">
         <div class="form-card-head">
-          <div class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-file-invoice-dollar"></i></span>الملخص المالي للصفقة</div>
-          <span class="form-card-sub">تحديث فوري</span>
+          <div class="form-card-title"><span class="form-card-icon"><i class="fa-solid fa-file-invoice-dollar"></i></span><span data-i18n="dealSecSummaryTitle">الملخص المالي للصفقة</span></div>
+          <span class="form-card-sub" data-i18n="dealSecSummarySub">تحديث فوري</span>
         </div>
         <div class="exec-kpi-grid">
           <div class="exec-kpi-card">
-            <span class="exec-kpi-lbl">إجمالي المطلوب من العميل</span>
+            <span class="exec-kpi-lbl" data-i18n="pvTotalReqLbl">إجمالي المطلوب من العميل</span>
             <strong class="exec-kpi-val money-mask" id="pv_total">—</strong>
           </div>
           <div class="exec-kpi-card">
-            <span class="exec-kpi-lbl">القسط الشهري</span>
+            <span class="exec-kpi-lbl" data-i18n="pvMonthlyLbl">القسط الشهري</span>
             <strong class="exec-kpi-val" id="pv_monthly">—</strong>
           </div>
           <div class="exec-kpi-card is-profit">
-            <span class="exec-kpi-lbl">صافي ربحك بعد الشركاء</span>
+            <span class="exec-kpi-lbl" data-i18n="pvNetProfitLbl">صافي ربحك بعد الشركاء</span>
             <strong class="exec-kpi-val money-mask" id="pv_profit">—</strong>
           </div>
           <div class="exec-kpi-card">
-            <span class="exec-kpi-lbl"><i class="fa-solid fa-hand-holding-heart" style="margin-left:4px;color:var(--green)"></i>الصدقة (1%)</span>
+            <span class="exec-kpi-lbl"><i class="fa-solid fa-hand-holding-heart" style="margin-inline-end:4px;color:var(--green)"></i><span data-i18n="pvSadaqaLbl">الصدقة (1%)</span></span>
             <strong class="exec-kpi-val money-mask" id="pv_sadaqa" style="color:var(--green)">—</strong>
             <small class="exec-kpi-sub" id="pv_sadaqa_status"></small>
           </div>
         </div>
         <div class="exec-rows-list">
-          <div class="exec-row"><span class="exec-row-lbl">رأس مال الصفقة الكلي</span><span class="exec-row-val money-mask" id="pv_cost">—</span></div>
-          <div class="exec-row"><span class="exec-row-lbl">العائد على الاستثمار (ROI)</span><span class="exec-row-val" id="pv_roi">—</span></div>
-          <div class="exec-row"><span class="exec-row-lbl">متوسط الربح الشهري</span><span class="exec-row-val money-mask" id="pv_pct">—</span></div>
-          <div class="exec-row"><span class="exec-row-lbl">تاريخ الانتهاء</span><span class="exec-row-val" id="pv_expire">—</span></div>
-          <div class="exec-row" id="pv_partner" style="display:none"><span class="exec-row-lbl" style="color:var(--blue)"><i class="fa-solid fa-handshake" style="margin-left:4px"></i>إجمالي مستحقات الشركاء</span><span class="exec-row-val money-mask" id="pv_partner_val" style="color:var(--blue)">—</span></div>
+          <div class="exec-row"><span class="exec-row-lbl" data-i18n="pvCapitalLbl">رأس مال الصفقة الكلي</span><span class="exec-row-val money-mask" id="pv_cost">—</span></div>
+          <div class="exec-row"><span class="exec-row-lbl" data-i18n="pvRoiLbl">العائد على الاستثمار (ROI)</span><span class="exec-row-val" id="pv_roi">—</span></div>
+          <div class="exec-row"><span class="exec-row-lbl" data-i18n="pvMonthlyProfitLbl">متوسط الربح الشهري</span><span class="exec-row-val money-mask" id="pv_pct">—</span></div>
+          <div class="exec-row"><span class="exec-row-lbl" data-i18n="pvExpireLbl">تاريخ الانتهاء</span><span class="exec-row-val" id="pv_expire">—</span></div>
+          <div class="exec-row" id="pv_partner" style="display:none"><span class="exec-row-lbl" style="color:var(--blue)"><i class="fa-solid fa-handshake" style="margin-inline-end:4px"></i><span data-i18n="pvPartnersDueLbl">إجمالي مستحقات الشركاء</span></span><span class="exec-row-val money-mask" id="pv_partner_val" style="color:var(--blue)">—</span></div>
         </div>
       </section>
     </div>
 
     <div class="modal-acts deal-modal-footer">
-      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalDeal')">إلغاء</button>
-      <button class="btn btn-green btn-sm" onclick="saveDeal()"><i class="fa-solid fa-floppy-disk"></i> حفظ الصفقة</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalDeal')" data-i18n="btnCancel">إلغاء</button>
+      <button class="btn btn-green btn-sm" onclick="saveDeal()"><i class="fa-solid fa-floppy-disk"></i> <span data-i18n="btnSaveDeal">حفظ الصفقة</span></button>
     </div>
   </div>
 </div>
 
-<div class="modal-overlay" id="modalPayment" role="dialog" aria-modal="true" aria-label="تسجيل دفعة">
+<div class="modal-overlay" id="modalPayment" role="dialog" aria-modal="true" aria-label="تسجيل دفعة" data-i18n-aria-label="paymentModalAria">
   <div class="modal-box" style="max-width:400px">
-    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-money-bill-wave" style="margin-left:6px"></i>تسجيل دفعة جديدة</span><button class="modal-close" onclick="closeModal('modalPayment')"><i class="fa-solid fa-xmark"></i></button></div>
-    <div class="field"><div class="field-lbl-row"><span class="field-lbl">تاريخ الدفع</span></div><input class="inp" type="date" id="p_date"/></div>
-    <div class="field"><div class="field-lbl-row"><span class="field-lbl">المبلغ — ر.ق</span><span class="field-hint" id="p_hint" style="color:var(--amber);font-weight:700"></span></div><input class="inp" type="number" id="p_amount" min="0.01" step="0.01" placeholder="0.00" onkeydown="if(event.key==='Enter')savePayment()"/></div>
-    <div class="field"><div class="field-lbl-row"><span class="field-lbl">ملاحظة</span></div><input class="inp" id="p_note" placeholder="اختياري..." onkeydown="if(event.key==='Enter')savePayment()"/></div>
+    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-money-bill-wave" style="margin-inline-end:6px"></i><span data-i18n="paymentModalTitle">تسجيل دفعة جديدة</span></span><button class="modal-close" onclick="closeModal('modalPayment')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="field"><div class="field-lbl-row"><span class="field-lbl" data-i18n="paymentDateLbl">تاريخ الدفع</span></div><input class="inp" type="date" id="p_date"/></div>
+    <div class="field"><div class="field-lbl-row"><span class="field-lbl" data-i18n="paymentAmountLbl">المبلغ — ر.ق</span><span class="field-hint" id="p_hint" style="color:var(--amber);font-weight:700"></span></div><input class="inp" type="number" id="p_amount" min="0.01" step="0.01" placeholder="0.00" onkeydown="if(event.key==='Enter')savePayment()"/></div>
+    <div class="field"><div class="field-lbl-row"><span class="field-lbl" data-i18n="paymentNoteLbl">ملاحظة</span></div><input class="inp" id="p_note" placeholder="اختياري..." data-i18n-placeholder="paymentNotePh" onkeydown="if(event.key==='Enter')savePayment()"/></div>
     <div class="modal-acts">
-      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalPayment')">إلغاء</button>
-      <button class="btn btn-blue btn-sm" onclick="savePayment()">تسجيل الدفعة</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalPayment')" data-i18n="btnCancel">إلغاء</button>
+      <button class="btn btn-blue btn-sm" onclick="savePayment()" data-i18n="btnRecordPayment">تسجيل الدفعة</button>
     </div>
   </div>
 </div>
 
 <div class="modal-overlay" id="modalEditSadaqa" role="dialog" aria-modal="true" aria-labelledby="editSadaqaTitle">
   <div class="modal-box" style="max-width:400px">
-    <div class="modal-head"><span class="modal-title" id="editSadaqaTitle"><i class="fa-solid fa-hand-holding-heart" style="margin-left:6px"></i>تعديل دفعة الصدقة</span><button class="modal-close" onclick="closeModal('modalEditSadaqa')"><i class="fa-solid fa-xmark"></i></button></div>
-    <div class="field"><div class="field-lbl-row"><span class="field-lbl">المبلغ — ر.ق</span><span class="field-hint" id="es_hint" style="color:var(--green);font-weight:700"></span></div><input class="inp" type="number" id="es_amount" min="0.01" step="0.01" placeholder="0.00" onkeydown="if(event.key==='Enter')saveEditedSadaqaPayment()"/></div>
-    <div class="field"><div class="field-lbl-row"><span class="field-lbl">ملاحظة</span></div><input class="inp" id="es_note" placeholder="اختياري..." onkeydown="if(event.key==='Enter')saveEditedSadaqaPayment()"/></div>
+    <div class="modal-head"><span class="modal-title" id="editSadaqaTitle"><i class="fa-solid fa-hand-holding-heart" style="margin-inline-end:6px"></i><span data-i18n="sadaqaEditTitle">تعديل دفعة الصدقة</span></span><button class="modal-close" onclick="closeModal('modalEditSadaqa')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="field"><div class="field-lbl-row"><span class="field-lbl" data-i18n="paymentAmountLbl">المبلغ — ر.ق</span><span class="field-hint" id="es_hint" style="color:var(--green);font-weight:700"></span></div><input class="inp" type="number" id="es_amount" min="0.01" step="0.01" placeholder="0.00" onkeydown="if(event.key==='Enter')saveEditedSadaqaPayment()"/></div>
+    <div class="field"><div class="field-lbl-row"><span class="field-lbl" data-i18n="paymentNoteLbl">ملاحظة</span></div><input class="inp" id="es_note" placeholder="اختياري..." data-i18n-placeholder="paymentNotePh" onkeydown="if(event.key==='Enter')saveEditedSadaqaPayment()"/></div>
     <div class="modal-acts">
-      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalEditSadaqa')">إلغاء</button>
-      <button class="btn btn-green btn-sm" onclick="saveEditedSadaqaPayment()">حفظ التعديل</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalEditSadaqa')" data-i18n="btnCancel">إلغاء</button>
+      <button class="btn btn-green btn-sm" onclick="saveEditedSadaqaPayment()" data-i18n="btnSaveEdit">حفظ التعديل</button>
     </div>
   </div>
 </div>
 
-<div class="modal-overlay" id="modalImageView" role="dialog" aria-modal="true" aria-label="عرض صورة الشيك">
+<div class="modal-overlay" id="modalImageView" role="dialog" aria-modal="true" aria-label="عرض صورة الشيك" data-i18n-aria-label="imageViewTitle">
   <div class="modal-box" style="max-width:500px;text-align:center">
-    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-image" style="margin-left:6px"></i>صورة الشيك</span><button class="modal-close" onclick="closeModal('modalImageView')"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-image" style="margin-inline-end:6px"></i><span data-i18n="imageViewTitle">صورة الشيك</span></span><button class="modal-close" onclick="closeModal('modalImageView')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button></div>
     <img id="fullDealImage" src="" style="max-width:100%;border-radius:14px;box-shadow:var(--shadow)"/>
-    <button class="btn btn-ghost btn-sm" style="margin-top:12px;width:100%" onclick="closeModal('modalImageView')">إغلاق</button>
+    <button class="btn btn-ghost btn-sm" style="margin-top:12px;width:100%" onclick="closeModal('modalImageView')" data-i18n="btnClose">إغلاق</button>
   </div>
 </div>
 
-<div class="modal-overlay" id="modalConfirm" role="dialog" aria-modal="true" aria-label="تأكيد الإجراء">
+<div class="modal-overlay" id="modalConfirm" role="dialog" aria-modal="true" aria-label="تأكيد الإجراء" data-i18n-aria-label="confirmTitle">
   <div class="modal-box">
-    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-triangle-exclamation"></i>تأكيد الإجراء</span><button class="modal-close" onclick="closeModal('modalConfirm')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-triangle-exclamation"></i><span data-i18n="confirmTitle">تأكيد الإجراء</span></span><button class="modal-close" onclick="closeModal('modalConfirm')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="confirm-icon"><i class="fa-solid fa-trash"></i></div>
-    <div class="confirm-msg" id="confirmMsg">هل أنت متأكد؟</div>
-    <div class="confirm-sub" id="confirmSub">هذا الإجراء لا يمكن التراجع عنه</div>
+    <div class="confirm-msg" id="confirmMsg" data-i18n="confirmQuestion">هل أنت متأكد؟</div>
+    <div class="confirm-sub" id="confirmSub" data-i18n="confirmDefaultSub">هذا الإجراء لا يمكن التراجع عنه</div>
     <div class="modal-acts">
-      <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('modalConfirm')">إلغاء</button>
-      <button type="button" class="btn btn-danger btn-sm" id="confirmBtn"><i class="fa-solid fa-trash"></i> حذف</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('modalConfirm')" data-i18n="btnCancel">إلغاء</button>
+      <button type="button" class="btn btn-danger btn-sm" id="confirmBtn"><i class="fa-solid fa-trash"></i> <span data-i18n="btnDelete">حذف</span></button>
     </div>
   </div>
 </div>
 
-<div class="modal-overlay" id="modalLogout" role="dialog" aria-modal="true" aria-label="تسجيل الخروج">
+<div class="modal-overlay" id="modalLogout" role="dialog" aria-modal="true" aria-label="تسجيل الخروج" data-i18n-aria-label="logoutTitle">
   <div class="modal-box">
-    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-right-from-bracket"></i>تسجيل الخروج</span><button class="modal-close" onclick="closeModal('modalLogout')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-right-from-bracket"></i><span data-i18n="logoutTitle">تسجيل الخروج</span></span><button class="modal-close" onclick="closeModal('modalLogout')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="confirm-icon"><i class="fa-solid fa-right-from-bracket"></i></div>
-    <div class="confirm-msg">هل تريد تسجيل الخروج؟</div>
-    <div class="confirm-sub">سيتم إنهاء جلستك الحالية</div>
+    <div class="confirm-msg" data-i18n="logoutQuestion">هل تريد تسجيل الخروج؟</div>
+    <div class="confirm-sub" data-i18n="logoutSub">سيتم إنهاء جلستك الحالية</div>
     <div class="modal-acts">
-      <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('modalLogout')">إلغاء</button>
-      <button type="button" class="btn btn-danger btn-sm" id="logoutConfirmBtn"><i class="fa-solid fa-right-from-bracket"></i> خروج</button>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('modalLogout')" data-i18n="btnCancel">إلغاء</button>
+      <button type="button" class="btn btn-danger btn-sm" id="logoutConfirmBtn"><i class="fa-solid fa-right-from-bracket"></i> <span data-i18n="logoutConfirmBtn">خروج</span></button>
     </div>
   </div>
 </div>
@@ -608,8 +617,8 @@
 <div class="modal-overlay" id="modalPartnersHub" role="dialog" aria-modal="true" aria-labelledby="partnersHubTitle">
   <div class="modal-box" style="max-width:660px">
     <div class="modal-head">
-      <span class="modal-title" id="partnersHubTitle"><i class="fa-solid fa-handshake"></i>ملف الشركاء وكشوفاتهم</span>
-      <button class="modal-close" onclick="closeModal('modalPartnersHub')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      <span class="modal-title" id="partnersHubTitle"><i class="fa-solid fa-handshake"></i><span data-i18n="partnersHubTitle">ملف الشركاء وكشوفاتهم</span></span>
+      <button class="modal-close" onclick="closeModal('modalPartnersHub')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div id="partnersHubContent"></div>
   </div>
@@ -618,8 +627,8 @@
 <div class="modal-overlay" id="modalAlertsHub" role="dialog" aria-modal="true" aria-labelledby="alertsHubTitle">
   <div class="modal-box" style="max-width:560px">
     <div class="modal-head">
-      <span class="modal-title" id="alertsHubTitle"><i class="fa-solid fa-bell"></i>تنبيهات الأقساط المستحقة</span>
-      <button class="modal-close" onclick="closeModal('modalAlertsHub')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      <span class="modal-title" id="alertsHubTitle"><i class="fa-solid fa-bell"></i><span data-i18n="alertsHubTitle">تنبيهات الأقساط المستحقة</span></span>
+      <button class="modal-close" onclick="closeModal('modalAlertsHub')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div id="alertsHubContent"></div>
   </div>
@@ -628,591 +637,14 @@
 <div class="modal-overlay" id="modalStatement" role="dialog" aria-modal="true" aria-labelledby="statementTitle">
   <div class="modal-box" style="max-width:520px">
     <div class="modal-head">
-      <span class="modal-title" id="statementTitle"><i class="fa-solid fa-file-invoice"></i>كشف حساب</span>
-      <button class="modal-close" onclick="closeModal('modalStatement')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+      <span class="modal-title" id="statementTitle"><i class="fa-solid fa-file-invoice"></i><span data-i18n="statementTitle">كشف حساب</span></span>
+      <button class="modal-close" onclick="closeModal('modalStatement')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div id="statementContent"></div>
   </div>
 </div>
 
-<script src="./script.js"></script>
-
-<script type="module">
-if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js').catch(error=>{
-    console.error('تعذر تسجيل عامل الخدمة:',error);
-  });
-}
-
-let currentUser = null;
-let saveTimer = null;
-let savePromise = null;
-let saveRevision = 0;
-let savedRevision = 0;
-window._dataLoadError = false;
-window._getUser = () => currentUser;
-
-function updateUserUI(user) {
-  const avatar = document.getElementById('userAvatar');
-  const fallback = document.getElementById('userAvatarFallback');
-  if(user && user.photoURL) {
-    avatar.src = user.photoURL; avatar.style.display = 'block'; fallback.style.display = 'none';
-  } else if(user) {
-    fallback.textContent = (user.email || user.displayName || '?')[0].toUpperCase();
-    fallback.style.display = 'flex'; avatar.style.display = 'none';
-  } else {
-    fallback.textContent = '?'; fallback.style.display = 'flex'; avatar.style.display = 'none';
-  }
-  document.getElementById('userEmail').textContent = user ? (user.email || '') : '';
-  document.getElementById('userName').textContent = user ? (user.displayName || user.email?.split('@')[0] || 'مستخدم') : 'مستخدم';
-}
-
-function hideLoading() { document.getElementById('loadingOverlay').style.display = 'none'; }
-
-let authMode = 'login';
-window.setAuthMode = function(mode) {
-  authMode = mode === 'signup' ? 'signup' : 'login';
-  const isSignup = authMode === 'signup';
-  document.getElementById('authTabLogin')?.classList.toggle('active', !isSignup);
-  document.getElementById('authTabSignup')?.classList.toggle('active', isSignup);
-  document.getElementById('authTabLogin')?.setAttribute('aria-selected', String(!isSignup));
-  document.getElementById('authTabSignup')?.setAttribute('aria-selected', String(isSignup));
-  const title = document.getElementById('authTitle');
-  if(title) title.textContent = isSignup ? 'إنشاء حساب جديد' : 'تسجيل الدخول';
-  const btn = document.getElementById('authSubmitBtn');
-  if(btn) btn.innerHTML = isSignup
-    ? '<i class="fa-solid fa-user-plus"></i> إنشاء الحساب'
-    : '<i class="fa-solid fa-right-to-bracket"></i> دخول';
-  const passInput = document.getElementById('passInput');
-  if(passInput) passInput.setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
-  const resetRow = document.getElementById('authResetRow');
-  if(resetRow) resetRow.style.display = isSignup ? 'none' : 'block';
-};
-window.submitAuth = function() {
-  return authMode === 'signup' ? window.signup?.() : window.login?.();
-};
-
-function mapAuthError(error) {
-  const code = error?.code || '';
-  if(code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') return 'البريد الإلكتروني أو كلمة المرور غير صحيحة';
-  if(code === 'auth/invalid-email') return 'صيغة البريد الإلكتروني غير صحيحة';
-  if(code === 'auth/email-already-in-use') return 'هذا البريد الإلكتروني مسجل مسبقاً';
-  if(code === 'auth/weak-password') return 'كلمة المرور ضعيفة (6 أحرف على الأقل)';
-  if(code === 'auth/too-many-requests') return 'محاولات كثيرة متتالية، يرجى الانتظار والمحاولة لاحقاً';
-  if(code === 'auth/unauthorized-domain') return 'هذا النطاق غير مصرح به لتسجيل الدخول';
-  if(code === 'auth/popup-blocked') return 'المتصفح حظر النافذة المنبثقة';
-  if(code === 'auth/operation-not-supported-in-this-environment') return 'هذا المتصفح لا يدعم النافذة المنبثقة في البيئة الحالية';
-  if(code === 'auth/cancelled-popup-request' || code === 'auth/popup-closed-by-user') return 'تم إلغاء نافذة تسجيل الدخول قبل إتمامها';
-  if(code === 'auth/network-request-failed') return 'تعذر الاتصال بالشبكة، تحقق من اتصال الإنترنت';
-  if(code === 'auth/user-disabled') return 'تم تعطيل هذا الحساب';
-  if(code === 'auth/account-exists-with-different-credential') return 'هذا البريد مرتبط بطريقة دخول أخرى';
-  return 'تعذر إتمام تسجيل الدخول';
-}
-
-function formatAuthErrorMessage(error) {
-  return mapAuthError(error);
-}
-
-const activeFirebaseConfig = window.firebaseConfig;
-if(!activeFirebaseConfig?.apiKey) {
-  hideLoading();
-  document.getElementById('authOverlay').style.display = 'flex';
-  showToast('تعذر تهيئة إعدادات الدخول، يرجى إعادة المحاولة', 'error', 7000);
-  throw new Error('Missing activeFirebaseConfig');
-}
-
-const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js");
-const {
-  getAuth,
-  setPersistence,
-  browserLocalPersistence,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
-  signOut,
-  onAuthStateChanged,
-  GoogleAuthProvider,
-  signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult
-} = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js");
-const {
-  getFirestore,
-  initializeFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
-  doc,
-  setDoc,
-  getDoc,
-  onSnapshot
-} = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js");
-
-const app = initializeApp(activeFirebaseConfig);
-const auth = getAuth(app);
-try {
-  await setPersistence(auth, browserLocalPersistence);
-} catch (persistError) {
-  console.warn('تعذر تفعيل browserLocalPersistence:', persistError);
-}
-
-let db;
-try {
-  db = initializeFirestore(app, {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
-  });
-} catch {
-  db = getFirestore(app);
-}
-
-const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
-if(activeFirebaseConfig.measurementId) {
-  import("https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js")
-    .then(async ({ getAnalytics, isSupported }) => {
-      if(await isSupported()) getAnalytics(app);
-    })
-    .catch(() => {});
-}
-
-// ========== الوضع المحلي اليدوي فقط ==========
-const LOCAL_SESSION_KEY = 'installmentLocalUser';
-const LOCAL_MODE_FLAG = 'installmentManualLocalMode';
-const localDataKey = uid => `installmentLocalData:${uid}`;
-let isLocalMode = false;
-
-function readLocalStore(uid) {
-  try {
-    const raw = localStorage.getItem(localDataKey(uid));
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeLocalStore(uid, patch) {
-  try {
-    const prev = readLocalStore(uid);
-    localStorage.setItem(localDataKey(uid), JSON.stringify({ ...prev, ...patch }));
-    return true;
-  } catch (error) {
-    console.error('تعذر الحفظ المحلي:', error);
-    return false;
-  }
-}
-
-function loadLocalAccount(user) {
-  isLocalMode = true;
-  currentUser = user;
-  updateUserUI(user);
-  const data = readLocalStore(user.uid);
-  persons = Array.isArray(data.my_list) ? window.normalizeLoadedPersons(data.my_list) : [];
-  window._suppressSync = true;
-  try {
-    if(data.settings && typeof data.settings === 'object') window._applySettings(data.settings);
-    window._applyActivityLog(data.activity_log || []);
-    window._dataLoadError = false;
-    document.getElementById('dataErrorBanner').style.display = 'none';
-    render();
-  } finally {
-    window._suppressSync = false;
-  }
-  hideLoading();
-  document.getElementById('authOverlay').style.display = 'none';
-  document.getElementById('btnLogout').style.display = 'flex';
-  const status = document.getElementById('syncStatus');
-  if(status) { status.textContent = 'وضع محلي (هذا الجهاز)'; status.dataset.state = 'saved'; }
-  window._checkDueReminders?.();
-}
-
-window.enterLocalMode = function() {
-  const user = {
-    uid: 'local-default',
-    email: 'local@installment-radar.app',
-    displayName: 'مستخدم محلي'
-  };
-  try {
-    localStorage.setItem(LOCAL_MODE_FLAG, 'true');
-    localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(user));
-  } catch {}
-  loadLocalAccount(user);
-  showToast('تم الدخول إلى الوضع المحلي يدوياً (البيانات محفوظة على هذا الجهاز فقط)', 'info', 4000);
-};
-
-// ========== المزامنة السحابية / المحلية ==========
-let lastAppliedSerialized = '';
-let authResolved = false;
-let unsubscribeUserDoc = null;
-
-window._syncData = function() {
-  if(!currentUser || window._dataLoadError) return;
-  if(isLocalMode) {
-    const cleanData = JSON.parse(JSON.stringify(persons));
-    const ok = writeLocalStore(currentUser.uid, { my_list: cleanData });
-    const status = document.getElementById('syncStatus');
-    if(status) {
-      status.textContent = ok ? 'حفظ محلي' : 'تعذر الحفظ المحلي';
-      status.dataset.state = ok ? 'saved' : 'error';
-    }
-    return;
-  }
-  saveRevision++;
-  clearTimeout(saveTimer);
-  const status = document.getElementById('syncStatus');
-  if(status){ status.textContent = 'جارٍ الحفظ…'; status.dataset.state = 'pending'; }
-  saveTimer = setTimeout(() => persistLatestData(), 400);
-};
-
-async function persistLatestData() {
-  if(isLocalMode) return true;
-  if(savePromise) return savePromise;
-  if(!currentUser || window._dataLoadError) return false;
-  savePromise = (async () => {
-    try {
-      while(savedRevision < saveRevision) {
-        const revision = saveRevision;
-        const cleanData = JSON.parse(JSON.stringify(persons));
-        const serialized = JSON.stringify(cleanData);
-        const dataSize = new Blob([serialized]).size;
-        if(dataSize > 800000) {
-          const sizeErr = new Error('حجم البيانات يتجاوز الحد المسموح به للحفظ السحابي. أزل بعض الصور أو نزّل نسخة احتياطية.');
-          sizeErr.isUserFriendly = true;
-          throw sizeErr;
-        }
-        await setDoc(doc(db, 'users_data', currentUser.uid), { my_list: cleanData }, { merge: true });
-        lastAppliedSerialized = serialized;
-        savedRevision = revision;
-      }
-      const status = document.getElementById('syncStatus');
-      if(status){ status.textContent = 'تم الحفظ'; status.dataset.state = 'saved'; }
-      return true;
-    } catch(error) {
-      console.error('تعذر حفظ البيانات في Firestore:', error);
-      const status = document.getElementById('syncStatus');
-      if(status){ status.textContent = 'تعذر الحفظ'; status.dataset.state = 'error'; }
-      const friendlyMsg = error?.isUserFriendly ? error.message : 'تعذر حفظ البيانات في السحابة. تحقق من الاتصال.';
-      showToast(friendlyMsg, 'error', 5000);
-      return false;
-    } finally {
-      savePromise = null;
-    }
-  })();
-  return savePromise;
-}
-
-window._flushData = async function() {
-  if(!currentUser || window._dataLoadError) return false;
-  window._syncData();
-  if(isLocalMode) return true;
-  clearTimeout(saveTimer);
-  return persistLatestData();
-};
-
-window._syncSettings = async function(settings) {
-  if(!currentUser || window._dataLoadError) return;
-  if(isLocalMode) { writeLocalStore(currentUser.uid, { settings }); return; }
-  try { await setDoc(doc(db, 'users_data', currentUser.uid), { settings }, { merge: true }); }
-  catch(error) { console.error('تعذر مزامنة الإعدادات:', error); showToast('تعذر حفظ الإعدادات على الحساب', 'error'); }
-};
-
-window._syncActivity = async function(log) {
-  if(!currentUser || window._dataLoadError) return;
-  if(isLocalMode) { writeLocalStore(currentUser.uid, { activity_log: log.slice(0, 50) }); return; }
-  try { await setDoc(doc(db, 'users_data', currentUser.uid), { activity_log: log.slice(0, 50) }, { merge: true }); }
-  catch(error) { console.error('تعذر مزامنة سجل النشاطات:', error); showToast('تعذر مزامنة سجل النشاطات', 'error'); }
-};
-
-function applyRemoteAccountSnapshot(data, isInitialLoad) {
-  if(data.my_list !== undefined && !Array.isArray(data.my_list)) throw new Error('شكل بيانات الحساب غير صالح');
-  const normalized = Array.isArray(data.my_list) ? window.normalizeLoadedPersons(data.my_list) : [];
-  const nextSerialized = JSON.stringify(normalized);
-  const hasChanges = isInitialLoad || nextSerialized !== lastAppliedSerialized;
-  if(hasChanges) {
-    persons = normalized;
-    lastAppliedSerialized = nextSerialized;
-  }
-  window._suppressSync = true;
-  try {
-    if(data.settings && typeof data.settings === 'object') window._applySettings(data.settings);
-    window._applyActivityLog(data.activity_log || []);
-    window._dataLoadError = false;
-    document.getElementById('dataErrorBanner').style.display = 'none';
-    if(hasChanges) render();
-  } finally {
-    window._suppressSync = false;
-  }
-}
-
-setTimeout(() => {
-  if(!authResolved && document.getElementById('loadingOverlay').style.display !== 'none') {
-    hideLoading();
-    document.getElementById('authOverlay').style.display = 'flex';
-    showToast('استغرق التحقق من الجلسة وقتًا أطول من المتوقع. سجّل الدخول بحسابك أو اختر الوضع المحلي يدويًا.', 'error', 6000);
-  }
-}, 10000);
-
-async function loadAccountData(user) {
-  if(unsubscribeUserDoc) { unsubscribeUserDoc(); unsubscribeUserDoc = null; }
-  isLocalMode = false;
-  try { localStorage.removeItem(LOCAL_MODE_FLAG); } catch {}
-  currentUser = user;
-  updateUserUI(user);
-  window._dataLoadError = true;
-  persons = [];
-  lastAppliedSerialized = '';
-  window._suppressSync = true;
-  try { render(); } finally { window._suppressSync = false; }
-  document.getElementById('dataErrorBanner').style.display = 'none';
-  document.getElementById('loadingOverlay').style.display = 'flex';
-
-  let initialDone = false;
-  const docRef = doc(db, 'users_data', user.uid);
-  unsubscribeUserDoc = onSnapshot(docRef, snapshot => {
-    try {
-      if(initialDone && (snapshot.metadata.hasPendingWrites || savePromise || savedRevision < saveRevision)) return;
-      const data = snapshot.exists() ? snapshot.data() : {};
-      applyRemoteAccountSnapshot(data, !initialDone);
-      if(!initialDone) {
-        initialDone = true;
-        hideLoading();
-        document.getElementById('authOverlay').style.display = 'none';
-        document.getElementById('btnLogout').style.display = 'flex';
-        const status = document.getElementById('syncStatus');
-        if(status){ status.textContent = navigator.onLine === false ? 'حفظ دون اتصال' : 'متصل'; status.dataset.state = 'saved'; }
-        window._checkDueReminders?.();
-      } else {
-        const status = document.getElementById('syncStatus');
-        if(status){ status.textContent = 'محدّث تلقائياً'; status.dataset.state = 'saved'; }
-      }
-    } catch(error) {
-      console.error('تعذر قراءة بيانات الحساب:', error);
-      window._dataLoadError = true;
-      hideLoading();
-      document.getElementById('authOverlay').style.display = 'none';
-      document.getElementById('btnLogout').style.display = 'flex';
-      document.getElementById('dataErrorBanner').style.display = 'flex';
-      const status = document.getElementById('syncStatus');
-      if(status){ status.textContent = 'تعذر تحميل البيانات'; status.dataset.state = 'error'; }
-    }
-  }, async error => {
-    console.warn('تعذر الاشتراك الفوري، محاولة القراءة المباشرة:', error);
-    if(initialDone) return;
-    try {
-      const snapshot = await getDoc(docRef);
-      const data = snapshot.exists() ? snapshot.data() : {};
-      applyRemoteAccountSnapshot(data, true);
-      initialDone = true;
-      hideLoading();
-      document.getElementById('authOverlay').style.display = 'none';
-      document.getElementById('btnLogout').style.display = 'flex';
-      const status = document.getElementById('syncStatus');
-      if(status){ status.textContent = 'متصل'; status.dataset.state = 'saved'; }
-      window._checkDueReminders?.();
-    } catch(fallbackError) {
-      console.error('تعذر تحميل بيانات الحساب:', fallbackError);
-      window._dataLoadError = true;
-      hideLoading();
-      document.getElementById('authOverlay').style.display = 'none';
-      document.getElementById('btnLogout').style.display = 'flex';
-      document.getElementById('dataErrorBanner').style.display = 'flex';
-      const status = document.getElementById('syncStatus');
-      if(status){ status.textContent = 'تعذر تحميل البيانات'; status.dataset.state = 'error'; }
-      showToast('تعذر تحميل بياناتك من السحابة، يرجى المحاولة لاحقاً', 'error', 6000);
-    }
-  });
-}
-
-window._retryLoadData = () => {
-  if(!currentUser) return;
-  if(isLocalMode) loadLocalAccount(currentUser);
-  else loadAccountData(currentUser);
-};
-
-document.addEventListener('visibilitychange', () => {
-  if(document.visibilityState === 'hidden' && currentUser && !isLocalMode && savedRevision < saveRevision) {
-    window._flushData?.();
-  }
-});
-window.addEventListener('pagehide', () => {
-  if(currentUser && !isLocalMode && savedRevision < saveRevision) window._flushData?.();
-});
-window.addEventListener('online', () => {
-  const status = document.getElementById('syncStatus');
-  if(currentUser && !isLocalMode && status) {
-    status.textContent = savedRevision < saveRevision ? 'جارٍ الحفظ…' : 'متصل';
-    status.dataset.state = savedRevision < saveRevision ? 'pending' : 'saved';
-    if(savedRevision < saveRevision) window._flushData?.();
-  }
-});
-window.addEventListener('offline', () => {
-  const status = document.getElementById('syncStatus');
-  if(currentUser && !isLocalMode && status) { status.textContent = 'دون اتصال (محفوظ محلياً)'; status.dataset.state = 'pending'; }
-});
-
-// ========== معالجة العودة من تسجيل دخول Google عبر Redirect عند تحميل الصفحة ==========
-const redirectPromise = getRedirectResult(auth).then(result => {
-  if(result && result.user) {
-    isLocalMode = false;
-    try { localStorage.removeItem(LOCAL_MODE_FLAG); } catch {}
-    currentUser = result.user;
-    updateUserUI(currentUser);
-    showToast('تم تسجيل الدخول بواسطة Google');
-    return result.user;
-  }
-  return null;
-}).catch(error => {
-  if(error?.code && error.code !== 'auth/no-auth-event') {
-    console.error('Google Redirect Result Error:', error);
-    showToast(formatAuthErrorMessage(error), 'error', 8000);
-  }
-  return null;
-});
-
-// ========== تسجيل الدخول بواسطة Google (Popup ثم Redirect تلقائياً للجوال / Samsung Browser) ==========
-window.loginWithGoogle = async function() {
-  try {
-    const result = await signInWithPopup(auth, googleProvider);
-    isLocalMode = false;
-    try { localStorage.removeItem(LOCAL_MODE_FLAG); } catch {}
-    currentUser = result.user;
-    updateUserUI(currentUser);
-    showToast('تم تسجيل الدخول بواسطة Google');
-  } catch (error) {
-    console.error('Google Sign-In Popup Error:', error);
-    const code = error?.code || '';
-    const isMobileBrowser = /Android|iPhone|iPad|iPod|SamsungBrowser|Mobile/i.test(navigator.userAgent || '');
-    const nonRedirectErrors = [
-      'auth/unauthorized-domain',
-      'auth/network-request-failed',
-      'auth/user-disabled',
-      'auth/account-exists-with-different-credential',
-      'auth/invalid-api-key'
-    ];
-    const shouldFallbackToRedirect =
-      code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-environment' ||
-      code === 'auth/web-storage-unsupported' ||
-      code === 'auth/cancelled-popup-request' ||
-      (isMobileBrowser && !nonRedirectErrors.includes(code));
-
-    if(shouldFallbackToRedirect) {
-      try {
-        showToast('جارٍ التحويل إلى صفحة تسجيل دخول Google...', 'info', 2500);
-        await signInWithRedirect(auth, googleProvider);
-        return;
-      } catch (redirectError) {
-        console.error('Google Redirect Fallback Error:', redirectError);
-        showToast(formatAuthErrorMessage(redirectError), 'error', 8000);
-        return;
-      }
-    }
-
-    showToast(formatAuthErrorMessage(error), 'error', 8000);
-  }
-};
-
-let hasConsumedRedirect = false;
-onAuthStateChanged(auth, async user => {
-  const redirectUser = !hasConsumedRedirect ? (hasConsumedRedirect = true, await redirectPromise) : null;
-  const activeUser = user || redirectUser;
-  authResolved = true;
-  if(activeUser) {
-    if(isLocalMode || !currentUser || currentUser.uid !== activeUser.uid || !unsubscribeUserDoc) {
-      await loadAccountData(activeUser);
-    }
-  } else {
-    if(unsubscribeUserDoc) { unsubscribeUserDoc(); unsubscribeUserDoc = null; }
-    let manualLocal = false;
-    try { manualLocal = localStorage.getItem(LOCAL_MODE_FLAG) === 'true'; } catch {}
-    if(manualLocal) {
-      try {
-        const savedLocal = localStorage.getItem(LOCAL_SESSION_KEY);
-        if(savedLocal) {
-          loadLocalAccount(JSON.parse(savedLocal));
-          return;
-        }
-      } catch {}
-    }
-    isLocalMode = false;
-    currentUser = null; persons = []; activityLog = []; lastAppliedSerialized = '';
-    updateUserUI(null);
-    window._dataLoadError = false;
-    window._suppressSync = true;
-    try { render(); } finally { window._suppressSync = false; }
-    hideLoading();
-    document.getElementById('authOverlay').style.display = 'flex';
-    document.getElementById('btnLogout').style.display = 'none';
-    document.getElementById('dataErrorBanner').style.display = 'none';
-    const status = document.getElementById('syncStatus');
-    if(status){ status.textContent = 'سجّل الدخول للمزامنة'; status.dataset.state = ''; }
-  }
-});
-
-window.login = async function() {
-  const email = document.getElementById('emailInput').value.trim();
-  const pass = document.getElementById('passInput').value;
-  if(!email || !pass) { showToast('أدخل الإيميل وكلمة المرور', 'error'); return; }
-  try {
-    await signInWithEmailAndPassword(auth, email, pass);
-  } catch(error) {
-    console.error('Login Error:', error);
-    showToast(formatAuthErrorMessage(error), 'error', 7000);
-  }
-};
-
-window.signup = async function() {
-  const email = document.getElementById('emailInput').value.trim();
-  const pass = document.getElementById('passInput').value;
-  if(!email || !pass) { showToast('أدخل البريد الإلكتروني وكلمة المرور', 'error'); return; }
-  if(pass.length < 6) { showToast('كلمة المرور يجب أن تكون 6 أحرف على الأقل', 'error'); return; }
-  try {
-    await createUserWithEmailAndPassword(auth, email, pass);
-    showToast('تم إنشاء الحساب بنجاح', 'success');
-  } catch(error) {
-    console.error('Signup Error:', error);
-    showToast(formatAuthErrorMessage(error), 'error', 7000);
-  }
-};
-
-window.resetPassword = async function() {
-  const email = document.getElementById('emailInput').value.trim();
-  if(!email) { showToast('أدخل البريد الإلكتروني أولاً لإرسال رابط الاستعادة', 'error'); document.getElementById('emailInput').focus(); return; }
-  try {
-    await sendPasswordResetEmail(auth, email);
-    showToast('تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني', 'success', 5000);
-  } catch(error) {
-    console.error('Password Reset Error:', error);
-    showToast(formatAuthErrorMessage(error), 'error', 7000);
-  }
-};
-
-window.logout = async function() {
-  document.getElementById('logoutConfirmBtn').onclick = async () => {
-    closeModal('modalLogout');
-    if(isLocalMode) {
-      await window._flushData();
-      try {
-        localStorage.removeItem(LOCAL_MODE_FLAG);
-        localStorage.removeItem(LOCAL_SESSION_KEY);
-      } catch {}
-      isLocalMode = false;
-      currentUser = null; persons = []; activityLog = [];
-      updateUserUI(null);
-      document.getElementById('authOverlay').style.display = 'flex';
-      document.getElementById('btnLogout').style.display = 'none';
-      const status = document.getElementById('syncStatus');
-      if(status) { status.textContent = 'سجّل الدخول للمزامنة'; status.dataset.state = ''; }
-      render();
-      showToast('تم الخروج من الوضع المحلي', 'info');
-      return;
-    }
-    const saved = window._dataLoadError || await window._flushData();
-    if(!saved && currentUser){ showToast('تعذر حفظ آخر التغييرات؛ بقيت مسجلًا لتفادي فقدانها.', 'error', 5000); return; }
-    await signOut(auth);
-    showToast('تم تسجيل الخروج', 'info');
-  };
-  openModal('modalLogout');
-};
-</script>
+<script type="module" src="./js/app.js"></script>
 
 </body>
 </html>

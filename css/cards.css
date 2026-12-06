@@ -1,0 +1,474 @@
+/* ========== Person Card (shadcn Card + Accordion) ========== */
+.person-block{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:10px;
+  margin-bottom:8px;
+  box-shadow:var(--shadow);
+  overflow:hidden;
+  transition:border-color .15s ease;
+}
+.person-block:hover{border-color:var(--border2)}
+.person-head-clean{
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:9px 12px;
+  gap:10px;
+  min-height:0;
+  transition:background .15s ease;
+}
+.person-head-clean:hover{background:var(--panel-subtle)}
+.person-head-clean[aria-expanded="true"]{border-bottom:1px solid var(--border)}
+.person-head-main{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.person-avatar-badge{
+  width:34px;
+  height:34px;
+  border-radius:7px;
+  background:var(--panel);
+  border:1px solid var(--border);
+  color:var(--text);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:800;
+  font-size:13.5px;
+  flex-shrink:0;
+}
+.person-avatar-badge.is-late{
+  background:var(--red-l);
+  border-color:var(--red-b);
+  color:var(--red);
+}
+.person-avatar-badge.is-done{
+  background:var(--green-l);
+  border-color:var(--green-b);
+  color:var(--green);
+}
+.person-info-col{flex:1;min-width:0}
+.person-title-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.person-name-text{font-weight:700;font-size:13.5px;color:var(--text);line-height:1.3;overflow-wrap:anywhere}
+.person-late-tag{
+  font-size:10.5px;
+  font-weight:700;
+  color:var(--red);
+  background:var(--red-l);
+  border:1px solid var(--red-b);
+  border-radius:5px;
+  padding:1px 6px;
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  white-space:nowrap;
+}
+.person-meta-line{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:2px 8px;
+  font-size:11.5px;
+  color:var(--muted);
+  margin-top:3px;
+}
+.person-meta-group{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  white-space:nowrap;
+}
+.person-meta-line strong{
+  color:var(--text);
+  font-family:'IBM Plex Mono','Tajawal',monospace;
+  font-variant-numeric:tabular-nums;
+  font-weight:700;
+}
+.person-meta-line strong.is-rem-late{color:var(--red)}
+.person-meta-line strong.is-rem-done{color:var(--green)}
+.person-mini-track{
+  margin-top:6px;
+  height:3px;
+  border-radius:99px;
+  background:var(--faint);
+  overflow:hidden;
+  width:100%;
+}
+.person-mini-fill{height:100%;border-radius:99px;transition:width .3s ease}
+.person-actions-bar{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:2px;
+  flex-shrink:0;
+}
+.person-act-btn{
+  width:28px;
+  height:22px;
+  border-radius:6px;
+  border:1px solid transparent;
+  background:transparent;
+  color:var(--muted);
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:12px;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.person-act-btn:hover{background:var(--panel);border-color:var(--border);color:var(--text)}
+.person-act-btn.is-danger{color:var(--red)}
+.person-act-btn.is-danger:hover{background:var(--red-l);border-color:var(--red-b)}
+.person-deals-wrap{padding:9px 10px;background:var(--panel-subtle)}
+.person-empty-deals{text-align:center;padding:16px;color:var(--muted);font-size:12px}
+.person-empty-deals i{font-size:20px;display:block;margin-bottom:5px;opacity:.5}
+.person-add-deal-btn{
+  width:100%;
+  margin-top:8px;
+  min-height:36px;
+  justify-content:center;
+  border-style:dashed!important;
+}
+
+/* ========== Deal Card (Compact shadcn Card) ========== */
+.deal-card{
+  border:1px solid var(--border);
+  border-radius:9px;
+  margin-bottom:7px;
+  overflow:hidden;
+  background:var(--card);
+  transition:border-color .15s ease;
+}
+.deal-card:last-child{margin-bottom:0}
+.deal-card:hover{border-color:var(--border2)}
+.deal-card.is-late{border-color:var(--red-b)}
+.deal-card.is-done{border-color:var(--green-b)}
+.deal-late-bar{
+  padding:4px 11px;
+  background:var(--red-l);
+  border-bottom:1px solid var(--red-b);
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:11px;
+  font-weight:700;
+  color:var(--red);
+}
+.deal-row{
+  padding:9px 11px;
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+  cursor:pointer;
+  user-select:none;
+  min-height:0;
+}
+.deal-info{flex:1;min-width:0}
+.deal-name{font-size:13.5px;font-weight:700;color:var(--text);line-height:1.35;overflow-wrap:anywhere}
+.deal-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}
+.deal-tag{
+  padding:1px 6px;
+  border-radius:5px;
+  background:var(--panel);
+  border:1px solid var(--border);
+  color:var(--sub);
+  font-size:10px;
+  font-weight:600;
+}
+.deal-dates-row{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  margin-top:3px;
+  flex-wrap:wrap;
+  font-size:11px;
+  color:var(--muted);
+}
+.date-badge{display:inline-flex;align-items:center;gap:4px;color:var(--muted);white-space:nowrap}
+.date-sep{color:var(--muted);opacity:.65}
+.deal-prog-wrap{margin-top:6px}
+.deal-prog-track{height:4px;background:var(--faint);border-radius:99px;overflow:hidden}
+.deal-prog-fill{height:100%;border-radius:99px;transition:width .35s ease}
+.deal-prog-labels{
+  display:flex;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:2px 8px;
+  margin-top:4px;
+  font-size:11px;
+  color:var(--muted);
+}
+.deal-right{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0}
+.status-badge{
+  font-size:10.5px;
+  font-weight:700;
+  padding:2px 7px;
+  border-radius:6px;
+  white-space:nowrap;
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+}
+.sb-done{background:var(--green-l);color:var(--green);border:1px solid var(--green-b)}
+.sb-late{background:var(--red-l);color:var(--red);border:1px solid var(--red-b)}
+.sb-active{background:var(--panel);color:var(--text);border:1px solid var(--border)}
+.sb-pending{background:var(--amber-l);color:var(--amber);border:1px solid var(--amber-b)}
+.deal-rem{
+  font-size:12.5px;
+  font-weight:700;
+  font-family:'IBM Plex Mono','Tajawal',monospace;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.deal-chev{font-size:10.5px;color:var(--muted);transition:transform .2s}
+.deal-chev.open{transform:rotate(180deg)}
+
+/* ========== Deal Detail Section ========== */
+.deal-detail{
+  border-top:1px solid var(--border);
+  padding:14px;
+  display:none;
+  background:var(--panel-subtle);
+}
+.deal-detail.open{display:block}
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+@media(min-width:500px){.stat-grid{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:700px){.stat-grid{grid-template-columns:repeat(5,1fr)}}
+.stat-tile{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:9px 8px;
+  text-align:center;
+}
+.stat-lbl{font-size:11px;color:var(--muted);margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stat-val{
+  font-size:12.5px;
+  font-weight:700;
+  font-family:'IBM Plex Mono','Tajawal',monospace;
+  font-variant-numeric:tabular-nums;
+  color:var(--text);
+  white-space:nowrap;
+}
+.deal-notes-box{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:9px 12px;
+  margin-bottom:12px;
+  font-size:12.5px;
+  color:var(--sub);
+  display:flex;
+  gap:8px;
+  align-items:flex-start;
+}
+
+/* ========== Capital Recovery & Schedule Accordion ========== */
+.cap-recovery-card{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:11px 12px;
+  margin-bottom:10px;
+}
+.cap-recovery-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  font-size:12px;
+  font-weight:700;
+  color:var(--text);
+  margin-bottom:7px;
+  flex-wrap:wrap;
+}
+.cap-recovery-track{
+  height:7px;
+  border-radius:99px;
+  background:var(--faint);
+  overflow:hidden;
+  display:flex;
+}
+.cap-recovery-cap{background:var(--primary);height:100%;transition:width .35s ease}
+.cap-recovery-prof{background:var(--green);height:100%;transition:width .35s ease}
+.cap-recovery-meta{
+  display:flex;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px;
+  font-size:11.5px;
+  color:var(--muted);
+  margin-top:7px;
+}
+.cap-recovery-meta strong{color:var(--text);font-family:'IBM Plex Mono','Tajawal',monospace;font-variant-numeric:tabular-nums}
+
+.schedule-box{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  margin-bottom:10px;
+  overflow:hidden;
+}
+.schedule-box summary{
+  list-style:none;
+  cursor:pointer;
+  padding:10px 12px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  font-size:12.5px;
+  font-weight:700;
+  color:var(--text);
+}
+.schedule-box summary::-webkit-details-marker{display:none}
+.schedule-summary-meta{font-size:11.5px;font-weight:600;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.schedule-box[open] summary{border-bottom:1px solid var(--border)}
+.schedule-list{max-height:240px;overflow-y:auto}
+.schedule-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:8px 12px;
+  border-bottom:1px solid var(--border);
+  font-size:12px;
+}
+.schedule-row:last-child{border-bottom:0}
+.schedule-row-left{display:flex;flex-direction:column;gap:2px;min-width:0}
+.schedule-row-left strong{color:var(--text);font-size:12px}
+.schedule-row-left small{color:var(--muted);font-size:11px}
+.schedule-row-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.schedule-state{font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:4px}
+.schedule-state.is-paid{color:var(--green)}
+.schedule-state.is-partial{color:var(--accent-blue)}
+.schedule-state.is-late{color:var(--red)}
+.schedule-state.is-due{color:var(--amber)}
+.schedule-state.is-upcoming{color:var(--muted)}
+.schedule-pay-btn{
+  font-family:'Tajawal',sans-serif;
+  font-size:11.5px;
+  font-weight:700;
+  padding:4px 10px;
+  border-radius:6px;
+  border:1px solid var(--primary);
+  background:var(--primary);
+  color:var(--primary-fg);
+  cursor:pointer;
+}
+.schedule-pay-btn:hover{opacity:.9}
+
+/* ========== Sadaqa Inline Box & Payments Ledger ========== */
+.sadaqa-inline-box{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:10px 12px;
+  margin-bottom:10px;
+}
+.pmts-section{margin-bottom:12px}
+.pmts-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}
+.pmts-title{font-size:12.5px;font-weight:700;color:var(--text)}
+.pmts-rem{
+  font-size:12px;
+  font-weight:700;
+  font-family:'IBM Plex Mono','Tajawal',monospace;
+  font-variant-numeric:tabular-nums;
+}
+.pmt-item{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:8px 11px;
+  margin-bottom:6px;
+  transition:border-color .15s;
+}
+.pmt-item:hover{border-color:var(--border2)}
+.pmt-left{display:flex;align-items:center;gap:8px;min-width:0}
+.pmt-amt{
+  font-size:13px;
+  font-weight:700;
+  color:var(--green);
+  font-family:'IBM Plex Mono','Tajawal',monospace;
+  font-variant-numeric:tabular-nums;
+}
+.pmt-note{font-size:11.5px;color:var(--muted)}
+.pmt-right{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.pmt-print{
+  background:none;
+  border:none;
+  cursor:pointer;
+  color:var(--muted);
+  font-size:13px;
+  width:32px;
+  height:32px;
+  border-radius:6px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+.pmt-print:hover{background:var(--panel);color:var(--text)}
+.pmt-date{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono','Tajawal',monospace}
+.pmt-del{
+  background:none;
+  border:none;
+  cursor:pointer;
+  color:var(--muted);
+  font-size:13px;
+  width:30px;
+  height:30px;
+  border-radius:6px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  transition:background .15s,color .15s;
+}
+.pmt-del:hover{background:var(--red-l);color:var(--red)}
+.no-pmts{
+  text-align:center;
+  padding:12px;
+  font-size:12px;
+  color:var(--muted);
+  background:var(--card);
+  border:1px dashed var(--border);
+  border-radius:var(--radius-sm);
+}
+
+.deal-acts{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.deal-acts-primary{display:flex;align-items:center;gap:7px;flex:1 1 200px;min-width:0}
+.deal-acts-tools{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;flex:0 1 auto}
+.deal-acts-tools .btn-ghost{flex:1;justify-content:center}
+.deal-del-icon-btn{
+  width:38px;
+  min-width:38px;
+  height:38px;
+  padding:0!important;
+  justify-content:center;
+  flex-shrink:0;
+  color:var(--red)!important;
+  background:var(--bg)!important;
+  border:1px solid var(--red-b)!important;
+}
+.deal-del-icon-btn:hover{background:var(--red-l)!important}
+@media(max-width:520px){
+  .deal-acts-primary,.deal-acts-tools{flex:1 1 100%}
+}
+
+@media(max-width:640px){
+  .person-head-clean{padding:8px 10px;gap:8px}
+  .person-deals-wrap{padding:8px}
+  .deal-row{padding:8px 10px;gap:8px}
+  .deal-right{max-width:105px}
+  .deal-rem{font-size:12px;white-space:nowrap;text-align:end}
+  .deal-prog-labels{flex-direction:row;flex-wrap:wrap;gap:2px 8px}
+}

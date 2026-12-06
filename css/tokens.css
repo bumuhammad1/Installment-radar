@@ -1,0 +1,197 @@
+/* ========== Reset & Base ========== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+/* ========== ui.shadcn.com Design Tokens (New York / Zinc) ========== */
+:root{
+  --bg:#ffffff;
+  --surface:#ffffff;
+  --card:#ffffff;
+  --panel:#f4f4f5;
+  --panel-subtle:#fafafa;
+  --border:#e4e4e7;
+  --border2:#d4d4d8;
+  --text:#09090b;
+  --sub:#3f3f46;
+  --muted:#71717a;
+  --faint:#f4f4f5;
+  --primary:#18181b;
+  --primary-fg:#fafafa;
+  --ring:rgba(24,24,27,0.14);
+  --blue:#18181b;
+  --blue-l:#f4f4f5;
+  --blue-b:#d4d4d8;
+  --accent-blue:#2563eb;
+  --accent-blue-l:rgba(37,99,235,0.08);
+  --accent-blue-b:rgba(37,99,235,0.22);
+  --green:#16a34a;
+  --green-l:rgba(22,163,74,0.08);
+  --green-b:rgba(22,163,74,0.24);
+  --amber:#d97706;
+  --amber-l:rgba(217,119,6,0.08);
+  --amber-b:rgba(217,119,6,0.26);
+  --red:#dc2626;
+  --red-l:rgba(220,38,38,0.08);
+  --red-b:rgba(220,38,38,0.24);
+  --radius:10px;
+  --radius-sm:8px;
+  --radius-xs:6px;
+  --shadow:0 1px 2px 0 rgba(0,0,0,0.04);
+  --shadow-md:0 4px 12px -2px rgba(0,0,0,0.07),0 2px 4px -2px rgba(0,0,0,0.04);
+  --shadow-lg:0 16px 40px -8px rgba(0,0,0,0.16),0 4px 12px -4px rgba(0,0,0,0.06);
+}
+
+body.dark-mode{
+  --bg:#09090b;
+  --surface:#09090b;
+  --card:#111113;
+  --panel:#18181b;
+  --panel-subtle:#141416;
+  --border:#27272a;
+  --border2:#3f3f46;
+  --text:#fafafa;
+  --sub:#d4d4d8;
+  --muted:#a1a1aa;
+  --faint:#27272a;
+  --primary:#fafafa;
+  --primary-fg:#18181b;
+  --ring:rgba(250,250,250,0.18);
+  --blue:#fafafa;
+  --blue-l:#18181b;
+  --blue-b:#3f3f46;
+  --accent-blue:#60a5fa;
+  --accent-blue-l:rgba(96,165,250,0.12);
+  --accent-blue-b:rgba(96,165,250,0.26);
+  --green:#22c55e;
+  --green-l:rgba(34,197,94,0.12);
+  --green-b:rgba(34,197,94,0.28);
+  --amber:#f59e0b;
+  --amber-l:rgba(245,158,11,0.12);
+  --amber-b:rgba(245,158,11,0.28);
+  --red:#ef4444;
+  --red-l:rgba(239,68,68,0.12);
+  --red-b:rgba(239,68,68,0.3);
+  --shadow:0 1px 2px 0 rgba(0,0,0,0.35);
+  --shadow-md:0 4px 16px rgba(0,0,0,0.45);
+  --shadow-lg:0 20px 50px rgba(0,0,0,0.65);
+}
+
+html{font-size:15px}
+body{
+  font-family:'Tajawal',system-ui,-apple-system,'Segoe UI',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  direction:rtl;
+  min-height:100vh;
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+html[dir="ltr"] body{direction:ltr}
+
+.num{
+  font-family:'IBM Plex Mono','Tajawal',monospace;
+  direction:ltr;
+  display:inline-block;
+  font-variant-numeric:tabular-nums;
+}
+
+/* ========== Scrollbars ========== */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:99px}
+
+/* ========== shadcn/ui Button Variants ========== */
+.btn{
+  font-family:'Tajawal',sans-serif;
+  cursor:pointer;
+  border-radius:var(--radius-sm);
+  font-weight:700;
+  font-size:13px;
+  min-height:38px;
+  padding:0 14px;
+  transition:background .15s,border-color .15s,color .15s,opacity .15s;
+  border:1px solid transparent;
+  outline:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.btn:active{transform:scale(0.98)}
+.btn-blue{
+  background:var(--primary);
+  color:var(--primary-fg);
+  border-color:var(--primary);
+  box-shadow:var(--shadow);
+}
+.btn-blue:hover{opacity:0.9}
+.btn-green{
+  background:var(--green);
+  color:#ffffff;
+  border-color:var(--green);
+  box-shadow:var(--shadow);
+}
+.btn-green:hover{opacity:0.92}
+.btn-ghost{
+  background:var(--bg);
+  border:1px solid var(--border)!important;
+  color:var(--text);
+  box-shadow:var(--shadow);
+}
+.btn-ghost:hover{background:var(--panel);border-color:var(--border2)!important}
+.btn-danger{
+  background:var(--bg);
+  border:1px solid var(--red-b)!important;
+  color:var(--red);
+}
+.btn-danger:hover{background:var(--red-l)}
+.btn-destructive{
+  background:var(--red);
+  border:1px solid var(--red)!important;
+  color:#ffffff;
+  box-shadow:var(--shadow);
+}
+.btn-destructive:hover{opacity:0.9}
+.btn-pay{
+  background:var(--primary);
+  border:1px solid var(--primary)!important;
+  color:var(--primary-fg);
+  flex:1;
+  justify-content:center;
+}
+.btn-pay:hover{opacity:0.9}
+.btn-sm{min-height:34px;padding:0 12px;font-size:12px;border-radius:7px}
+.btn-whatsapp{
+  background:#16a34a!important;
+  color:#fff!important;
+  border:1px solid #16a34a!important;
+  flex:1;
+  justify-content:center;
+}
+.btn-whatsapp:hover{opacity:.92}
+
+/* ========== Privacy Mask & Tabular Discipline ========== */
+body.privacy-mode .money-mask{
+  direction:ltr;
+  unicode-bidi:isolate;
+  letter-spacing:0.06em;
+  font-family:'IBM Plex Mono',monospace;
+}
+.stats-bento-val,.stats-bento-pct,.stat-val,.deal-rem,.dashboard-card-value,.partner-metric-cell strong,.pmt-amt,.exec-kpi-val,.exec-row-val{
+  font-variant-numeric:tabular-nums;
+}
+
+/* ========== Focus Accessibility ========== */
+.btn:focus-visible,.btn-header:focus-visible,.btn-icon-header:focus-visible,.btn-logout:focus-visible,
+.tab:focus-visible,.sort-btn:focus-visible,.sidebar-item:focus-visible,.modal-close:focus-visible,
+.search-clear:focus-visible,.person-head-clean:focus-visible,.deal-row:focus-visible,
+input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid var(--primary);
+  outline-offset:2px;
+}
+
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
