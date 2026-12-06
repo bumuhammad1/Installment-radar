@@ -24,21 +24,43 @@ export const isFullyDone = d => {
   return today >= endDate;
 };
 
+export function getDealPaymentPlan(deal) {
+  if (deal?.paymentPlan === 'lump_sum' || deal?.paymentPlan === 'monthly') {
+    return deal.paymentPlan;
+  }
+  return deal?.status === 'pending' ? 'lump_sum' : 'monthly';
+}
+
+export function getNextUnpaidDueISO(deal) {
+  if (!deal || isDone(deal)) return '';
+  if (getDealPaymentPlan(deal) === 'lump_sum') {
+    const months = Math.max(1, Number(deal.months) || monthsBetween(deal.dateFrom, deal.dateTo));
+    return deal.dateTo || (deal.dateFrom ? addMonthsToISO(deal.dateFrom, months) : '');
+  }
+  const schedule = buildDealSchedule(deal);
+  const nextUnpaid = schedule.find(row => row.remainingForMonth > 0.01 && row.dueIso);
+  if (nextUnpaid?.dueIso) return nextUnpaid.dueIso;
+  return deal.dateTo || '';
+}
+
 export function daysLate(d) {
-  if (!d.dateTo) return 0;
-  if (isDone(d)) return 0;
-  const endDate = parseISODate(d.dateTo);
-  if (!endDate) return 0;
+  if (!d || isDone(d)) return 0;
+  const dueIso = getNextUnpaidDueISO(d);
+  if (!dueIso) return 0;
+  const dueDate = parseISODate(dueIso);
+  if (!dueDate) return 0;
   const today = new Date();
   const startDate = parseISODate(d.dateFrom);
   if (startDate && utcDayNum(today) < utcDayNum(startDate)) return 0;
-  const diff = utcDayNum(today) - utcDayNum(endDate);
+  const diff = utcDayNum(today) - utcDayNum(dueDate);
   return diff > 0 ? diff : 0;
 }
 
 export function isDueWithinDays(deal, days) {
-  const due = parseISODate(deal.dateTo);
-  if (!due || isDone(deal)) return false;
+  if (!deal || isDone(deal)) return false;
+  const dueIso = getNextUnpaidDueISO(deal);
+  const due = parseISODate(dueIso);
+  if (!due) return false;
   const delta = utcDayNum(due) - utcDayNum(new Date());
   return delta >= 0 && delta <= days;
 }
@@ -140,17 +162,32 @@ export function calcSadaqaRemaining(deal) {
 export function buildDealSchedule(deal) {
   const total = dTotal(deal);
   const months = Math.max(1, Number(deal.months) || monthsBetween(deal.dateFrom, deal.dateTo));
-  const monthly = months > 0 ? round2(total / months) : total;
-  let paidPool = dPaid(deal);
   const todayDay = utcDayNum(new Date());
   const reminderDays = Number(state.appSettings.reminderDays) || 3;
+  if (getDealPaymentPlan(deal) === 'lump_sum') {
+    const covered = round2(Math.min(total, Math.max(0, dPaid(deal))));
+    const remainingForMonth = round2(Math.max(0, total - covered));
+    const dueIso = deal.dateTo || (deal.dateFrom ? addMonthsToISO(deal.dateFrom, months) : '');
+    const dueDateObj = parseISODate(dueIso);
+    const deltaDays = dueDateObj ? utcDayNum(dueDateObj) - todayDay : null;
+    let stateCode = 'upcoming';
+    if (remainingForMonth <= 0.01) stateCode = 'paid';
+    else if (covered > 0.01) stateCode = deltaDays !== null && deltaDays < 0 ? 'late' : 'partial';
+    else if (deltaDays !== null && deltaDays < 0) stateCode = 'late';
+    else if (deltaDays !== null && deltaDays <= reminderDays) stateCode = 'due';
+    return [{ index: 1, dueIso, dueAmount: total, covered, remainingForMonth, state: stateCode }];
+  }
+  const monthly = months > 0 ? round2(total / months) : total;
+  let paidPool = dPaid(deal);
   const rows = [];
   for (let i = 1; i <= months; i++) {
     const dueAmount = i === months ? Math.max(0, round2(total - monthly * (months - 1))) : monthly;
     const covered = round2(Math.min(dueAmount, Math.max(0, paidPool)));
     paidPool = round2(Math.max(0, paidPool - covered));
     const remainingForMonth = round2(Math.max(0, dueAmount - covered));
-    const dueIso = deal.dateFrom ? addMonthsToISO(deal.dateFrom, i) : '';
+    const dueIso = (months === 1 && deal.dateTo)
+      ? deal.dateTo
+      : (deal.dateFrom ? addMonthsToISO(deal.dateFrom, i) : (i === months ? (deal.dateTo || '') : ''));
     const dueDateObj = parseISODate(dueIso);
     const deltaDays = dueDateObj ? utcDayNum(dueDateObj) - todayDay : null;
     let stateCode = 'upcoming';

@@ -720,6 +720,16 @@ export const arLocale = {
     errCsvMissingCol: 'عمود CSV المطلوب مفقود: {col}',
     errCsvUnknownType: 'نوع سجل CSV غير معروف',
     errCsvBadPartnersJson: 'بيانات الشركاء في ملف CSV غير صالحة',
-    errCsvBadSadaqaJson: 'بيانات دفعات الصدقة في ملف CSV غير صالحة'
+    errCsvBadSadaqaJson: 'بيانات دفعات الصدقة في ملف CSV غير صالحة',
+    dealPaymentPlanLbl: 'نظام السداد',
+    paymentPlanMonthly: 'أقساط شهرية',
+    paymentPlanLumpSum: 'دفعة واحدة عند الانتهاء / شيك',
+    pvDueAtEndLbl: 'المستحق عند الانتهاء',
+    atEndDateSuffix: 'دفعة واحدة عند الانتهاء',
+    badgeLumpSum: 'دفعة نهاية المدة',
+    singleDueRowLabel: 'استحقاق نهاية المدة',
+    tileMaturityAmount: 'مبلغ الاستحقاق الكامل',
+    statementDueAtEndLine: 'نظام السداد: دفعة واحدة عند الانتهاء ({amt})',
+    errImportInvalidPlan: 'نظام السداد في إحدى الصفقات غير صالح'
   }
 };

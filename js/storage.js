@@ -804,14 +804,15 @@ export function exportData() {
 
 export function exportCsv() {
   const sep = getLocale().dir === 'ltr' ? ', ' : '، ';
-  const rows = [['record_type', 'person_id', 'person_name', 'person_favorite', 'deal_id', 'device_name', 'phone', 'device_price', 'profit', 'device_count', 'months', 'date_from', 'date_to', 'status', 'deal_archived', 'deal_favorite', 'check_amount', 'notes', 'tags', 'has_partner', 'partner_name', 'partner_type', 'partner_value', 'partner_paid', 'partners_json', 'sadaqa_payments_json', 'payment_id', 'payment_date', 'payment_amount', 'payment_note']];
+  const rows = [['record_type', 'person_id', 'person_name', 'person_favorite', 'deal_id', 'device_name', 'phone', 'device_price', 'profit', 'device_count', 'months', 'date_from', 'date_to', 'status', 'payment_plan', 'deal_archived', 'deal_favorite', 'check_amount', 'notes', 'tags', 'has_partner', 'partner_name', 'partner_type', 'partner_value', 'partner_paid', 'partners_json', 'sadaqa_payments_json', 'payment_id', 'payment_date', 'payment_amount', 'payment_note']];
   state.persons.forEach(person => {
     rows.push(['person', person.id, person.name, Boolean(person.favorite)]);
     (person.deals || []).forEach(deal => {
       const partners = normalizePartners(deal);
       const legacyPartner = partners[0] || {};
-      rows.push(['deal', person.id, person.name, Boolean(person.favorite), deal.id, deal.deviceName, deal.phone, deal.devicePrice, deal.profit, deal.deviceCount, deal.months, deal.dateFrom, deal.dateTo, deal.status, Boolean(deal.archived), Boolean(deal.favorite), deal.checkAmount ?? '', deal.notes, (deal.tags || []).join(sep), deal.hasPartner || partners.length > 0, legacyPartner.name || '', legacyPartner.type || '', legacyPartner.value || 0, legacyPartner.paid || 0, JSON.stringify(partners), JSON.stringify(deal.sadaqaPayments || [])]);
-      (deal.payments || []).forEach(payment => rows.push(['payment', person.id, person.name, Boolean(person.favorite), deal.id, deal.deviceName, deal.phone, deal.devicePrice, deal.profit, deal.deviceCount, deal.months, deal.dateFrom, deal.dateTo, deal.status, Boolean(deal.archived), Boolean(deal.favorite), deal.checkAmount ?? '', deal.notes, (deal.tags || []).join(sep), deal.hasPartner || partners.length > 0, legacyPartner.name || '', legacyPartner.type || '', legacyPartner.value || 0, legacyPartner.paid || 0, JSON.stringify(partners), JSON.stringify(deal.sadaqaPayments || []), payment.id, payment.date, payment.amount, payment.note]));
+      const plan = deal.paymentPlan || (deal.status === 'pending' ? 'lump_sum' : 'monthly');
+      rows.push(['deal', person.id, person.name, Boolean(person.favorite), deal.id, deal.deviceName, deal.phone, deal.devicePrice, deal.profit, deal.deviceCount, deal.months, deal.dateFrom, deal.dateTo, deal.status, plan, Boolean(deal.archived), Boolean(deal.favorite), deal.checkAmount ?? '', deal.notes, (deal.tags || []).join(sep), deal.hasPartner || partners.length > 0, legacyPartner.name || '', legacyPartner.type || '', legacyPartner.value || 0, legacyPartner.paid || 0, JSON.stringify(partners), JSON.stringify(deal.sadaqaPayments || [])]);
+      (deal.payments || []).forEach(payment => rows.push(['payment', person.id, person.name, Boolean(person.favorite), deal.id, deal.deviceName, deal.phone, deal.devicePrice, deal.profit, deal.deviceCount, deal.months, deal.dateFrom, deal.dateTo, deal.status, plan, Boolean(deal.archived), Boolean(deal.favorite), deal.checkAmount ?? '', deal.notes, (deal.tags || []).join(sep), deal.hasPartner || partners.length > 0, legacyPartner.name || '', legacyPartner.type || '', legacyPartner.value || 0, legacyPartner.paid || 0, JSON.stringify(partners), JSON.stringify(deal.sadaqaPayments || []), payment.id, payment.date, payment.amount, payment.note]));
     });
   });
   downloadCsv('installment-data.csv', rows);
@@ -861,8 +862,14 @@ export function validateImportedPersons(data) {
         }
         return { ...payment, id: typeof payment.id === 'string' && /^[\w-]{1,100}$/.test(payment.id) ? payment.id : genId(), amount };
       });
+      if (rawDeal.paymentPlan !== undefined && !['monthly', 'lump_sum'].includes(rawDeal.paymentPlan)) {
+        throw new Error(t('errImportInvalidPlan'));
+      }
       const tags = [...new Set((Array.isArray(rawDeal.tags) ? rawDeal.tags : []).map(tag => String(tag).trim().slice(0, 40)).filter(Boolean))].slice(0, 12);
-      return { ...rawDeal, id: dealId, deviceName: String(rawDeal.deviceName || ''), devicePrice, profit, deviceCount, months, tags, payments, ...(partners ? { partners } : {}) };
+      const paymentPlan = rawDeal.paymentPlan === 'lump_sum' || rawDeal.paymentPlan === 'monthly'
+        ? rawDeal.paymentPlan
+        : (rawDeal.status === 'pending' ? 'lump_sum' : 'monthly');
+      return { ...rawDeal, id: dealId, deviceName: String(rawDeal.deviceName || ''), devicePrice, profit, deviceCount, months, paymentPlan, tags, payments, ...(partners ? { partners } : {}) };
     });
     return { ...rawPerson, id: personId, name: rawPerson.name.trim(), deals };
   });
@@ -900,7 +907,10 @@ export function normalizeLoadedPersons(data) {
         return { ...payment, id: paymentId, amount: Math.max(0, Number(payment?.amount) || 0) };
       });
       const tags = Array.isArray(item.tags) ? item.tags.map(tag => String(tag).slice(0, 40)).slice(0, 12) : [];
-      return { ...item, id: dealId, deviceName: String(item.deviceName || ''), devicePrice, profit, deviceCount, months, tags, payments, sadaqaPayments, image: typeof item.image === 'string' && item.image.startsWith('data:image/') ? item.image : null };
+      const paymentPlan = item.paymentPlan === 'lump_sum' || item.paymentPlan === 'monthly'
+        ? item.paymentPlan
+        : (item.status === 'pending' ? 'lump_sum' : undefined);
+      return { ...item, id: dealId, deviceName: String(item.deviceName || ''), devicePrice, profit, deviceCount, months, ...(paymentPlan ? { paymentPlan } : {}), tags, payments, sadaqaPayments, image: typeof item.image === 'string' && item.image.startsWith('data:image/') ? item.image : null };
     });
     return { ...raw, id, name: String(raw.name || t('unnamedDeal')), deals };
   });
@@ -929,7 +939,7 @@ function parseCsv(text) {
   }
   return rows.map(values => Object.fromEntries(headers.map((header, i) => {
     const value = values[i] ?? '';
-    return [header, /^'(?=[=+\-@])/.test(value) ? value.slice(1) : value];
+    return [header, /^'(?=[\t\r ]*[=+\-@])/.test(value) ? value.slice(1) : value];
   })));
 }
 
@@ -979,6 +989,7 @@ export function csvToPersons(text) {
         dateFrom: row.date_from || '',
         dateTo: row.date_to || '',
         status: row.status || 'active',
+        ...(row.payment_plan === 'lump_sum' || row.payment_plan === 'monthly' ? { paymentPlan: row.payment_plan } : {}),
         archived: row.deal_archived === 'true',
         favorite: row.deal_favorite === 'true',
         ...(row.check_amount !== undefined && row.check_amount !== '' ? { checkAmount: Number(row.check_amount) } : {}),

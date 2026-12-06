@@ -460,13 +460,22 @@
           </div>
         </div>
 
-        <div class="field">
-          <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-list-check"></i><span data-i18n="dealStatusLbl">حالة الصفقة</span></span></div>
-          <select class="inp" id="d_status" style="appearance:menulist">
-            <option value="active" data-i18n="statusOptActive">نشطة</option>
-            <option value="pending" data-i18n="statusOptPending">انتظار شيك</option>
-            <option value="closed" data-i18n="statusOptClosed">مكتملة</option>
-          </select>
+        <div class="field-row">
+          <div class="field">
+            <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-list-check"></i><span data-i18n="dealStatusLbl">حالة الصفقة</span></span></div>
+            <select class="inp" id="d_status" style="appearance:menulist" onchange="onDealStatusChange()">
+              <option value="active" data-i18n="statusOptActive">نشطة</option>
+              <option value="pending" data-i18n="statusOptPending">انتظار شيك</option>
+              <option value="closed" data-i18n="statusOptClosed">مكتملة</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-money-check-dollar"></i><span data-i18n="dealPaymentPlanLbl">نظام السداد</span></span></div>
+            <select class="inp" id="d_payment_plan" style="appearance:menulist" onchange="onDealPaymentPlanChange()">
+              <option value="monthly" data-i18n="paymentPlanMonthly">أقساط شهرية</option>
+              <option value="lump_sum" data-i18n="paymentPlanLumpSum">دفعة واحدة عند الانتهاء / شيك</option>
+            </select>
+          </div>
         </div>
       </section>
 
@@ -525,7 +534,7 @@
             <strong class="exec-kpi-val money-mask" id="pv_total">—</strong>
           </div>
           <div class="exec-kpi-card">
-            <span class="exec-kpi-lbl" data-i18n="pvMonthlyLbl">القسط الشهري</span>
+            <span class="exec-kpi-lbl" id="pv_monthly_lbl" data-i18n="pvMonthlyLbl">القسط الشهري</span>
             <strong class="exec-kpi-val" id="pv_monthly">—</strong>
           </div>
           <div class="exec-kpi-card is-profit">

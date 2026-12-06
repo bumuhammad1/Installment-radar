@@ -22,6 +22,8 @@ import {
   isDone,
   daysLate,
   isDueWithinDays,
+  getDealPaymentPlan,
+  getNextUnpaidDueISO,
   normalizePartners,
   allocatePartnerProfitShares,
   calcPartnerShare,
@@ -243,7 +245,7 @@ export function renderDashboard(period) {
   const totalPaid = activeDeals.reduce((sum, item) => sum + dPaid(item.deal), 0);
   const remaining = Math.max(0, round2(totalAmount - totalPaid));
   const late = activeDeals.filter(item => daysLate(item.deal) > 0);
-  const upcoming = activeDeals.filter(item => isDueWithinDays(item.deal, 30)).sort((a, b) => a.deal.dateTo.localeCompare(b.deal.dateTo));
+  const upcoming = activeDeals.filter(item => isDueWithinDays(item.deal, 30)).sort((a, b) => getNextUnpaidDueISO(a.deal).localeCompare(getNextUnpaidDueISO(b.deal)));
   const collected = payments.reduce((sum, item) => sum + Number(item.payment.amount || 0), 0);
   const profit = activeDeals.reduce((sum, item) => sum + calcYourNetProfit(item.deal), 0);
   const ownerCapital = activeDeals.reduce((sum, item) => sum + calcYourCapital(item.deal), 0);
@@ -288,7 +290,7 @@ export function renderDashboard(period) {
     .filter((item, index, array) => array.findIndex(other => other.deal.id === item.deal.id) === index)
     .slice(0, 12);
   const scheduleHtml = schedule.length
-    ? schedule.map(item => `<div class="report-row"><div><strong>${escapeHTML(item.deal.deviceName || t('unnamedDeal'))}</strong><div>${escapeHTML(item.person.name)} · ${item.lateDays ? escapeHTML(t('statusLateDays', { n: fmtNum(item.lateDays) })) : escapeHTML(t('dashDueOn', { date: fmtDate(item.deal.dateTo) }))}</div></div><div><strong class="money-mask">${fmtMoney(Math.max(0, dTotal(item.deal) - dPaid(item.deal)))}</strong><br><button class="btn btn-ghost btn-sm" onclick="focusDeal(${jsArg(item.person.id)},${jsArg(item.deal.id)})">${escapeHTML(t('dashViewDeal'))}</button></div></div>`).join('')
+    ? schedule.map(item => `<div class="report-row"><div><strong>${escapeHTML(item.deal.deviceName || t('unnamedDeal'))}</strong><div>${escapeHTML(item.person.name)} · ${item.lateDays ? escapeHTML(t('statusLateDays', { n: fmtNum(item.lateDays) })) : escapeHTML(t('dashDueOn', { date: fmtDate(getNextUnpaidDueISO(item.deal) || item.deal.dateTo) }))}</div></div><div><strong class="money-mask">${fmtMoney(Math.max(0, dTotal(item.deal) - dPaid(item.deal)))}</strong><br><button class="btn btn-ghost btn-sm" onclick="focusDeal(${jsArg(item.person.id)},${jsArg(item.deal.id)})">${escapeHTML(t('dashViewDeal'))}</button></div></div>`).join('')
     : `<p class="settings-note">${escapeHTML(t('dashNoUpcomingOrLate'))}</p>`;
   const ownerCapitalRecovered = activeDeals.reduce((sum, item) => {
     const capitalAll = Number(item.deal.devicePrice || 0) * Number(item.deal.deviceCount || 1);
@@ -453,7 +455,7 @@ export function openSadaqaDetails() {
 
 export function paySadaqa() {
   const amount = Number(document.getElementById('sadaqaAmount')?.value);
-  if (!amount || amount <= 0) { showToast(t('sadaqaErrValidAmt'), 'error'); return; }
+  if (!Number.isFinite(amount) || amount <= 0) { showToast(t('sadaqaErrValidAmt'), 'error'); return; }
   const allPayments = [];
   state.persons.forEach(p => {
     (p.deals || []).forEach(d => {
@@ -724,7 +726,7 @@ export function openPartnersHub() {
 export function copyPartnerStatement(index) {
   const entry = (window._partnersHubSnapshot || [])[index];
   if (!entry) return;
-  copyTextWithFallback(buildPartnerSummaryText(entry), t('toastPartnerStmtCopied', { name: entry.name }));
+  copyTextWithFallback(buildPartnerSummaryText(entry), t('toastPartnerStmtCopied', { name: escapeHTML(entry.name) }));
 }
 
 export function sharePartnerWhatsApp(index) {
@@ -747,7 +749,7 @@ export function openAlertsHub() {
       const late = daysLate(deal);
       const upcoming = isDueWithinDays(deal, Math.max(reminderDays, 7));
       if (late > 0 || upcoming) {
-        const due = parseISODate(deal.dateTo);
+        const due = parseISODate(getNextUnpaidDueISO(deal));
         const daysLeft = due ? utcDayNum(due) - utcDayNum(new Date()) : 999;
         items.push({ person, deal, late, daysLeft, rem: Math.max(0, round2(dTotal(deal) - dPaid(deal))) });
       }
@@ -792,13 +794,14 @@ export function openDealStatement(pid, did) {
   const rem = Math.max(0, round2(total - paid));
   const months = Math.max(1, Number(deal.months) || monthsBetween(deal.dateFrom, deal.dateTo));
   const monthly = total / months;
+  const isLumpSum = getDealPaymentPlan(deal) === 'lump_sum';
   const payments = deal.payments || [];
   currentStatementPhone = deal.phone || '';
   currentStatementText = [
     t('statementHeader', { name: deal.deviceName || t('unnamedDeal') }),
     `${t('receiptClient')} ${person.name}`,
     t('statementPeriodLine', { from: fmtDate(deal.dateFrom), to: fmtDate(deal.dateTo), months: fmtNum(months) }),
-    t('statementMonthlyLine', { amt: fmtMoney(monthly) }),
+    isLumpSum ? t('statementDueAtEndLine', { amt: fmtMoney(total) }) : t('statementMonthlyLine', { amt: fmtMoney(monthly) }),
     t('statementTotalLine', { amt: fmtMoney(total) }),
     t('statementPaidLine', { amt: fmtMoney(paid) }),
     t('statementRemLine', { amt: fmtMoney(rem) }),
@@ -812,7 +815,7 @@ export function openDealStatement(pid, did) {
     <div class="statement-box">
       <div class="statement-line"><span>${escapeHTML(t('clientWord'))}</span><strong>${escapeHTML(person.name)}</strong></div>
       <div class="statement-line"><span>${escapeHTML(t('dealWord'))}</span><strong>${escapeHTML(deal.deviceName || t('unnamedDeal'))}</strong></div>
-      <div class="statement-line"><span>${escapeHTML(t('statementDurationAndInstallment'))}</span><strong>${fmtNum(months)} ${escapeHTML(t('monthsWord'))} · <span class="money-mask">${fmtMoney(monthly)}</span></strong></div>
+      <div class="statement-line"><span>${escapeHTML(t('statementDurationAndInstallment'))}</span><strong>${fmtNum(months)} ${escapeHTML(t('monthsWord'))} · <span class="money-mask">${escapeHTML(isLumpSum ? t('singleDueRowLabel') : fmtMoney(monthly))}</span></strong></div>
       <div class="statement-line"><span>${escapeHTML(t('statementTotalCard'))}</span><strong class="money-mask">${fmtMoney(total)}</strong></div>
       <div class="statement-line"><span>${escapeHTML(t('statementPaidCard'))}</span><strong class="money-mask" style="color:var(--green)">${fmtMoney(paid)}</strong></div>
       <div class="statement-line"><span>${escapeHTML(t('statementRemCard'))}</span><strong class="money-mask" style="color:${rem > 0 ? 'var(--amber)' : 'var(--green)'}">${fmtMoney(rem)}</strong></div>

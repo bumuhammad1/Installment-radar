@@ -720,6 +720,16 @@ export const enLocale = {
     errCsvMissingCol: 'Required CSV column missing: {col}',
     errCsvUnknownType: 'Unknown CSV record type',
     errCsvBadPartnersJson: 'Invalid partner JSON data in CSV',
-    errCsvBadSadaqaJson: 'Invalid Sadaqa payments JSON data in CSV'
+    errCsvBadSadaqaJson: 'Invalid Sadaqa payments JSON data in CSV',
+    dealPaymentPlanLbl: 'Payment Plan',
+    paymentPlanMonthly: 'Monthly Installments',
+    paymentPlanLumpSum: 'Single Payment at End / Check',
+    pvDueAtEndLbl: 'Due at End Date',
+    atEndDateSuffix: 'single payment at end',
+    badgeLumpSum: 'End-of-Term Payment',
+    singleDueRowLabel: 'End-of-Term Settlement',
+    tileMaturityAmount: 'Full Settlement Amount',
+    statementDueAtEndLine: 'Payment Plan: Single payment at end ({amt})',
+    errImportInvalidPlan: 'A deal contains an invalid payment plan'
   }
 };

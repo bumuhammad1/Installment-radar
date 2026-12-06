@@ -25,6 +25,8 @@ import {
   isFullyDone,
   daysLate,
   isDueWithinDays,
+  getDealPaymentPlan,
+  getNextUnpaidDueISO,
   normalizePartners,
   calcPartnerProfitShares,
   allocatePartnerProfitShares,
@@ -153,7 +155,7 @@ export function getFiltered() {
     else if (state.periodFilter === 'month') {
       const now = new Date();
       deals = deals.filter(d => {
-        const due = parseISODate(d.dateTo);
+        const due = parseISODate(getNextUnpaidDueISO(d) || d.dateTo);
         return due && due.getFullYear() === now.getFullYear() && due.getMonth() === now.getMonth();
       });
     }
@@ -550,8 +552,23 @@ export function autoSetEndDate() {
   }
 }
 
+export function onDealStatusChange() {
+  const statusEl = document.getElementById('d_status');
+  const planEl = document.getElementById('d_payment_plan');
+  if (!statusEl || !planEl) return;
+  if (!state.ctx.planManuallyChosen) {
+    planEl.value = statusEl.value === 'pending' ? 'lump_sum' : 'monthly';
+  }
+  previewDeal();
+}
+
+export function onDealPaymentPlanChange() {
+  state.ctx.planManuallyChosen = true;
+  previewDeal();
+}
+
 export function openAddDeal(pid) {
-  state.ctx = { mode: 'add', pid };
+  state.ctx = { mode: 'add', pid, planManuallyChosen: false };
   document.getElementById('dealModalTitle').textContent = t('dealAddTitle');
   const icon = document.getElementById('dealModalIcon');
   if (icon) icon.className = 'fa-solid fa-file-signature';
@@ -562,6 +579,8 @@ export function openAddDeal(pid) {
   document.getElementById('d_price_all').value = '';
   document.getElementById('d_profit_all').value = '';
   document.getElementById('d_status').value = 'active';
+  const planEl = document.getElementById('d_payment_plan');
+  if (planEl) planEl.value = 'monthly';
   document.getElementById('d_image').value = '';
   document.getElementById('d_img_preview').style.display = 'none';
   document.getElementById('d_img_section').style.display = 'none';
@@ -588,7 +607,7 @@ export function openEditDeal(pid, did) {
   const p = state.persons.find(x => x.id === pid);
   const d = p?.deals?.find(x => x.id === did);
   if (!p || !d) return;
-  state.ctx = { mode: 'edit', pid, did };
+  state.ctx = { mode: 'edit', pid, did, planManuallyChosen: Boolean(d.paymentPlan) };
   document.getElementById('dealModalTitle').textContent = t('dealEditTitle');
   const icon = document.getElementById('dealModalIcon');
   if (icon) icon.className = 'fa-solid fa-pen-to-square';
@@ -600,6 +619,8 @@ export function openEditDeal(pid, did) {
   document.getElementById('d_months').value = d.months || monthsBetween(d.dateFrom, d.dateTo) || 1;
   document.getElementById('d_check_amount').value = d.checkAmount || '';
   document.getElementById('d_status').value = d.status || 'active';
+  const planEl = document.getElementById('d_payment_plan');
+  if (planEl) planEl.value = getDealPaymentPlan(d);
   document.getElementById('d_notes').value = d.notes || '';
   state.ctx.currentImage = d.image || null;
   document.getElementById('d_img_section').style.display = d.image ? 'block' : 'none';
@@ -683,10 +704,13 @@ export function previewDeal() {
   if (dPriceAll) dPriceAll.value = priceAll.toFixed(2);
   if (dProfitAll) dProfitAll.value = profitAll.toFixed(2);
   if (dCheckAmt) dCheckAmt.value = total.toFixed(2);
+  const pvMonthlyLbl = document.getElementById('pv_monthly_lbl');
+  const isLumpSum = document.getElementById('d_payment_plan')?.value === 'lump_sum';
+  if (pvMonthlyLbl) pvMonthlyLbl.textContent = t(isLumpSum ? 'pvDueAtEndLbl' : 'pvMonthlyLbl');
   updatePreviewElement('pv_cost', fmtMoney(priceAll), 'var(--text)');
   updatePreviewElement('pv_total', fmtMoney(total), 'var(--text)');
   updatePreviewElement('pv_profit', fmtMoney(netYourProfit), 'var(--green)');
-  updatePreviewElement('pv_monthly', `<span class="money-mask">${fmtMoney(installment)}</span> <small style="font-size:10px;color:var(--muted);font-family:'Tajawal',sans-serif">${escapeHTML(t('perMonthSuffix'))}</small>`, null, 'html');
+  updatePreviewElement('pv_monthly', `<span class="money-mask">${fmtMoney(isLumpSum ? total : installment)}</span> <small style="font-size:10px;color:var(--muted);font-family:'Tajawal',sans-serif">${escapeHTML(t(isLumpSum ? 'atEndDateSuffix' : 'perMonthSuffix'))}</small>`, null, 'html');
   updatePreviewElement('pv_roi', fmtPct(roi), 'var(--text)');
   updatePreviewElement('pv_pct', fmtMoney(monthlyProfit), 'var(--text)');
   updatePreviewElement('pv_expire', to ? fmtDate(to) : '—', 'var(--text)');
@@ -832,6 +856,7 @@ export function saveDeal() {
   const months = rawMonths === '' ? Math.max(1, monthsBetween(dateFrom, dateTo) || 1) : Number(rawMonths);
   const checkAmount = parseFloat(document.getElementById('d_check_amount').value) || ((price + profit) * count);
   const status = document.getElementById('d_status').value;
+  const paymentPlan = document.getElementById('d_payment_plan')?.value === 'lump_sum' ? 'lump_sum' : 'monthly';
   const notes = document.getElementById('d_notes').value.trim();
   const image = state.ctx.currentImage || null;
   const phone = document.getElementById('d_phone')?.value?.trim() || '';
@@ -881,6 +906,7 @@ export function saveDeal() {
     months,
     checkAmount,
     status,
+    paymentPlan,
     notes,
     image,
     phone,
@@ -1121,8 +1147,12 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
       </div>
     </div>` : '';
 
+  const plan = getDealPaymentPlan(deal);
+  const isLumpSum = plan === 'lump_sum';
   const pendingBadge = !done && deal.status === 'pending'
     ? `<span class="status-badge sb-pending"><i class="fa-solid fa-money-check-dollar"></i> ${escapeHTML(t('statusPendingCheck'))}</span>`
+    : !done && isLumpSum
+    ? `<span class="status-badge sb-pending"><i class="fa-solid fa-money-check-dollar"></i> ${escapeHTML(t('badgeLumpSum'))}</span>`
     : '';
   const statusBadge = done
     ? `<span class="status-badge sb-done"><i class="fa-solid fa-circle-check"></i> ${escapeHTML(t('statusDone'))}</span>`
@@ -1132,7 +1162,7 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
     ? pendingBadge
     : deal.status === 'closed'
     ? `<span class="status-badge sb-done"><i class="fa-solid fa-check-double"></i> ${escapeHTML(t('statusClosed'))}</span>`
-    : `<span class="status-badge sb-active"><i class="fa-solid fa-circle-check"></i> ${escapeHTML(t('statusActive'))}</span>`;
+    : `<span class="status-badge sb-active"><i class="fa-solid fa-circle-check"></i> ${escapeHTML(t('statusActive'))}</span>${pendingBadge}`;
 
   const pmtsHtml = (deal.payments || []).length === 0
     ? `<div class="no-pmts">${escapeHTML(t('noPaymentsYet'))}</div>`
@@ -1144,8 +1174,8 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
         </div>
         <div class="pmt-right">
           <span class="pmt-date">${fmtDate(pm.date)}</span>
-          <button type="button" class="pmt-print" onclick="printPaymentReceipt('${escapeHTML(pid)}','${escapeHTML(uid)}','${escapeHTML(pm.id)}')" aria-label="${escapeHTML(t('printReceiptAria'))}"><i class="fa-solid fa-print"></i></button>
-          <button type="button" class="pmt-del" onclick="deletePayment('${escapeHTML(pid)}','${escapeHTML(uid)}','${escapeHTML(pm.id)}')" aria-label="${escapeHTML(t('deletePaymentAria'))}"><i class="fa-solid fa-xmark"></i></button>
+          <button type="button" class="pmt-print" onclick="printPaymentReceipt(${jsArg(pid)},${jsArg(uid)},${jsArg(pm.id)})" aria-label="${escapeHTML(t('printReceiptAria'))}"><i class="fa-solid fa-print"></i></button>
+          <button type="button" class="pmt-del" onclick="deletePayment(${jsArg(pid)},${jsArg(uid)},${jsArg(pm.id)})" aria-label="${escapeHTML(t('deletePaymentAria'))}"><i class="fa-solid fa-xmark"></i></button>
         </div>
       </div>`).join('');
 
@@ -1155,12 +1185,12 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
     [t('tileDeviceProfit'), fmtMoney(profit1), true],
     [t('tileTotalProfits'), fmtMoney(profitAll), true],
     [t('tileTotal'), fmtMoney(total), true],
-    [t('tileMonthlyInstallment'), fmtMoney(monthly), true],
+    [isLumpSum ? t('tileMaturityAmount') : t('tileMonthlyInstallment'), fmtMoney(isLumpSum ? total : monthly), true],
     [t('tileRoi'), fmtPct(roi), false],
     [t('tileProfitPerMonth'), fmtMoney(profitMonthly), true],
     [t('tileDuration'), t('monthSuffix', { n: fmtNum(months) }), false],
     [t('tileCount'), fmtNum(cnt), false],
-  ].map(([l, v, isMoney]) => `<div class="stat-tile"><div class="stat-lbl">${escapeHTML(l)}</div><div class="stat-val ${isMoney ? 'money-mask' : ''}">${v}</div></div>`).join('');
+  ].map(([l, v, isMoney]) => `<div class="stat-tile"><div class="stat-lbl">${escapeHTML(l)}</div><div class="stat-val ${isMoney ? 'money-mask' : ''}">${escapeHTML(v)}</div></div>`).join('');
 
   const capRecovered = round2(Math.min(paid, priceAll));
   const realizedCashProfit = round2(Math.max(0, paid - priceAll));
@@ -1196,22 +1226,23 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
   const scheduleHtml = `
     <details class="schedule-box">
       <summary>
-        <span><i class="fa-solid fa-calendar-check" style="margin-inline-end:6px;color:var(--blue)"></i>${escapeHTML(t('scheduleHeader', { paid: fmtNum(paidScheduleCount), total: fmtNum(months) }))}</span>
-        <span class="schedule-summary-meta"><span>${escapeHTML(t('installmentColon'))} <span class="money-mask">${fmtMoney(monthly)}</span></span><i class="fa-solid fa-chevron-down"></i></span>
+        <span><i class="fa-solid fa-calendar-check" style="margin-inline-end:6px;color:var(--blue)"></i>${escapeHTML(t('scheduleHeader', { paid: fmtNum(paidScheduleCount), total: fmtNum(scheduleRows.length) }))}</span>
+        <span class="schedule-summary-meta"><span>${escapeHTML(isLumpSum ? t('pvDueAtEndLbl') + ':' : t('installmentColon'))} <span class="money-mask">${fmtMoney(isLumpSum ? total : monthly)}</span></span><i class="fa-solid fa-chevron-down"></i></span>
       </summary>
       <div class="schedule-list">
         ${scheduleRows.map((row, idx) => {
           const meta = stateMeta[row.state];
           const showQuickPay = !done && idx === nextUnpaidIdx;
+          const rowLabel = isLumpSum ? t('singleDueRowLabel') : t('installmentNum', { n: fmtNum(row.index) });
           return `
             <div class="schedule-row">
               <div class="schedule-row-left">
-                <strong>${escapeHTML(t('installmentNum', { n: fmtNum(row.index) }))}${row.dueIso ? ` · ${fmtDate(row.dueIso)}` : ''}</strong>
+                <strong>${escapeHTML(rowLabel)}${row.dueIso ? ` · ${fmtDate(row.dueIso)}` : ''}</strong>
                 <small>${escapeHTML(t('dueColon'))} <span class="money-mask">${fmtMoney(row.dueAmount)}</span>${row.covered > 0 && row.remainingForMonth > 0 ? `${escapeHTML(t('remainingDot'))} <span class="money-mask">${fmtMoney(row.remainingForMonth)}</span>` : ''}</small>
               </div>
               <div class="schedule-row-right">
                 <span class="schedule-state ${meta.cls}"><i class="${meta.icon}"></i> ${escapeHTML(meta.label)}</span>
-                ${showQuickPay ? `<button type="button" class="schedule-pay-btn" onclick="openPayInstallment('${escapeHTML(pid)}','${escapeHTML(uid)}',${row.index},${row.remainingForMonth})">${escapeHTML(t('payInstallmentBtn'))}</button>` : ''}
+                ${showQuickPay ? `<button type="button" class="schedule-pay-btn" onclick="openPayInstallment(${jsArg(pid)},${jsArg(uid)},${row.index},${row.remainingForMonth})">${escapeHTML(t('payInstallmentBtn'))}</button>` : ''}
               </div>
             </div>`;
         }).join('')}
@@ -1270,11 +1301,11 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
 
   const partnerHtml = hasPartners && partners.length ? `
 <div style="margin-bottom:10px">
-  <button type="button" class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); togglePartnerCard('${uid}')" style="width:100%;justify-content:center;gap:6px">
-    <i class="fa-solid fa-handshake"></i> <span id="partnerBtnText_${uid}">${escapeHTML(t('showPartnersCount', { n: fmtNum(partners.length) }))}</span>
-    <i class="fa-solid fa-chevron-down" id="partnerChev_${uid}" style="font-size:10px;transition:transform 0.2s"></i>
+  <button type="button" class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); togglePartnerCard(${jsArg(uid)})" style="width:100%;justify-content:center;gap:6px">
+    <i class="fa-solid fa-handshake"></i> <span id="partnerBtnText_${escapeHTML(uid)}">${escapeHTML(t('showPartnersCount', { n: fmtNum(partners.length) }))}</span>
+    <i class="fa-solid fa-chevron-down" id="partnerChev_${escapeHTML(uid)}" style="font-size:10px;transition:transform 0.2s"></i>
   </button>
-  <div id="partnerCard_${uid}" class="partner-detail-drawer">
+  <div id="partnerCard_${escapeHTML(uid)}" class="partner-detail-drawer">
     ${partnerRowsHtml}
     ${ownerCardHtml}
   </div>
@@ -1286,12 +1317,12 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
   const whatsappBtn = deal.phone ? `<button type="button" class="btn btn-whatsapp btn-sm" onclick="shareWhatsApp(${jsArg(deal.phone)},${jsArg(personName)},${jsArg(deal.deviceName)},${jsArg(fmtMoney(rem))})" title="${escapeHTML(t('whatsappTitle'))}" aria-label="${escapeHTML(t('whatsappAria'))}" style="width:38px;height:38px;padding:0;justify-content:center;flex:0;min-width:38px"><i class="fa-brands fa-whatsapp" style="font-size:15px"></i></button>` : '';
   const payBtn = done
     ? `<button type="button" class="btn btn-sm" style="flex:1;justify-content:center;background:var(--green-l);border:1px solid var(--green-b)!important;color:var(--green);cursor:default" disabled><i class="fa-solid fa-circle-check"></i> ${escapeHTML(t('btnPaidComplete'))}</button>`
-    : `<button type="button" class="btn btn-pay btn-sm" onclick="openAddPayment('${pid}','${uid}')"><i class="fa-solid fa-plus"></i> ${escapeHTML(t('btnNewPayment'))}</button>`;
+    : `<button type="button" class="btn btn-pay btn-sm" onclick="openAddPayment(${jsArg(pid)},${jsArg(uid)})"><i class="fa-solid fa-plus"></i> ${escapeHTML(t('btnNewPayment'))}</button>`;
 
   const archiveBtn = isFullyDone(deal) && !deal.archived
-    ? `<button type="button" class="btn btn-ghost btn-sm" style="width:100%;justify-content:center;color:var(--green);border-color:var(--green-b)!important" onclick="archiveDeal('${pid}','${uid}')"><i class="fa-solid fa-box-archive"></i> ${escapeHTML(t('btnMoveToArchive'))}</button>`
+    ? `<button type="button" class="btn btn-ghost btn-sm" style="width:100%;justify-content:center;color:var(--green);border-color:var(--green-b)!important" onclick="archiveDeal(${jsArg(pid)},${jsArg(uid)})"><i class="fa-solid fa-box-archive"></i> ${escapeHTML(t('btnMoveToArchive'))}</button>`
     : deal.archived
-    ? `<button type="button" class="btn btn-ghost btn-sm" style="width:100%;justify-content:center;color:var(--muted)" onclick="unarchiveDeal('${pid}','${uid}')"><i class="fa-solid fa-box-open"></i> ${escapeHTML(t('btnRestoreFromArchive'))}</button>`
+    ? `<button type="button" class="btn btn-ghost btn-sm" style="width:100%;justify-content:center;color:var(--muted)" onclick="unarchiveDeal(${jsArg(pid)},${jsArg(uid)})"><i class="fa-solid fa-box-open"></i> ${escapeHTML(t('btnRestoreFromArchive'))}</button>`
     : '';
 
   return `
@@ -1325,7 +1356,7 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
     ${charityHtml}
     ${partnerHtml}
     ${deal.notes ? `<div class="deal-notes-box"><span><i class="fa-solid fa-note-sticky"></i></span><span>${escapeHTML(deal.notes)}</span></div>` : ''}
-    ${deal.image ? `<div style="margin:8px 0"><button class="btn btn-ghost btn-sm" onclick="viewDealImageById('${uid}')"><i class="fa-solid fa-image"></i> ${escapeHTML(t('btnViewCheckImg'))}</button></div>` : ''}
+    ${deal.image ? `<div style="margin:8px 0"><button class="btn btn-ghost btn-sm" onclick="viewDealImageById(${jsArg(uid)})"><i class="fa-solid fa-image"></i> ${escapeHTML(t('btnViewCheckImg'))}</button></div>` : ''}
     <div class="pmts-section">
       <div class="pmts-head">
         <span class="pmts-title"><i class="fa-solid fa-receipt" style="margin-inline-end:4px"></i>${escapeHTML(t('paymentsLogTitle'))} (<span class="num">${fmtNum((deal.payments || []).length)}</span>)</span>
@@ -1340,9 +1371,9 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
           ${whatsappBtn}
         </div>
         <div class="deal-acts-tools">
-          <button class="btn btn-ghost btn-sm" onclick="openDealStatement('${pid}','${uid}')" title="${escapeHTML(t('btnStatementTitle'))}"><i class="fa-solid fa-file-invoice"></i> ${escapeHTML(t('btnStatement'))}</button>
-          <button class="btn btn-ghost btn-sm" onclick="openEditDeal('${pid}','${uid}')"><i class="fa-regular fa-pen-to-square"></i> ${escapeHTML(t('btnEdit'))}</button>
-          <button class="btn btn-danger btn-sm deal-del-icon-btn" onclick="deleteDeal('${pid}','${uid}')" title="${escapeHTML(t('deleteDealTitle'))}" aria-label="${escapeHTML(t('deleteDealTitle'))}">
+          <button class="btn btn-ghost btn-sm" onclick="openDealStatement(${jsArg(pid)},${jsArg(uid)})" title="${escapeHTML(t('btnStatementTitle'))}"><i class="fa-solid fa-file-invoice"></i> ${escapeHTML(t('btnStatement'))}</button>
+          <button class="btn btn-ghost btn-sm" onclick="openEditDeal(${jsArg(pid)},${jsArg(uid)})"><i class="fa-regular fa-pen-to-square"></i> ${escapeHTML(t('btnEdit'))}</button>
+          <button class="btn btn-danger btn-sm deal-del-icon-btn" onclick="deleteDeal(${jsArg(pid)},${jsArg(uid)})" title="${escapeHTML(t('deleteDealTitle'))}" aria-label="${escapeHTML(t('deleteDealTitle'))}">
             <i class="fa-solid fa-trash-can"></i>
           </button>
         </div>

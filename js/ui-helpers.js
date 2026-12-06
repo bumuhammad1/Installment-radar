@@ -15,7 +15,8 @@ import {
   dPaid,
   isDone,
   daysLate,
-  isDueWithinDays
+  isDueWithinDays,
+  getNextUnpaidDueISO
 } from './finance.js';
 
 const uiCallbacks = {
@@ -338,7 +339,7 @@ export function toggleSection(id) {
     el.style.display = 'flex';
     if (arr) {
       const icon = arr.querySelector('i');
-      if (icon) icon.style.transform = 'rotate(90deg)';
+      if (icon) icon.style.transform = 'rotate(-90deg)';
     }
   }
 }
@@ -553,13 +554,13 @@ export function checkDueReminders() {
   if (state.appSettings.reminderEnabled === false || !state.persons.length) return;
   const reminders = [];
   state.persons.forEach(person => (person.deals || []).forEach(deal => {
-    if (deal.archived || isDone(deal) || !deal.dateTo) return;
+    if (deal.archived || isDone(deal)) return;
     const lateDays = daysLate(deal);
     if (lateDays > 0) reminders.push({ person, deal, lateDays });
     else if (isDueWithinDays(deal, Number(state.appSettings.reminderDays) || 3)) {
-      const due = parseISODate(deal.dateTo);
+      const due = parseISODate(getNextUnpaidDueISO(deal));
       const today = parseISODate(todayISO());
-      reminders.push({ person, deal, daysLeft: utcDayNum(due) - utcDayNum(today) });
+      if (due && today) reminders.push({ person, deal, daysLeft: utcDayNum(due) - utcDayNum(today) });
     }
   }));
   if (!reminders.length) return;
