@@ -1969,35 +1969,29 @@ textarea.inp{resize:vertical;min-height:68px}
 .partner-metric-cell strong{display:block;font-size:12px;font-weight:700;color:var(--text);font-family:'IBM Plex Mono','Tajawal',monospace;font-variant-numeric:tabular-nums}
 .partner-detail-card.is-owner .partner-metric-cell strong{color:var(--green)}
 
-/* ========== Confirm / Logout Dialogs ========== */
-#modalConfirm .modal-box,#modalLogout .modal-box,.alert-dialog-box{
-  max-width:400px;
-  padding:20px 22px;
-  border-radius:12px;
-  text-align:right;
-  direction:rtl;
-}
-.alert-dialog-head{display:flex;flex-direction:column;gap:6px}
-.alert-dialog-title{
-  font-size:16px;
-  font-weight:700;
-  color:var(--text);
-  line-height:1.4;
-  margin:0;
-}
-.alert-dialog-desc{
-  font-size:13px;
-  color:var(--muted);
-  line-height:1.55;
-  margin:0;
-}
-.alert-dialog-acts{
+/* ========== Confirm / Logout Dialogs (Compact Original) ========== */
+#modalConfirm .modal-box,#modalLogout .modal-box{max-width:310px;padding:14px 16px;border-radius:11px;text-align:center;direction:rtl}
+#modalConfirm .modal-head,#modalLogout .modal-head{padding-bottom:8px;margin-bottom:10px}
+#modalConfirm .modal-title,#modalLogout .modal-title{font-size:13.5px;gap:7px}
+#modalConfirm .modal-title i,#modalLogout .modal-title i{width:24px;height:24px;font-size:11px}
+#modalConfirm .modal-close,#modalLogout .modal-close{width:26px;height:26px;font-size:12px}
+#modalConfirm .confirm-icon,#modalLogout .confirm-icon{
+  width:36px;
+  height:36px;
+  margin:2px auto 8px;
+  border-radius:8px;
+  background:var(--red-l);
+  border:1px solid var(--red-b);
+  color:var(--red);
+  font-size:15px;
   display:flex;
-  gap:8px;
-  justify-content:flex-end;
-  margin-top:18px;
+  align-items:center;
+  justify-content:center;
 }
-.alert-dialog-acts .btn{min-width:86px;justify-content:center}
+#modalConfirm .confirm-msg,#modalLogout .confirm-msg{font-size:13.5px;font-weight:700;color:var(--text);margin-bottom:3px;line-height:1.4}
+#modalConfirm .confirm-sub,#modalLogout .confirm-sub{font-size:11.5px;color:var(--muted);margin-bottom:10px;line-height:1.45}
+#modalConfirm .modal-acts,#modalLogout .modal-acts{display:flex;gap:6px;justify-content:center;margin-top:2px;padding-top:10px}
+#modalConfirm .modal-acts .btn,#modalLogout .modal-acts .btn{flex:1;justify-content:center;min-height:32px;font-size:12px}
 
 /* ========== Settings, Dashboard, Reports & Hubs ========== */
 .settings-box{max-width:540px}
@@ -2255,9 +2249,11 @@ body.modal-open .mobile-thumb-bar{display:none!important}
   .tabs-spacer{display:none}
   .search-wrap{width:100%}
 
-  .sort-bar{padding:10px 12px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .sort-bar{padding:9px 12px 2px;gap:5px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;scroll-padding-inline:12px;padding-inline-end:26px;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 22px);mask-image:linear-gradient(to right,transparent 0,#000 22px)}
+  .sort-bar.at-end,.sort-bar.no-overflow{-webkit-mask-image:none;mask-image:none;padding-inline-end:12px}
   .sort-bar::-webkit-scrollbar{display:none}
-  .period-filter{min-width:130px}
+  .sort-btn{padding:4px 9px;min-height:30px;font-size:11.5px;scroll-snap-align:start}
+  .period-filter{min-width:130px;height:30px;font-size:11.5px}
 
   .content{padding:10px 12px}
   .person-head-clean{padding:8px 10px;gap:8px}
@@ -2298,9 +2294,9 @@ body.modal-open .mobile-thumb-bar{display:none!important}
     margin:0 auto 10px;
   }
   #modalConfirm,#modalLogout{align-items:center;padding:16px}
-  #modalConfirm .modal-box,#modalLogout .modal-box{border-radius:12px;padding:18px}
+  #modalConfirm .modal-box,#modalLogout .modal-box{max-width:300px;border-radius:11px;padding:13px 14px}
+  #modalConfirm .modal-head,#modalLogout .modal-head{touch-action:auto;cursor:auto}
   #modalConfirm .modal-box::before,#modalLogout .modal-box::before{display:none}
-  .alert-dialog-acts .btn{flex:1}
   .deal-modal-box .modal-head{padding:12px 16px}
   .deal-modal-body{padding:12px 14px 14px}
   .deal-modal-footer{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}

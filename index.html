@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
 <meta name="apple-mobile-web-app-title" content="متتبع الأقساط"/>
 <link rel="manifest" href="./manifest.json">
-<link rel="icon" type="image/png" href="./LOGO.PNG">
-<link rel="apple-touch-icon" href="./LOGO.PNG">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="./style.css">
@@ -35,7 +35,7 @@
 <div id="authOverlay" style="display:none">
   <div class="login-card">
     <div class="login-brand">
-      <img src="./LOGO.PNG" alt="متتبع الأقساط" class="login-logo">
+      <img src="./icon-192.png" alt="متتبع الأقساط" class="login-logo">
       <div class="login-brand-name">متتبع الأقساط</div>
       <p class="login-brand-sub">إدارة العملاء والصفقات بالريال القطري</p>
     </div>
@@ -75,7 +75,7 @@
         <i class="fa-solid fa-bars"></i>
       </button>
       <div class="logo">
-        <div class="logo-mark"><img src="./LOGO.PNG" alt="متتبع الأقساط"></div>
+        <div class="logo-mark"><img src="./icon-192.png" alt="متتبع الأقساط"></div>
         <div class="logo-text-wrap">
           <div class="logo-text">متتبع الأقساط</div>
           <div class="logo-sub">الريال القطري · إدارة الصفقات</div>
@@ -579,28 +579,28 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="modalConfirm" role="alertdialog" aria-modal="true" aria-labelledby="confirmMsg" aria-describedby="confirmSub">
-  <div class="modal-box alert-dialog-box">
-    <div class="alert-dialog-head">
-      <h2 class="alert-dialog-title" id="confirmMsg">هل أنت متأكد؟</h2>
-      <p class="alert-dialog-desc" id="confirmSub">هذا الإجراء لا يمكن التراجع عنه</p>
-    </div>
-    <div class="alert-dialog-acts">
+<div class="modal-overlay" id="modalConfirm" role="dialog" aria-modal="true" aria-label="تأكيد الإجراء">
+  <div class="modal-box">
+    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-triangle-exclamation"></i>تأكيد الإجراء</span><button class="modal-close" onclick="closeModal('modalConfirm')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="confirm-icon"><i class="fa-solid fa-trash"></i></div>
+    <div class="confirm-msg" id="confirmMsg">هل أنت متأكد؟</div>
+    <div class="confirm-sub" id="confirmSub">هذا الإجراء لا يمكن التراجع عنه</div>
+    <div class="modal-acts">
       <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('modalConfirm')">إلغاء</button>
-      <button type="button" class="btn btn-destructive btn-sm" id="confirmBtn">حذف</button>
+      <button type="button" class="btn btn-danger btn-sm" id="confirmBtn"><i class="fa-solid fa-trash"></i> حذف</button>
     </div>
   </div>
 </div>
 
-<div class="modal-overlay" id="modalLogout" role="alertdialog" aria-modal="true" aria-labelledby="logoutDialogTitle" aria-describedby="logoutDialogDesc">
-  <div class="modal-box alert-dialog-box">
-    <div class="alert-dialog-head">
-      <h2 class="alert-dialog-title" id="logoutDialogTitle">هل تريد تسجيل الخروج؟</h2>
-      <p class="alert-dialog-desc" id="logoutDialogDesc">سيتم إنهاء جلستك الحالية على هذا الجهاز.</p>
-    </div>
-    <div class="alert-dialog-acts">
+<div class="modal-overlay" id="modalLogout" role="dialog" aria-modal="true" aria-label="تسجيل الخروج">
+  <div class="modal-box">
+    <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-right-from-bracket"></i>تسجيل الخروج</span><button class="modal-close" onclick="closeModal('modalLogout')" aria-label="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="confirm-icon"><i class="fa-solid fa-right-from-bracket"></i></div>
+    <div class="confirm-msg">هل تريد تسجيل الخروج؟</div>
+    <div class="confirm-sub">سيتم إنهاء جلستك الحالية</div>
+    <div class="modal-acts">
       <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('modalLogout')">إلغاء</button>
-      <button type="button" class="btn btn-destructive btn-sm" id="logoutConfirmBtn">تسجيل الخروج</button>
+      <button type="button" class="btn btn-danger btn-sm" id="logoutConfirmBtn"><i class="fa-solid fa-right-from-bracket"></i> خروج</button>
     </div>
   </div>
 </div>
@@ -699,7 +699,7 @@ function mapAuthError(error) {
   if(code === 'auth/email-already-in-use') return 'هذا البريد الإلكتروني مسجل مسبقاً';
   if(code === 'auth/weak-password') return 'كلمة المرور ضعيفة (6 أحرف على الأقل)';
   if(code === 'auth/too-many-requests') return 'محاولات كثيرة متتالية، يرجى الانتظار والمحاولة لاحقاً';
-  if(code === 'auth/unauthorized-domain') return 'هذا النطاق غير مصرح به في إعدادات Firebase Authentication (أضفه في Authorized domains)';
+  if(code === 'auth/unauthorized-domain') return 'هذا النطاق غير مصرح به لتسجيل الدخول';
   if(code === 'auth/popup-blocked') return 'المتصفح حظر النافذة المنبثقة';
   if(code === 'auth/operation-not-supported-in-this-environment') return 'هذا المتصفح لا يدعم النافذة المنبثقة في البيئة الحالية';
   if(code === 'auth/cancelled-popup-request' || code === 'auth/popup-closed-by-user') return 'تم إلغاء نافذة تسجيل الدخول قبل إتمامها';
@@ -710,18 +710,15 @@ function mapAuthError(error) {
 }
 
 function formatAuthErrorMessage(error) {
-  const friendly = mapAuthError(error);
-  const code = escapeHTML(String(error?.code || 'auth/unknown'));
-  const rawMsg = escapeHTML(String(error?.message || 'حدث خطأ غير متوقع'));
-  return `${friendly}<br><small dir="ltr" style="display:inline-block;margin-top:4px;opacity:0.85">[${code}] ${rawMsg}</small>`;
+  return mapAuthError(error);
 }
 
 const activeFirebaseConfig = window.firebaseConfig;
 if(!activeFirebaseConfig?.apiKey) {
   hideLoading();
   document.getElementById('authOverlay').style.display = 'flex';
-  showToast('إعدادات Firebase غير مكتملة داخل script.js', 'error', 7000);
-  throw new Error('Missing window.firebaseConfig');
+  showToast('تعذر تهيئة إعدادات الدخول، يرجى إعادة المحاولة', 'error', 7000);
+  throw new Error('Missing activeFirebaseConfig');
 }
 
 const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js");
@@ -876,7 +873,11 @@ async function persistLatestData() {
         const cleanData = JSON.parse(JSON.stringify(persons));
         const serialized = JSON.stringify(cleanData);
         const dataSize = new Blob([serialized]).size;
-        if(dataSize > 800000) throw new Error('حجم البيانات يتجاوز الحد المسموح به في Firestore. أزل بعض الصور أو نزّل نسخة احتياطية.');
+        if(dataSize > 800000) {
+          const sizeErr = new Error('حجم البيانات يتجاوز الحد المسموح به للحفظ السحابي. أزل بعض الصور أو نزّل نسخة احتياطية.');
+          sizeErr.isUserFriendly = true;
+          throw sizeErr;
+        }
         await setDoc(doc(db, 'users_data', currentUser.uid), { my_list: cleanData }, { merge: true });
         lastAppliedSerialized = serialized;
         savedRevision = revision;
@@ -888,7 +889,8 @@ async function persistLatestData() {
       console.error('تعذر حفظ البيانات في Firestore:', error);
       const status = document.getElementById('syncStatus');
       if(status){ status.textContent = 'تعذر الحفظ'; status.dataset.state = 'error'; }
-      showToast(escapeHTML(error.message || 'تعذر حفظ البيانات في السحابة. تحقق من الاتصال.'), 'error', 5000);
+      const friendlyMsg = error?.isUserFriendly ? error.message : 'تعذر حفظ البيانات في السحابة. تحقق من الاتصال.';
+      showToast(friendlyMsg, 'error', 5000);
       return false;
     } finally {
       savePromise = null;
@@ -1014,7 +1016,7 @@ async function loadAccountData(user) {
       document.getElementById('dataErrorBanner').style.display = 'flex';
       const status = document.getElementById('syncStatus');
       if(status){ status.textContent = 'تعذر تحميل البيانات'; status.dataset.state = 'error'; }
-      showToast(`تعذر تحميل بياناتك من السحابة<br><small dir="ltr">[${escapeHTML(String(fallbackError?.code || 'firestore/error'))}] ${escapeHTML(String(fallbackError?.message || ''))}</small>`, 'error', 7000);
+      showToast('تعذر تحميل بياناتك من السحابة، يرجى المحاولة لاحقاً', 'error', 6000);
     }
   });
 }

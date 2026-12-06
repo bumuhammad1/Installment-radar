@@ -43,7 +43,34 @@ function loadSettings() {
 const numberLocale = () => appSettings.arabicNumerals ? 'ar-QA' : 'en-US';
 const fmtMoney = n => Number(n||0).toLocaleString(numberLocale(),{minimumFractionDigits:2,maximumFractionDigits:2}) + ' ر.ق';
 const fmtNum   = n => Number(n||0).toLocaleString(numberLocale());
-const fmtPct   = n => Number(n||0).toLocaleString(numberLocale(),{minimumFractionDigits:2,maximumFractionDigits:2}) + '%';
+const fmtPct   = n => Number(n||0).toLocaleString(numberLocale(),{minimumFractionDigits:0,maximumFractionDigits:1}) + '%';
+const fmtDealsCount = n => {
+  const count = Math.max(0, Math.floor(Number(n) || 0));
+  const mod = count % 100;
+  if (count === 0) return 'لا توجد صفقات';
+  if (count === 1) return 'صفقة واحدة';
+  if (count === 2) return 'صفقتان';
+  if (mod >= 3 && mod <= 10) return `${fmtNum(count)} صفقات`;
+  return `${fmtNum(count)} صفقة`;
+};
+const fmtDealsDeleteText = n => {
+  const count = Math.max(0, Math.floor(Number(n) || 0));
+  const mod = count % 100;
+  if (count === 0) return 'لا توجد صفقات لهذا العميل';
+  if (count === 1) return 'سيتم حذف صفقة واحدة نهائياً';
+  if (count === 2) return 'سيتم حذف صفقتين نهائياً';
+  if (mod >= 3 && mod <= 10) return `سيتم حذف ${fmtNum(count)} صفقات نهائياً`;
+  return `سيتم حذف ${fmtNum(count)} صفقة نهائياً`;
+};
+const fmtClientsCount = n => {
+  const count = Math.max(0, Math.floor(Number(n) || 0));
+  const mod = count % 100;
+  if (count === 0) return `${fmtNum(0)} عميل`;
+  if (count === 1) return 'عميل واحد';
+  if (count === 2) return 'عميلان';
+  if (mod >= 3 && mod <= 10) return `${fmtNum(count)} عملاء`;
+  return `${fmtNum(count)} عميل`;
+};
 const fmtDate  = s => {
   if(!s) return '—';
   const parts = String(s).split('-').map(Number);
@@ -307,7 +334,9 @@ function showConfirm(msg, sub, onConfirm, confirmLabel = 'حذف') {
   document.getElementById('confirmMsg').textContent = msg;
   document.getElementById('confirmSub').textContent = sub || 'هذا الإجراء لا يمكن التراجع عنه';
   const btn = document.getElementById('confirmBtn');
-  btn.textContent = confirmLabel;
+  btn.innerHTML = confirmLabel === 'استبدال'
+    ? '<i class="fa-solid fa-rotate"></i> استبدال'
+    : `<i class="fa-solid fa-trash"></i> ${escapeHTML(confirmLabel)}`;
   btn.onclick = () => { closeModal('modalConfirm'); onConfirm(); };
   openModal('modalConfirm');
 }
@@ -446,7 +475,27 @@ document.querySelectorAll('.modal-overlay').forEach(el => el.addEventListener('c
 })();
 
 // ========== الترتيب والتبويب ==========
-function setSort(s) { activeSort = s; document.querySelectorAll('.sort-btn').forEach(b => b.classList.toggle('active', b.dataset.sort===s)); render(); }
+function syncSortBarScrollState() {
+  const bar = document.getElementById('sortBar');
+  if (!bar) return;
+  const maxScroll = Math.max(0, bar.scrollWidth - bar.clientWidth);
+  const noOverflow = maxScroll <= 2;
+  let atEnd = noOverflow;
+  if (!noOverflow) {
+    if (bar.scrollLeft < 0) atEnd = (maxScroll + bar.scrollLeft) <= 4;
+    else atEnd = bar.scrollLeft >= maxScroll - 4;
+  }
+  bar.classList.toggle('no-overflow', noOverflow);
+  bar.classList.toggle('at-end', atEnd);
+}
+document.getElementById('sortBar')?.addEventListener('scroll', syncSortBarScrollState, { passive: true });
+window.addEventListener('resize', syncSortBarScrollState, { passive: true });
+function setSort(s) {
+  activeSort = s;
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.toggle('active', b.dataset.sort===s));
+  document.querySelector(`.sort-btn[data-sort="${s}"]`)?.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  render();
+}
 function sortDeals(deals) {
   const arr = [...deals];
   const dateMs = s => parseISODate(s)?.getTime() || 0;
@@ -525,8 +574,63 @@ function savePersonModal() {
   closeModal('modalPerson'); render();
 }
 
-function deletePerson(pid) { const p = persons.find(x=>x.id===pid); if(!p)return; showConfirm(`حذف "${p.name}" وجميع صفقاته؟`, `سيتم حذف ${p.deals.length} صفقة نهائياً`, () => { recordActivity('حذف شخص وصفقاته',p.name); persons = persons.filter(x=>x.id!==pid); showToast('تم حذف الشخص وصفقاته', 'error', 3000, '<i class="fa-solid fa-user-slash"></i>'); render(); }); }
-function deleteDeal(pid, did) { const p = persons.find(x => x.id === pid); const deal = p?.deals?.find(x => x.id === did); if(!deal)return; const name = deal.deviceName || 'بدون اسم'; showConfirm(`حذف صفقة "${name}"؟`, `سيتم حذف الصفقة وكل دفعاتها نهائياً`, () => { recordActivity('حذف صفقة',`${p.name} · ${name}`); p.deals = p.deals.filter(x => x.id !== did); showToast('تم حذف الصفقة', 'error', 3000, '<i class="fa-solid fa-file-circle-xmark"></i>'); render(); }); }
+function deletePerson(pid) {
+  const personIdx = persons.findIndex(x=>x.id===pid);
+  const p = personIdx >= 0 ? persons[personIdx] : null;
+  if(!p)return;
+  const backupPerson = JSON.parse(JSON.stringify(p));
+  const wasPersonOpen = openPersons.has(pid);
+  const backupOpenDetails = (p.deals || []).map(d => d.id).filter(id => openDetails.has(id));
+  showConfirm(`حذف "${p.name}" وجميع صفقاته؟`, fmtDealsDeleteText((p.deals||[]).length), () => {
+    recordActivity('حذف شخص وصفقاته', p.name);
+    persons = persons.filter(x=>x.id!==pid);
+    openPersons.delete(pid);
+    backupOpenDetails.forEach(id => openDetails.delete(id));
+    showToast('تم حذف الشخص وصفقاته', 'error', 5000, '<i class="fa-solid fa-user-slash"></i>', () => {
+      if (!persons.some(x => x.id === backupPerson.id)) {
+        persons.splice(Math.min(personIdx, persons.length), 0, JSON.parse(JSON.stringify(backupPerson)));
+      }
+      if (wasPersonOpen) openPersons.add(pid);
+      backupOpenDetails.forEach(id => openDetails.add(id));
+      recordActivity('تراجع عن حذف شخص وصفقاته', backupPerson.name);
+      render();
+      showToast('تم التراجع واستعادة الشخص وصفقاته', 'info');
+    });
+    render();
+  });
+}
+function deleteDeal(pid, did) {
+  const p = persons.find(x => x.id === pid);
+  const dealIdx = p?.deals ? p.deals.findIndex(x => x.id === did) : -1;
+  const deal = dealIdx >= 0 ? p.deals[dealIdx] : null;
+  if(!p || !deal)return;
+  const name = deal.deviceName || 'بدون اسم';
+  const backupDeal = JSON.parse(JSON.stringify(deal));
+  const wasPersonOpen = openPersons.has(pid);
+  const wasDealOpen = openDetails.has(did);
+  showConfirm(`حذف صفقة "${name}"؟`, `سيتم حذف الصفقة وكل دفعاتها نهائياً`, () => {
+    recordActivity('حذف صفقة',`${p.name} · ${name}`);
+    p.deals = p.deals.filter(x => x.id !== did);
+    openDetails.delete(did);
+    showToast('تم حذف الصفقة', 'error', 5000, '<i class="fa-solid fa-file-circle-xmark"></i>', () => {
+      const targetPerson = persons.find(x => x.id === pid);
+      if (!targetPerson) {
+        showToast('تعذر استعادة الصفقة لأن العميل غير موجود', 'error');
+        return;
+      }
+      targetPerson.deals = targetPerson.deals || [];
+      if (!targetPerson.deals.some(x => x.id === backupDeal.id)) {
+        targetPerson.deals.splice(Math.min(dealIdx, targetPerson.deals.length), 0, JSON.parse(JSON.stringify(backupDeal)));
+      }
+      if (wasPersonOpen) openPersons.add(pid);
+      if (wasDealOpen) openDetails.add(did);
+      recordActivity('تراجع عن حذف صفقة', `${targetPerson.name} · ${name}`);
+      render();
+      showToast('تم التراجع واستعادة الصفقة', 'info');
+    });
+    render();
+  });
+}
 
 function archiveDeal(pid, did) {
   const p = persons.find(x => x.id === pid);
@@ -1529,7 +1633,7 @@ function renderDealCard(deal, ci, personName, pid, pci) {
       <div class="deal-prog-wrap">
         <div class="deal-prog-track"><div class="deal-prog-fill" style="width:${pct.toFixed(1)}%;background:${pgColor}"></div></div>
         <div class="deal-prog-labels">
-          <span>مدفوع: <b class="money-mask" style="color:${pgColor};font-family:'IBM Plex Mono','Tajawal',monospace">${fmtMoney(paid)}</b> (<span class="num">${pct.toFixed(1)}</span>%)</span>
+          <span>مدفوع: <b class="money-mask" style="color:${pgColor};font-family:'IBM Plex Mono','Tajawal',monospace">${fmtMoney(paid)}</b> (<span class="num">${fmtPct(pct)}</span>)</span>
           <span>الإجمالي: <span class="num money-mask">${fmtMoney(total)}</span></span>
         </div>
       </div>
@@ -1609,7 +1713,7 @@ function renderPersonBlock(p, ci) {
         <div class="person-meta-line">
           ${activeDeals.length > 0 ? `
             <span class="person-meta-group">المتبقي: ${allDone ? `<strong class="is-rem-done">مكتمل</strong>` : `<strong class="money-mask ${lateCount > 0 ? 'is-rem-late' : ''}">${fmtMoney(pRem)}</strong>`}</span>
-            <span class="person-meta-group">${fmtNum(activeDeals.length)} صفقات · ${fmtPct(pPct)}</span>
+            <span class="person-meta-group">${fmtDealsCount(activeDeals.length)} · ${fmtPct(pPct)}</span>
           ` : `<span class="person-meta-group">لا توجد صفقات</span>`}
         </div>
         ${activeDeals.length > 0 ? `<div class="person-mini-track"><div class="person-mini-fill" style="width:${pPct.toFixed(1)}%;background:${barColor}"></div></div>` : ''}
@@ -1696,13 +1800,13 @@ function render() {
   </div>
   <div class="stats-bento-foot">
     <div class="stats-bento-meta">
-      <span class="stats-bento-chip"><strong>${fmtNum(persons.length)}</strong> عملاء</span>
+      <span class="stats-bento-chip">${fmtClientsCount(persons.length)}</span>
       <span>·</span>
-      <span class="stats-bento-chip"><strong>${fmtNum(dt)}</strong> صفقات</span>
+      <span class="stats-bento-chip">${fmtDealsCount(dt)}</span>
       ${lt > 0 ? `<span>·</span><button type="button" class="stats-bento-link is-danger" onclick="setTab('late')"><i class="fa-solid fa-triangle-exclamation"></i> ${fmtNum(lt)} متأخرة</button>` : ''}
       ${totalPartner > 0 ? `<span>·</span><button type="button" class="stats-bento-link is-info" onclick="openPartnersHub()"><i class="fa-solid fa-handshake"></i> الشركاء: <span class="money-mask">${fmtMoney(totalPartner)}</span></button>` : ''}
     </div>
-    <span class="stats-bento-pct">التحصيل ${fmtNum(pct)}%</span>
+    <span class="stats-bento-pct">التحصيل ${fmtPct(pct)}</span>
   </div>
 </div>`;
   } else {
@@ -1716,6 +1820,7 @@ function render() {
   else if(filtered.length===0) { emptyState.style.display='none'; noResults.style.display='block'; list.innerHTML=''; }
   else { emptyState.style.display='none'; noResults.style.display='none'; list.innerHTML = filtered.map(p=>renderPersonBlock(p,persons.findIndex(x=>x.id===p.id))).join(''); }
   syncPrivacyMasks();
+  requestAnimationFrame(syncSortBarScrollState);
 }
 
 // ========== قائمة الهيدر والقائمة الجانبية ==========
@@ -2113,7 +2218,7 @@ function renderDashboard(period) {
     });
   });
   const partnerReportHtml=[...partnerSummary.entries()].map(([name,item])=>`
-    <div class="report-row"><div><strong>${escapeHTML(name)}</strong><div>${fmtNum(item.deals)} صفقات · رأس المال <span class="money-mask">${fmtMoney(item.capital)}</span></div></div><strong style="color:var(--blue)">ربح مستحق <span class="money-mask">${fmtMoney(item.profit)}</span></strong></div>
+    <div class="report-row"><div><strong>${escapeHTML(name)}</strong><div>${fmtDealsCount(item.deals)} · رأس المال <span class="money-mask">${fmtMoney(item.capital)}</span></div></div><strong style="color:var(--blue)">ربح مستحق <span class="money-mask">${fmtMoney(item.profit)}</span></strong></div>
   `).join('');
   const monthOptions=[];
   const now=new Date();
@@ -2445,7 +2550,7 @@ function checkDueReminders(){
     `${escapeHTML(deal.deviceName||'صفقة')} · ${escapeHTML(person.name)} — ${lateDays?`متأخر ${fmtNum(lateDays)} يوم`:`بعد ${fmtNum(daysLeft)} يوم`} · ${escapeHTML(fmtMoney(Math.max(0,dTotal(deal)-dPaid(deal))))}`
   ).join('\n');
   if(appSettings.browserNotifications&&'Notification' in window&&Notification.permission==='granted'){
-    try{new Notification('تذكير بالأقساط',{body:message.replace(/\n/g,' | '),icon:'./LOGO.PNG'});}
+    try{new Notification('تذكير بالأقساط',{body:message.replace(/\n/g,' | '),icon:'./icon-192.png'});}
     catch(error){console.error('تعذر عرض إشعار المتصفح:',error);showToast('تعذر عرض إشعار المتصفح','error');}
   }else{
     showAlert('تذكير بالأقساط',message.replace(/\n/g,'<br>'));
@@ -2560,7 +2665,7 @@ function openPartnersHub() {
             <span class="partner-mini-avatar">${escapeHTML(entry.name.charAt(0))}</span>
             <div>
               <strong style="font-size:14px;color:var(--text)">${escapeHTML(entry.name)}</strong>
-              <div style="font-size:11px;color:var(--muted)">${fmtNum(entry.deals.length)} صفقات · الإجمالي <span class="money-mask" style="color:var(--blue);font-weight:700">${fmtMoney(entry.capital + entry.profit)}</span></div>
+              <div style="font-size:11px;color:var(--muted)">${fmtDealsCount(entry.deals.length)} · الإجمالي <span class="money-mask" style="color:var(--blue);font-weight:700">${fmtMoney(entry.capital + entry.profit)}</span></div>
             </div>
           </div>
           <div class="hub-partner-acts">
