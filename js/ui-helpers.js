@@ -308,6 +308,25 @@ export function closeHeaderMoreMenu() {
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
+let sidebarSwipeTimer = null;
+
+function resetSidebarSwipeStyles() {
+  if (sidebarSwipeTimer) {
+    clearTimeout(sidebarSwipeTimer);
+    sidebarSwipeTimer = null;
+  }
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('sidebarOverlay');
+  if (sidebar) {
+    sidebar.style.transform = '';
+    sidebar.style.transition = '';
+  }
+  if (overlay) {
+    overlay.style.opacity = '';
+    overlay.style.transition = '';
+  }
+}
+
 export function toggleSidebar() {
   closeHeaderMoreMenu();
   const sidebar = document.getElementById('sidebar');
@@ -317,14 +336,17 @@ export function toggleSidebar() {
   if (sidebar.classList.contains('open')) {
     closeSidebar();
   } else {
+    resetSidebarSwipeStyles();
     sidebar.classList.add('open');
     sidebar.setAttribute('aria-hidden', 'false');
     overlay.classList.add('open');
+    document.body.classList.add('sidebar-open');
     if (btn) btn.setAttribute('aria-expanded', 'true');
   }
 }
 
 export function closeSidebar() {
+  resetSidebarSwipeStyles();
   const sidebar = document.getElementById('sidebar');
   const overlay = document.getElementById('sidebarOverlay');
   const btn = document.getElementById('btnHamburger');
@@ -333,7 +355,105 @@ export function closeSidebar() {
     sidebar.setAttribute('aria-hidden', 'true');
   }
   overlay?.classList.remove('open');
+  document.body.classList.remove('sidebar-open');
   if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function initSidebarSwipeDismiss() {
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('sidebarOverlay');
+  if (!sidebar || !overlay) return;
+
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
+  let currentDx = 0;
+  let gestureDecided = false;
+  let isDragging = false;
+  let isLTR = false;
+
+  const onTouchStart = e => {
+    if (!sidebar.classList.contains('open') || e.touches?.length !== 1) return;
+    resetSidebarSwipeStyles();
+    const touch = e.touches[0];
+    startX = touch.clientX;
+    startY = touch.clientY;
+    startTime = Date.now();
+    currentDx = 0;
+    gestureDecided = false;
+    isDragging = false;
+    isLTR = document.documentElement.getAttribute('dir') === 'ltr';
+  };
+
+  const onTouchMove = e => {
+    if (!sidebar.classList.contains('open') || e.touches?.length !== 1) return;
+    const touch = e.touches[0];
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+
+    if (!gestureDecided) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        gestureDecided = true;
+        return;
+      }
+      const outwardDx = isLTR ? -dx : dx;
+      if (outwardDx < -8) {
+        gestureDecided = true;
+        return;
+      }
+      if (outwardDx <= 2) return;
+      gestureDecided = true;
+      isDragging = true;
+      sidebar.style.transition = 'none';
+      overlay.style.transition = 'none';
+    }
+
+    if (!isDragging) return;
+    if (e.cancelable) e.preventDefault();
+    const width = sidebar.offsetWidth || 312;
+    currentDx = isLTR ? Math.min(0, dx) : Math.max(0, dx);
+    const progress = Math.min(1, Math.abs(currentDx) / width);
+    sidebar.style.transform = `translate3d(${currentDx}px, 0, 0)`;
+    overlay.style.opacity = String(Math.max(0, 1 - progress).toFixed(3));
+  };
+
+  const onTouchEnd = () => {
+    if (!isDragging) return;
+    isDragging = false;
+    const dt = Math.max(1, Date.now() - startTime);
+    const absDx = Math.abs(currentDx);
+    const velocity = absDx / dt;
+    const width = sidebar.offsetWidth || 312;
+    const shouldClose = absDx > width * 0.28 || (absDx > 24 && velocity > 0.35);
+
+    if (shouldClose) {
+      sidebar.style.transition = 'transform .22s cubic-bezier(0.16, 1, 0.3, 1)';
+      overlay.style.transition = 'opacity .22s ease';
+      sidebar.style.transform = `translate3d(${isLTR ? '-100%' : '100%'}, 0, 0)`;
+      overlay.style.opacity = '0';
+      sidebarSwipeTimer = setTimeout(() => {
+        sidebarSwipeTimer = null;
+        closeSidebar();
+      }, 220);
+    } else {
+      sidebar.style.transition = 'transform .26s cubic-bezier(0.16, 1, 0.3, 1)';
+      overlay.style.transition = 'opacity .22s ease';
+      sidebar.style.transform = 'translate3d(0, 0, 0)';
+      overlay.style.opacity = '1';
+      sidebarSwipeTimer = setTimeout(() => {
+        sidebarSwipeTimer = null;
+        if (sidebar.classList.contains('open')) resetSidebarSwipeStyles();
+      }, 270);
+    }
+  };
+
+  [sidebar, overlay].forEach(target => {
+    target.addEventListener('touchstart', onTouchStart, { passive: true });
+    target.addEventListener('touchmove', onTouchMove, { passive: false });
+    target.addEventListener('touchend', onTouchEnd, { passive: true });
+    target.addEventListener('touchcancel', onTouchEnd, { passive: true });
+  });
 }
 
 export function toggleSection(id) {
@@ -708,6 +828,7 @@ export function initGlobalDocumentListeners() {
   });
 
   initBottomSheetSwipeDismiss();
+  initSidebarSwipeDismiss();
 
   document.addEventListener('click', e => {
     const wrap = document.querySelector('.header-menu-wrap');
