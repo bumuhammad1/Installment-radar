@@ -185,8 +185,9 @@ body.privacy-mode .money-mask{
 
 /* ========== Focus Accessibility ========== */
 .btn:focus-visible,.btn-header:focus-visible,.btn-icon-header:focus-visible,.btn-logout:focus-visible,
-.tab:focus-visible,.sort-btn:focus-visible,.sidebar-item:focus-visible,.modal-close:focus-visible,
-.search-clear:focus-visible,.person-head-clean:focus-visible,.deal-row:focus-visible,
+.tab:focus-visible,.sort-btn:focus-visible,.sidebar-item:focus-visible,.sidebar-section-title:focus-visible,
+.sidebar-close:focus-visible,.sidebar-quick-btn:focus-visible,.sidebar-logout-btn:focus-visible,
+.modal-close:focus-visible,.search-clear:focus-visible,.person-head-clean:focus-visible,.deal-row:focus-visible,
 input:focus-visible,select:focus-visible,textarea:focus-visible{
   outline:2px solid var(--primary);
   outline-offset:2px;

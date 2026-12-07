@@ -312,35 +312,50 @@ export function toggleSidebar() {
   closeHeaderMoreMenu();
   const sidebar = document.getElementById('sidebar');
   const overlay = document.getElementById('sidebarOverlay');
+  const btn = document.getElementById('btnHamburger');
+  if (!sidebar || !overlay) return;
   if (sidebar.classList.contains('open')) {
     closeSidebar();
   } else {
     sidebar.classList.add('open');
+    sidebar.setAttribute('aria-hidden', 'false');
     overlay.classList.add('open');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
   }
 }
 
 export function closeSidebar() {
-  document.getElementById('sidebar')?.classList.remove('open');
-  document.getElementById('sidebarOverlay')?.classList.remove('open');
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('sidebarOverlay');
+  const btn = document.getElementById('btnHamburger');
+  if (sidebar) {
+    sidebar.classList.remove('open');
+    sidebar.setAttribute('aria-hidden', 'true');
+  }
+  overlay?.classList.remove('open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
 export function toggleSection(id) {
   const el = document.getElementById(id);
-  const arr = document.getElementById('arr-' + id);
-  const isOpen = el.style.display !== 'none';
+  if (!el) return;
+  const isOpen = el.classList.contains('is-open');
   document.querySelectorAll('.sidebar-menu').forEach(menu => {
-    menu.style.display = 'none';
+    menu.classList.remove('is-open');
+    menu.style.display = '';
   });
-  document.querySelectorAll('[id^="arr-"] i').forEach(icon => {
-    icon.style.transform = 'rotate(0deg)';
+  document.querySelectorAll('.sidebar-group').forEach(group => {
+    group.classList.remove('is-open');
+  });
+  document.querySelectorAll('.sidebar-section-title').forEach(trigger => {
+    trigger.setAttribute('aria-expanded', 'false');
   });
   if (!isOpen) {
-    el.style.display = 'flex';
-    if (arr) {
-      const icon = arr.querySelector('i');
-      if (icon) icon.style.transform = 'rotate(-90deg)';
-    }
+    el.classList.add('is-open');
+    const group = document.getElementById(`grp-${id}`) || el.closest('.sidebar-group');
+    group?.classList.add('is-open');
+    const trigger = document.getElementById(`btn-${id}`);
+    trigger?.setAttribute('aria-expanded', 'true');
   }
 }
 
@@ -409,7 +424,11 @@ export function syncThemeControls(enabled, mode = getThemeMode()) {
   const icon = document.querySelector('#btnDarkMode .item-icon');
   if (icon) icon.innerHTML = isAuto ? '<i class="fa-solid fa-circle-half-stroke"></i>' : iconHtml;
   const quick = document.getElementById('quickDark');
-  if (quick) quick.innerHTML = iconHtml;
+  if (quick) {
+    quick.innerHTML = isAuto ? '<i class="fa-solid fa-circle-half-stroke"></i>' : iconHtml;
+    quick.setAttribute('title', labelText);
+    quick.setAttribute('aria-label', labelText);
+  }
   const hdrThemeIcon = document.querySelector('#btnHeaderTheme i');
   if (hdrThemeIcon) hdrThemeIcon.className = isAuto ? 'fa-solid fa-circle-half-stroke' : (enabled ? 'fa-solid fa-sun' : 'fa-solid fa-moon');
   const hdrThemeLabel = document.getElementById('headerThemeLabel');

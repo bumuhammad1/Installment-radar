@@ -85,6 +85,7 @@ export const enLocale = {
     btnRetry: 'Retry',
 
     btnOpenMenu: 'Open menu',
+    sidebarNavAria: 'Navigation menu',
     headerReports: 'Reports',
     headerReportsAria: 'Open dashboard & reports',
     headerAddClient: 'Add Client',

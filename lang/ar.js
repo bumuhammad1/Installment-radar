@@ -85,6 +85,7 @@ export const arLocale = {
     btnRetry: 'إعادة المحاولة',
 
     btnOpenMenu: 'فتح القائمة',
+    sidebarNavAria: 'القائمة الجانبية',
     headerReports: 'التقارير',
     headerReportsAria: 'فتح لوحة التحكم والتقارير',
     headerAddClient: 'إضافة عميل',

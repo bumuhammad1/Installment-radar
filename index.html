@@ -86,7 +86,7 @@
 <header class="header">
   <div class="header-inner">
     <div class="header-brand-zone">
-      <button type="button" class="btn-hamburger" id="btnHamburger" onclick="toggleSidebar()" aria-label="فتح القائمة" data-i18n-aria-label="btnOpenMenu">
+      <button type="button" class="btn-hamburger" id="btnHamburger" onclick="toggleSidebar()" aria-label="فتح القائمة" data-i18n-aria-label="btnOpenMenu" aria-expanded="false" aria-controls="sidebar">
         <i class="fa-solid fa-bars"></i>
       </button>
       <div class="logo">
@@ -213,68 +213,110 @@
 <div id="toastContainer"></div>
 
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
-<div class="sidebar" id="sidebar">
-  <div class="sidebar-user" id="sidebarUserCard" data-account-type="guest">
-    <div class="sidebar-user-frame">
-      <img id="userAvatar" src="" alt="صورة المستخدم" data-i18n-alt="userAvatarAlt" class="sidebar-avatar" referrerpolicy="no-referrer" style="display:none"/>
-      <div id="userAvatarFallback" class="sidebar-avatar-fallback">?</div>
-      <span class="sidebar-avatar-dot" aria-hidden="true"></span>
+<aside class="sidebar" id="sidebar" role="dialog" aria-modal="true" aria-label="القائمة الجانبية" data-i18n-aria-label="sidebarNavAria" aria-hidden="true">
+  <div class="sidebar-sheet-head">
+    <div class="sidebar-brand">
+      <div class="sidebar-brand-mark"><img src="./icon-192.png" alt="متتبع الأقساط" data-i18n-alt="appName"></div>
+      <span class="sidebar-brand-title" data-i18n="appName">متتبع الأقساط</span>
     </div>
-    <div class="sidebar-user-info">
-      <div class="sidebar-user-name" id="userName" data-i18n="userDefaultName">مستخدم</div>
-      <div class="sidebar-user-email" id="userEmail"></div>
-      <div class="sidebar-user-badge" id="userAccountBadge" data-i18n="userActiveBadge">حساب نشط</div>
+    <button type="button" class="sidebar-close" onclick="closeSidebar()" aria-label="إغلاق" data-i18n-aria-label="btnClose">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <div class="sidebar-scroll">
+    <div class="sidebar-user" id="sidebarUserCard" data-account-type="guest">
+      <div class="sidebar-user-frame">
+        <img id="userAvatar" src="" alt="صورة المستخدم" data-i18n-alt="userAvatarAlt" class="sidebar-avatar" referrerpolicy="no-referrer" style="display:none"/>
+        <div id="userAvatarFallback" class="sidebar-avatar-fallback">?</div>
+        <span class="sidebar-avatar-dot" aria-hidden="true"></span>
+      </div>
+      <div class="sidebar-user-info">
+        <div class="sidebar-user-name" id="userName" data-i18n="userDefaultName">مستخدم</div>
+        <div class="sidebar-user-email" id="userEmail"></div>
+        <div class="sidebar-user-badge" id="userAccountBadge" data-i18n="userActiveBadge">حساب نشط</div>
+      </div>
+    </div>
+
+    <div class="sidebar-group is-open" id="grp-sec1">
+      <button type="button" class="sidebar-section-title" id="btn-sec1" aria-expanded="true" aria-controls="sec1" onclick="toggleSection('sec1')">
+        <span class="sidebar-section-left">
+          <span class="sidebar-section-icon"><i class="fa-solid fa-house"></i></span>
+          <span data-i18n="secHome">الرئيسية</span>
+        </span>
+        <span id="arr-sec1" class="sidebar-arr"><i class="fa-solid fa-chevron-down"></i></span>
+      </button>
+      <div class="sidebar-menu is-open" id="sec1">
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); openDashboard()"><span class="item-icon"><i class="fa-solid fa-chart-pie"></i></span><span class="item-label" data-i18n="menuDashboard">لوحة التحكم</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); openPartnersHub()"><span class="item-icon"><i class="fa-solid fa-handshake"></i></span><span class="item-label" data-i18n="menuPartners">ملف الشركاء</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); openProfitCalculator()"><span class="item-icon"><i class="fa-solid fa-scale-balanced"></i></span><span class="item-label" data-i18n="menuProfitCalc">حاسبة توزيع الأرباح</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); openAddPerson()"><span class="item-icon"><i class="fa-solid fa-user-plus"></i></span><span class="item-label" data-i18n="menuAddPerson">إضافة شخص</span><span class="item-badge">+</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); showFavorites()"><span class="item-icon is-fav"><i class="fa-solid fa-star"></i></span><span class="item-label" data-i18n="menuFavorites">المفضلة</span><span class="item-badge" id="cnt-fav">0</span></button>
+      </div>
+    </div>
+
+    <div class="sidebar-group" id="grp-sec2">
+      <button type="button" class="sidebar-section-title" id="btn-sec2" aria-expanded="false" aria-controls="sec2" onclick="toggleSection('sec2')">
+        <span class="sidebar-section-left">
+          <span class="sidebar-section-icon"><i class="fa-solid fa-folder-tree"></i></span>
+          <span data-i18n="secData">البيانات</span>
+        </span>
+        <span id="arr-sec2" class="sidebar-arr"><i class="fa-solid fa-chevron-down"></i></span>
+      </button>
+      <div class="sidebar-menu" id="sec2">
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); exportData()"><span class="item-icon"><i class="fa-solid fa-file-export"></i></span><span class="item-label" data-i18n="menuExportJson">تصدير البيانات</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); exportCsv()"><span class="item-icon"><i class="fa-solid fa-file-csv"></i></span><span class="item-label" data-i18n="menuExportCsv">تصدير CSV / Excel</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); importData()"><span class="item-icon"><i class="fa-solid fa-file-import"></i></span><span class="item-label" data-i18n="menuImport">استيراد البيانات</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); openArchive()"><span class="item-icon"><i class="fa-solid fa-box-archive"></i></span><span class="item-label" data-i18n="menuArchive">الأرشيف</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); createBackup()"><span class="item-icon"><i class="fa-solid fa-cloud-arrow-up"></i></span><span class="item-label" data-i18n="menuBackup">نسخ احتياطي</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); openActivityLog()"><span class="item-icon"><i class="fa-solid fa-clock-rotate-left"></i></span><span class="item-label" data-i18n="menuActivityLog">سجل النشاطات</span></button>
+      </div>
+    </div>
+
+    <div class="sidebar-group" id="grp-sec3">
+      <button type="button" class="sidebar-section-title" id="btn-sec3" aria-expanded="false" aria-controls="sec3" onclick="toggleSection('sec3')">
+        <span class="sidebar-section-left">
+          <span class="sidebar-section-icon"><i class="fa-solid fa-sliders"></i></span>
+          <span data-i18n="secSettings">الإعدادات</span>
+        </span>
+        <span id="arr-sec3" class="sidebar-arr"><i class="fa-solid fa-chevron-down"></i></span>
+      </button>
+      <div class="sidebar-menu" id="sec3">
+        <button type="button" class="sidebar-item" id="btnDarkMode" onclick="toggleDarkMode()"><span class="item-icon"><i class="fa-solid fa-moon"></i></span><span class="item-label" id="darkModeLabel" data-i18n="menuDarkMode">الوضع الليلي</span></button>
+        <button type="button" class="sidebar-item" onclick="changeLanguage()"><span class="item-icon"><i class="fa-solid fa-earth-americas"></i></span><span class="item-label" data-i18n="menuChangeLang">تغيير اللغة</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); openSettings()"><span class="item-icon"><i class="fa-solid fa-bell"></i></span><span class="item-label" data-i18n="menuNotifications">الإشعارات</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); openPrivacy()"><span class="item-icon"><i class="fa-solid fa-fingerprint"></i></span><span class="item-label" data-i18n="menuPrivacy">الخصوصية والأمان</span></button>
+      </div>
+    </div>
+
+    <div class="sidebar-group" id="grp-sec4">
+      <button type="button" class="sidebar-section-title" id="btn-sec4" aria-expanded="false" aria-controls="sec4" onclick="toggleSection('sec4')">
+        <span class="sidebar-section-left">
+          <span class="sidebar-section-icon"><i class="fa-solid fa-circle-question"></i></span>
+          <span data-i18n="secHelp">المساعدة</span>
+        </span>
+        <span id="arr-sec4" class="sidebar-arr"><i class="fa-solid fa-chevron-down"></i></span>
+      </button>
+      <div class="sidebar-menu" id="sec4">
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); openAbout()"><span class="item-icon"><i class="fa-solid fa-mobile-screen-button"></i></span><span class="item-label" data-i18n="menuAbout">حول التطبيق</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); openHelp()"><span class="item-icon"><i class="fa-solid fa-headset"></i></span><span class="item-label" data-i18n="menuHelpSupport">المساعدة والدعم</span></button>
+        <button type="button" class="sidebar-item" onclick="closeSidebar(); openPrivacy()"><span class="item-icon"><i class="fa-solid fa-file-contract"></i></span><span class="item-label" data-i18n="menuPrivacyPolicy">سياسة الخصوصية</span></button>
+      </div>
     </div>
   </div>
-  <div class="sidebar-section-title" onclick="toggleSection('sec1')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
-    <span><i class="fa-solid fa-house" style="margin-inline-end:6px"></i><span data-i18n="secHome">الرئيسية</span></span><span id="arr-sec1" class="sidebar-arr"><i class="fa-solid fa-chevron-left"></i></span>
-  </div>
-  <div class="sidebar-menu" id="sec1" style="display:none">
-    <button class="sidebar-item" onclick="closeSidebar(); openDashboard()"><span class="item-icon"><i class="fa-solid fa-chart-pie"></i></span><span class="item-label" data-i18n="menuDashboard">لوحة التحكم</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openPartnersHub()"><span class="item-icon"><i class="fa-solid fa-handshake"></i></span><span class="item-label" data-i18n="menuPartners">ملف الشركاء</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openProfitCalculator()"><span class="item-icon"><i class="fa-solid fa-scale-balanced"></i></span><span class="item-label" data-i18n="menuProfitCalc">حاسبة توزيع الأرباح</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openAddPerson()"><span class="item-icon"><i class="fa-solid fa-user-plus"></i></span><span class="item-label" data-i18n="menuAddPerson">إضافة شخص</span><span class="item-badge">+</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); showFavorites()"><span class="item-icon"><i class="fa-solid fa-star" style="color:#FFD700"></i></span><span class="item-label" data-i18n="menuFavorites">المفضلة</span><span class="item-badge" id="cnt-fav">0</span></button>
-  </div>
-  <div class="sidebar-divider"></div>
-  <div class="sidebar-section-title" onclick="toggleSection('sec2')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
-    <span><i class="fa-solid fa-folder-tree" style="margin-inline-end:6px"></i><span data-i18n="secData">البيانات</span></span><span id="arr-sec2" class="sidebar-arr"><i class="fa-solid fa-chevron-left"></i></span>
-  </div>
-  <div class="sidebar-menu" id="sec2" style="display:none">
-    <button class="sidebar-item" onclick="closeSidebar(); exportData()"><span class="item-icon"><i class="fa-solid fa-file-export"></i></span><span class="item-label" data-i18n="menuExportJson">تصدير البيانات</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); exportCsv()"><span class="item-icon"><i class="fa-solid fa-file-csv"></i></span><span class="item-label" data-i18n="menuExportCsv">تصدير CSV / Excel</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); importData()"><span class="item-icon"><i class="fa-solid fa-file-import"></i></span><span class="item-label" data-i18n="menuImport">استيراد البيانات</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openArchive()"><span class="item-icon"><i class="fa-solid fa-box-archive"></i></span><span class="item-label" data-i18n="menuArchive">الأرشيف</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); createBackup()"><span class="item-icon"><i class="fa-solid fa-cloud-arrow-up"></i></span><span class="item-label" data-i18n="menuBackup">نسخ احتياطي</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openActivityLog()"><span class="item-icon"><i class="fa-solid fa-clock-rotate-left"></i></span><span class="item-label" data-i18n="menuActivityLog">سجل النشاطات</span></button>
-  </div>
-  <div class="sidebar-divider"></div>
-  <div class="sidebar-section-title" onclick="toggleSection('sec3')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
-    <span><i class="fa-solid fa-sliders" style="margin-inline-end:6px"></i><span data-i18n="secSettings">الإعدادات</span></span><span id="arr-sec3" class="sidebar-arr"><i class="fa-solid fa-chevron-left"></i></span>
-  </div>
-  <div class="sidebar-menu" id="sec3" style="display:none">
-    <button class="sidebar-item" id="btnDarkMode" onclick="toggleDarkMode()"><span class="item-icon"><i class="fa-solid fa-moon"></i></span><span class="item-label" id="darkModeLabel" data-i18n="menuDarkMode">الوضع الليلي</span></button>
-    <button class="sidebar-item" onclick="changeLanguage()"><span class="item-icon"><i class="fa-solid fa-earth-americas"></i></span><span class="item-label" data-i18n="menuChangeLang">تغيير اللغة</span></button>
-    <button class="sidebar-item" onclick="openSettings()"><span class="item-icon"><i class="fa-solid fa-bell"></i></span><span class="item-label" data-i18n="menuNotifications">الإشعارات</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openPrivacy()"><span class="item-icon"><i class="fa-solid fa-fingerprint"></i></span><span class="item-label" data-i18n="menuPrivacy">الخصوصية والأمان</span></button>
-  </div>
-  <div class="sidebar-divider"></div>
-  <div class="sidebar-section-title" onclick="toggleSection('sec4')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
-    <span><i class="fa-solid fa-circle-question" style="margin-inline-end:6px"></i><span data-i18n="secHelp">المساعدة</span></span><span id="arr-sec4" class="sidebar-arr"><i class="fa-solid fa-chevron-left"></i></span>
-  </div>
-  <div class="sidebar-menu" id="sec4" style="display:none">
-    <button class="sidebar-item" onclick="openAbout()"><span class="item-icon"><i class="fa-solid fa-mobile-screen-button"></i></span><span class="item-label" data-i18n="menuAbout">حول التطبيق</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openHelp()"><span class="item-icon"><i class="fa-solid fa-headset"></i></span><span class="item-label" data-i18n="menuHelpSupport">المساعدة والدعم</span></button>
-    <button class="sidebar-item" onclick="closeSidebar(); openPrivacy()"><span class="item-icon"><i class="fa-solid fa-file-contract"></i></span><span class="item-label" data-i18n="menuPrivacyPolicy">سياسة الخصوصية</span></button>
-  </div>
+
   <div class="sidebar-footer">
-    <button class="sidebar-quick-btn" onclick="closeSidebar(); render()" title="الرئيسية" data-i18n-title="quickHome"><i class="fa-solid fa-house"></i></button>
-    <button class="sidebar-quick-btn" id="quickDark" onclick="toggleDarkMode()" title="الوضع الليلي" data-i18n-title="quickDark"><i class="fa-solid fa-moon"></i></button>
-    <button class="sidebar-quick-btn" onclick="closeSidebar(); openAddPerson()" title="إضافة شخص" data-i18n-title="quickAddPerson"><i class="fa-solid fa-user-plus"></i></button>
-    <button class="sidebar-quick-btn" onclick="closeSidebar(); exportData()" title="تصدير" data-i18n-title="quickExport"><i class="fa-solid fa-file-export"></i></button>
-    <button class="sidebar-quick-btn danger-btn" onclick="closeSidebar(); logout()" title="تسجيل الخروج" data-i18n-title="quickLogout"><i class="fa-solid fa-right-from-bracket"></i></button>
+    <div class="sidebar-quick-group">
+      <button type="button" class="sidebar-quick-btn" onclick="closeSidebar(); render()" title="الرئيسية" data-i18n-title="quickHome" aria-label="الرئيسية" data-i18n-aria-label="quickHome"><i class="fa-solid fa-house"></i></button>
+      <button type="button" class="sidebar-quick-btn" id="quickDark" onclick="toggleDarkMode()" title="الوضع الليلي" data-i18n-title="quickDark" aria-label="الوضع الليلي" data-i18n-aria-label="quickDark"><i class="fa-solid fa-moon"></i></button>
+      <button type="button" class="sidebar-quick-btn" onclick="changeLanguage()" title="تغيير اللغة" data-i18n-title="menuChangeLang" aria-label="تغيير اللغة" data-i18n-aria-label="menuChangeLang"><i class="fa-solid fa-earth-americas"></i></button>
+    </div>
+    <button type="button" class="sidebar-logout-btn" onclick="closeSidebar(); logout()" title="تسجيل الخروج" data-i18n-title="quickLogout">
+      <i class="fa-solid fa-right-from-bracket"></i>
+      <span data-i18n="quickLogout">تسجيل الخروج</span>
+    </button>
   </div>
-</div>
+</aside>
 
 <div class="modal-overlay" id="modalProfitCalculator" role="dialog" aria-modal="true" aria-labelledby="profitCalculatorTitle">
   <div class="modal-box profit-calculator-box">
