@@ -18,6 +18,7 @@ import {
   toggleSection,
   openSettings,
   saveSettings,
+  setThemeMode,
   setDarkMode,
   toggleDarkMode,
   setPrivacyMode,
@@ -28,6 +29,7 @@ import {
 } from './ui-helpers.js';
 import {
   initStorage,
+  updateUserUI,
   syncSettings,
   refreshSyncStatusText,
   refreshAuthModeUI,
@@ -148,6 +150,7 @@ export function setAppLanguage(lang) {
   if (langSel) langSel.value = next;
   refreshAuthModeUI();
   refreshSyncStatusText();
+  updateUserUI(state.currentUser);
   render();
   showToast(t(next === 'en' ? 'langSwitchedEn' : 'langSwitchedAr'), 'info', 2200);
   return next;
@@ -167,6 +170,7 @@ Object.assign(window, {
   toggleSection,
   openSettings,
   saveSettings,
+  setThemeMode,
   setDarkMode,
   toggleDarkMode,
   setPrivacyMode,
@@ -270,6 +274,7 @@ setUiCallbacks({
     initDateSelects(true);
     refreshSyncStatusText();
     refreshAuthModeUI();
+    updateUserUI(state.currentUser);
     const langSel = document.getElementById('settingsLanguage');
     if (langSel) langSel.value = getLang();
   }

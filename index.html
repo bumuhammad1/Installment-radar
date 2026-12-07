@@ -21,6 +21,18 @@
 <link rel="stylesheet" href="./css/modals.css">
 </head>
 <body>
+<script>
+(function(){
+  try{
+    var s=JSON.parse(localStorage.getItem('installmentSettings')||'{}');
+    var m=s&& (s.themeMode==='light'||s.themeMode==='dark'||s.themeMode==='auto') ? s.themeMode : 'auto';
+    var d=m==='dark' || (m==='auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.body.classList.toggle('dark-mode', Boolean(d));
+    var mt=document.querySelector('meta[name="theme-color"]');
+    if(mt) mt.setAttribute('content', d ? '#09090b' : '#ffffff');
+  }catch(e){}
+})();
+</script>
 
 <div id="alertOverlay" onclick="closeAlert()">
   <div id="alertBar" onclick="event.stopPropagation()">
@@ -202,13 +214,16 @@
 
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 <div class="sidebar" id="sidebar">
-  <div class="sidebar-user">
-    <img id="userAvatar" src="" alt="صورة المستخدم" data-i18n-alt="userAvatarAlt" class="sidebar-avatar" style="display:none"/>
-    <div id="userAvatarFallback" class="sidebar-avatar-fallback">?</div>
+  <div class="sidebar-user" id="sidebarUserCard" data-account-type="guest">
+    <div class="sidebar-user-frame">
+      <img id="userAvatar" src="" alt="صورة المستخدم" data-i18n-alt="userAvatarAlt" class="sidebar-avatar" referrerpolicy="no-referrer" style="display:none"/>
+      <div id="userAvatarFallback" class="sidebar-avatar-fallback">?</div>
+      <span class="sidebar-avatar-dot" aria-hidden="true"></span>
+    </div>
     <div class="sidebar-user-info">
       <div class="sidebar-user-name" id="userName" data-i18n="userDefaultName">مستخدم</div>
-      <div class="sidebar-user-email" id="userEmail">example@gmail.com</div>
-      <div class="sidebar-user-badge" data-i18n="userActiveBadge">حساب نشط</div>
+      <div class="sidebar-user-email" id="userEmail"></div>
+      <div class="sidebar-user-badge" id="userAccountBadge" data-i18n="userActiveBadge">حساب نشط</div>
     </div>
   </div>
   <div class="sidebar-section-title" onclick="toggleSection('sec1')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
@@ -324,7 +339,13 @@
           <option value="en" data-i18n="langOptionEn">English</option>
         </select>
       </label>
-      <label class="setting-row"><span data-i18n="settingDarkMode">الوضع الليلي</span><input id="settingsDarkMode" type="checkbox" onchange="setDarkMode(this.checked)"></label>
+      <label class="setting-row"><span data-i18n="settingThemeMode">مظهر التطبيق</span>
+        <select class="inp setting-select" id="settingsThemeMode" onchange="setThemeMode(this.value)">
+          <option value="auto" data-i18n="themeModeAuto">تلقائي (حسب نظام الجوال)</option>
+          <option value="light" data-i18n="themeModeLight">الوضع الفاتح</option>
+          <option value="dark" data-i18n="themeModeDark">الوضع الليلي</option>
+        </select>
+      </label>
       <label class="setting-row"><span data-i18n="settingPrivacyMode">إخفاء المبالغ المالية (وضع الخصوصية)</span><input id="settingsPrivacyMode" type="checkbox" onchange="setPrivacyMode(this.checked)"></label>
       <label class="setting-row"><span data-i18n="settingArabicNumerals">عرض الأرقام بالأرقام العربية</span><input id="arabicNumerals" type="checkbox" onchange="saveSettings()"></label>
     </div>

@@ -219,7 +219,9 @@ export function savePersonModal() {
     return;
   }
   if (state.ctx.personMode === 'edit') {
-    state.persons.find(x => x.id === state.ctx.pid).name = name;
+    const targetPerson = state.persons.find(x => x.id === state.ctx.pid);
+    if (!targetPerson) { closeModal('modalPerson'); return; }
+    targetPerson.name = name;
     showToast(t('toastPersonEdited'), 'success', 3000, '<i class="fa-solid fa-user-pen"></i>');
   } else {
     state.persons.push({ id: genId(), name, deals: [] });
@@ -922,7 +924,8 @@ export function saveDeal() {
     showToast(t('toastDealAdded'), 'success', 3000, '<i class="fa-solid fa-file-circle-plus"></i>');
   } else {
     const idx = p.deals.findIndex(x => x.id === state.ctx.did);
-    p.deals[idx] = deal;
+    if (idx >= 0) p.deals[idx] = deal;
+    else p.deals.push(deal);
     showToast(t('toastDealUpdated'), 'success', 3000, '<i class="fa-solid fa-file-pen"></i>');
   }
   state.openPersons.add(state.ctx.pid);

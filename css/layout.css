@@ -493,38 +493,143 @@ html[dir="ltr"] .sidebar{
 html[dir="ltr"] .sidebar.open{left:0;right:auto}
 html[dir="ltr"] .sidebar-arr{display:inline-flex;transform:scaleX(-1)}
 .sidebar-user{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  gap:10px;
+  padding:26px 18px 20px;
+  border-bottom:1px solid var(--border);
+  background:
+    radial-gradient(120% 85% at 50% 0%, rgba(37,99,235,0.08) 0%, rgba(37,99,235,0) 70%),
+    linear-gradient(180deg, var(--panel-subtle) 0%, var(--card) 100%);
+  overflow:hidden;
+}
+body.dark-mode .sidebar-user{
+  background:
+    radial-gradient(120% 85% at 50% 0%, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 70%),
+    linear-gradient(180deg, #16161a 0%, var(--card) 100%);
+}
+.sidebar-user::after{
+  content:"";
+  position:absolute;
+  inset-inline:24px;
+  bottom:0;
+  height:1px;
+  background:linear-gradient(90deg, transparent, var(--border2), transparent);
+  opacity:.55;
+  pointer-events:none;
+}
+.sidebar-user-frame{
+  position:relative;
+  width:76px;
+  height:76px;
+  border-radius:999px;
+  padding:3px;
+  background:linear-gradient(135deg, var(--border2) 0%, var(--border) 50%, var(--border2) 100%);
+  box-shadow:0 10px 26px -8px rgba(0,0,0,0.22), 0 0 0 4px rgba(255,255,255,0.45);
   display:flex;
   align-items:center;
-  gap:12px;
-  padding:18px 16px;
-  border-bottom:1px solid var(--border);
-  background:var(--panel-subtle);
-}
-.sidebar-avatar{
-  width:42px;
-  height:42px;
-  border-radius:10px;
-  object-fit:cover;
-  border:1px solid var(--border);
+  justify-content:center;
   flex-shrink:0;
 }
+body.dark-mode .sidebar-user-frame{
+  background:linear-gradient(135deg, #52525b 0%, #27272a 55%, #52525b 100%);
+  box-shadow:0 12px 28px -8px rgba(0,0,0,0.65), 0 0 0 4px rgba(255,255,255,0.05);
+}
+.sidebar-avatar{
+  width:100%;
+  height:100%;
+  border-radius:999px;
+  object-fit:cover;
+  border:2.5px solid var(--card);
+  background:var(--panel);
+  display:block;
+}
 .sidebar-avatar-fallback{
-  width:42px;
-  height:42px;
-  border-radius:10px;
-  background:var(--primary);
+  width:100%;
+  height:100%;
+  border-radius:999px;
+  border:2.5px solid var(--card);
+  background:linear-gradient(145deg, var(--primary), #3f3f46);
   color:var(--primary-fg);
   display:flex;
   align-items:center;
   justify-content:center;
   font-weight:800;
-  font-size:16px;
-  flex-shrink:0;
+  font-size:26px;
 }
-.sidebar-user-info{flex:1;min-width:0}
-.sidebar-user-name{font-size:14px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sidebar-user-email{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
-.sidebar-user-badge{font-size:11px;font-weight:600;color:var(--green);margin-top:2px}
+body.dark-mode .sidebar-avatar-fallback{
+  background:linear-gradient(145deg, #fafafa, #d4d4d8);
+  color:#09090b;
+}
+.sidebar-avatar-dot{
+  position:absolute;
+  bottom:3px;
+  inset-inline-end:3px;
+  width:14px;
+  height:14px;
+  border-radius:999px;
+  background:var(--green);
+  border:2.5px solid var(--card);
+  box-shadow:0 2px 6px rgba(0,0,0,0.25);
+}
+.sidebar-user[data-account-type="local"] .sidebar-avatar-dot{background:var(--amber)}
+.sidebar-user[data-account-type="guest"] .sidebar-avatar-dot{background:var(--muted)}
+.sidebar-user-info{
+  width:100%;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:3px;
+}
+.sidebar-user-name{
+  font-size:15.5px;
+  font-weight:800;
+  color:var(--text);
+  letter-spacing:-0.01em;
+  max-width:100%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.sidebar-user-email{
+  font-size:11.5px;
+  color:var(--muted);
+  font-family:'IBM Plex Mono','Tajawal',monospace;
+  direction:ltr;
+  max-width:100%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.sidebar-user-badge{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  margin-top:6px;
+  padding:3px 10px;
+  border-radius:999px;
+  font-size:11px;
+  font-weight:700;
+  color:var(--green);
+  background:var(--green-l);
+  border:1px solid var(--green-b);
+}
+.sidebar-user[data-account-type="local"] .sidebar-user-badge{
+  color:var(--amber);
+  background:var(--amber-l);
+  border-color:var(--amber-b);
+}
+.sidebar-user[data-account-type="guest"] .sidebar-user-badge{
+  color:var(--muted);
+  background:var(--panel);
+  border-color:var(--border);
+}
 .sidebar-divider{height:1px;background:var(--border);margin:6px 14px}
 .sidebar-section-title{
   font-size:12px;

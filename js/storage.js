@@ -64,26 +64,98 @@ export function setSuppressSync(val) {
   window._suppressSync = state.suppressSync;
 }
 
+function resolveUserProfile(user) {
+  if (!user) {
+    return {
+      displayName: t('userDefaultName'),
+      email: '',
+      photoURL: '',
+      accountType: 'guest'
+    };
+  }
+  const providers = Array.isArray(user.providerData) ? user.providerData : [];
+  const googleProvider = providers.find(p => p?.providerId === 'google.com');
+  const firstProvider = googleProvider || providers.find(p => p?.displayName || p?.photoURL) || null;
+  const email = String(user.email || firstProvider?.email || '').trim();
+  const rawName = String(user.displayName || firstProvider?.displayName || '').trim();
+  const displayName = rawName || (email ? email.split('@')[0] : '') || t('userDefaultName');
+  const photoURL = String(user.photoURL || firstProvider?.photoURL || '').trim();
+  const accountType = state.isLocalMode ? 'local' : (googleProvider ? 'google' : 'email');
+  return { displayName, email, photoURL, accountType };
+}
+
+function getUserInitial(displayName, email) {
+  const source = String(displayName || email || '?').trim();
+  if (!source) return '?';
+  const ch = Array.from(source)[0] || '?';
+  return /[a-z]/i.test(ch) ? ch.toUpperCase() : ch;
+}
+
+function bindAvatarImage(imgEl, fallbackEl, photoURL, initial, displayName) {
+  if (!fallbackEl) return;
+  fallbackEl.textContent = initial;
+  if (!imgEl || !photoURL) {
+    if (imgEl) {
+      imgEl.onload = null;
+      imgEl.onerror = null;
+      imgEl.removeAttribute('src');
+      imgEl.style.display = 'none';
+    }
+    fallbackEl.style.display = 'flex';
+    return;
+  }
+  imgEl.referrerPolicy = 'no-referrer';
+  imgEl.alt = displayName || t('userAvatarAlt');
+  imgEl.onload = () => {
+    imgEl.style.display = 'block';
+    fallbackEl.style.display = 'none';
+  };
+  imgEl.onerror = () => {
+    imgEl.style.display = 'none';
+    fallbackEl.style.display = 'flex';
+  };
+  if (imgEl.getAttribute('src') !== photoURL) {
+    imgEl.src = photoURL;
+  }
+  if (imgEl.complete && imgEl.naturalWidth === 0) {
+    imgEl.style.display = 'none';
+    fallbackEl.style.display = 'flex';
+  } else {
+    imgEl.style.display = 'block';
+    fallbackEl.style.display = 'none';
+  }
+}
+
 export function updateUserUI(user) {
+  const { displayName, email, photoURL, accountType } = resolveUserProfile(user);
+  const initial = user ? getUserInitial(displayName, email) : '?';
+
   const avatar = document.getElementById('userAvatar');
   const fallback = document.getElementById('userAvatarFallback');
-  if (user && user.photoURL) {
-    avatar.src = user.photoURL;
-    avatar.style.display = 'block';
-    fallback.style.display = 'none';
-  } else if (user) {
-    fallback.textContent = (user.email || user.displayName || '?')[0].toUpperCase();
-    fallback.style.display = 'flex';
-    avatar.style.display = 'none';
-  } else {
-    fallback.textContent = '?';
-    fallback.style.display = 'flex';
-    avatar.style.display = 'none';
-  }
+  bindAvatarImage(avatar, fallback, photoURL, initial, displayName);
+
+  const card = document.getElementById('sidebarUserCard');
+  if (card) card.setAttribute('data-account-type', accountType);
+
   const emailEl = document.getElementById('userEmail');
   const nameEl = document.getElementById('userName');
-  if (emailEl) emailEl.textContent = user ? (user.email || '') : '';
-  if (nameEl) nameEl.textContent = user ? (user.displayName || user.email?.split('@')[0] || t('userDefaultName')) : t('userDefaultName');
+  const badgeEl = document.getElementById('userAccountBadge');
+  if (emailEl) {
+    emailEl.textContent = email;
+    emailEl.style.display = email ? '' : 'none';
+  }
+  if (nameEl) nameEl.textContent = displayName;
+  if (badgeEl) {
+    if (accountType === 'google') {
+      badgeEl.innerHTML = `<i class="fa-brands fa-google"></i> <span>${escapeHTML(t('userGoogleBadge'))}</span>`;
+    } else if (accountType === 'local') {
+      badgeEl.innerHTML = `<i class="fa-solid fa-mobile-screen"></i> <span>${escapeHTML(t('userLocalBadge'))}</span>`;
+    } else if (accountType === 'email') {
+      badgeEl.innerHTML = `<i class="fa-solid fa-circle-check"></i> <span>${escapeHTML(t('userActiveBadge'))}</span>`;
+    } else {
+      badgeEl.innerHTML = `<span>${escapeHTML(t('userSignedOutBadge'))}</span>`;
+    }
+  }
 }
 
 function hideLoading() {
@@ -442,9 +514,12 @@ export async function loginWithGoogle() {
   }
   try {
     const result = await ctxFb.signInWithPopup(ctxFb.auth, ctxFb.googleProvider);
+    if (result?.user && (!result.user.photoURL || !result.user.displayName)) {
+      try { await result.user.reload?.(); } catch {}
+    }
     state.isLocalMode = false;
     try { localStorage.removeItem(LOCAL_MODE_FLAG); } catch {}
-    state.currentUser = result.user;
+    state.currentUser = ctxFb.auth.currentUser || result.user;
     updateUserUI(state.currentUser);
     showToast(t('toastGoogleSuccess'));
   } catch (error) {
@@ -662,6 +737,8 @@ export function initStorage({ render } = {}) {
       }
 
       const googleProvider = new GoogleAuthProvider();
+      googleProvider.addScope('profile');
+      googleProvider.addScope('email');
       googleProvider.setCustomParameters({ prompt: 'select_account' });
 
       if (firebaseConfig.measurementId) {
@@ -689,14 +766,17 @@ export function initStorage({ render } = {}) {
         signInWithRedirect
       };
 
-      const redirectPromise = getRedirectResult(auth).then(result => {
+      const redirectPromise = getRedirectResult(auth).then(async result => {
         if (result && result.user) {
+          if (!result.user.photoURL || !result.user.displayName) {
+            try { await result.user.reload?.(); } catch {}
+          }
           state.isLocalMode = false;
           try { localStorage.removeItem(LOCAL_MODE_FLAG); } catch {}
-          state.currentUser = result.user;
+          state.currentUser = auth.currentUser || result.user;
           updateUserUI(state.currentUser);
           showToast(t('toastGoogleSuccess'));
-          return result.user;
+          return state.currentUser;
         }
         return null;
       }).catch(error => {
@@ -1009,7 +1089,7 @@ export function csvToPersons(text) {
     deals.get(dealKey).payments.push({
       id: row.payment_id || genId(),
       date: row.payment_date,
-      amount: row.payment_amount,
+      amount: Number(row.payment_amount),
       note: row.payment_note || ''
     })
   );

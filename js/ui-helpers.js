@@ -349,7 +349,10 @@ export function openSettings() {
   document.getElementById('reminderEnabled').checked = state.appSettings.reminderEnabled !== false;
   document.getElementById('reminderDays').value = String(state.appSettings.reminderDays || 3);
   document.getElementById('browserNotifications').checked = state.appSettings.browserNotifications === true;
-  document.getElementById('settingsDarkMode').checked = document.body.classList.contains('dark-mode');
+  const themeSel = document.getElementById('settingsThemeMode');
+  if (themeSel) themeSel.value = getThemeMode();
+  const darkChk = document.getElementById('settingsDarkMode');
+  if (darkChk) darkChk.checked = document.body.classList.contains('dark-mode');
   const privChk = document.getElementById('settingsPrivacyMode');
   if (privChk) privChk.checked = document.body.classList.contains('privacy-mode');
   document.getElementById('arabicNumerals').checked = state.appSettings.arabicNumerals === true;
@@ -377,38 +380,83 @@ export function saveSettings() {
   checkDueReminders();
 }
 
-export function syncThemeControls(enabled) {
+export function getSystemPrefersDark() {
+  try {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  } catch {
+    return false;
+  }
+}
+
+export function getThemeMode(settings = state.appSettings) {
+  const mode = settings?.themeMode;
+  return mode === 'light' || mode === 'dark' || mode === 'auto' ? mode : 'auto';
+}
+
+export function resolveEffectiveDarkMode(settings = state.appSettings) {
+  const mode = getThemeMode(settings);
+  if (mode === 'dark') return true;
+  if (mode === 'light') return false;
+  return getSystemPrefersDark();
+}
+
+export function syncThemeControls(enabled, mode = getThemeMode()) {
+  const isAuto = mode === 'auto';
+  const labelText = isAuto ? t('menuThemeAuto') : (enabled ? t('headerLightMode') : t('headerDarkMode'));
+  const iconHtml = enabled ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
   const label = document.getElementById('darkModeLabel');
-  if (label) label.textContent = enabled ? t('headerLightMode') : t('headerDarkMode');
+  if (label) label.textContent = labelText;
   const icon = document.querySelector('#btnDarkMode .item-icon');
-  if (icon) icon.innerHTML = enabled ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
+  if (icon) icon.innerHTML = isAuto ? '<i class="fa-solid fa-circle-half-stroke"></i>' : iconHtml;
   const quick = document.getElementById('quickDark');
-  if (quick) quick.innerHTML = enabled ? '<i class="fa-solid fa-sun"></i>' : '<i class="fa-solid fa-moon"></i>';
+  if (quick) quick.innerHTML = iconHtml;
   const hdrThemeIcon = document.querySelector('#btnHeaderTheme i');
-  if (hdrThemeIcon) hdrThemeIcon.className = enabled ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+  if (hdrThemeIcon) hdrThemeIcon.className = isAuto ? 'fa-solid fa-circle-half-stroke' : (enabled ? 'fa-solid fa-sun' : 'fa-solid fa-moon');
   const hdrThemeLabel = document.getElementById('headerThemeLabel');
-  if (hdrThemeLabel) hdrThemeLabel.textContent = enabled ? t('headerLightMode') : t('headerDarkMode');
+  if (hdrThemeLabel) hdrThemeLabel.textContent = labelText;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) metaTheme.setAttribute('content', enabled ? '#09090b' : '#ffffff');
+  const appleStatusMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+  if (appleStatusMeta) appleStatusMeta.setAttribute('content', enabled ? 'black-translucent' : 'default');
+  const themeSel = document.getElementById('settingsThemeMode');
+  if (themeSel) themeSel.value = mode;
   const setting = document.getElementById('settingsDarkMode');
   if (setting) setting.checked = enabled;
 }
 
-export function setDarkMode(enabled) {
-  document.body.classList.toggle('dark-mode', enabled);
+export function setThemeMode(mode, { skipSync = false, skipSave = false } = {}) {
+  const normalized = mode === 'light' || mode === 'dark' || mode === 'auto' ? mode : 'auto';
+  state.appSettings.themeMode = normalized;
+  const enabled = resolveEffectiveDarkMode(state.appSettings);
   state.appSettings.darkMode = enabled;
-  syncThemeControls(enabled);
-  try {
-    saveLocalSettings(state.appSettings);
-  } catch (error) {
-    console.error('Failed to save theme preference:', error);
-    showToast(t('toastThemeSaveError'), 'error');
+  document.body.classList.toggle('dark-mode', enabled);
+  syncThemeControls(enabled, normalized);
+  if (!skipSave) {
+    try {
+      saveLocalSettings(state.appSettings);
+    } catch (error) {
+      console.error('Failed to save theme preference:', error);
+      showToast(t('toastThemeSaveError'), 'error');
+    }
   }
-  uiCallbacks.syncSettings?.(state.appSettings);
+  if (!skipSync) uiCallbacks.syncSettings?.(state.appSettings);
+}
+
+export function setDarkMode(enabled) {
+  setThemeMode(enabled ? 'dark' : 'light');
 }
 
 export function toggleDarkMode() {
-  setDarkMode(!document.body.classList.contains('dark-mode'));
+  const mode = getThemeMode();
+  const sysDark = getSystemPrefersDark();
+  const currentlyDark = document.body.classList.contains('dark-mode');
+  if (mode === 'auto') {
+    setThemeMode(currentlyDark ? 'light' : 'dark');
+  } else if (mode === 'dark') {
+    setThemeMode(sysDark ? 'light' : 'auto');
+  } else {
+    setThemeMode(!sysDark ? 'dark' : 'auto');
+  }
 }
 
 export function syncPrivacyMasks(root = document) {
@@ -457,29 +505,48 @@ export function togglePrivacyMode() {
   showToast(t(next ? 'toastPrivacyOn' : 'toastPrivacyOff'), 'info', 2200);
 }
 
+let systemThemeListenerBound = false;
+export function initSystemThemeListener() {
+  if (systemThemeListenerBound || typeof window === 'undefined' || !window.matchMedia) return;
+  systemThemeListenerBound = true;
+  try {
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = () => {
+      if (getThemeMode() === 'auto') {
+        setThemeMode('auto', { skipSync: true, skipSave: true });
+      }
+    };
+    if (typeof mql.addEventListener === 'function') mql.addEventListener('change', handleChange);
+    else if (typeof mql.addListener === 'function') mql.addListener(handleChange);
+  } catch {
+    // ignore media query errors in non-standard environments
+  }
+}
+
 export function applyRemoteSettings(settings) {
-  state.appSettings = { ...state.appSettings, ...settings };
+  const remoteThemeMode = settings?.themeMode === 'light' || settings?.themeMode === 'dark' || settings?.themeMode === 'auto'
+    ? settings.themeMode
+    : getThemeMode();
+  state.appSettings = { ...state.appSettings, ...settings, themeMode: remoteThemeMode };
   if (settings?.lang === 'ar' || settings?.lang === 'en') {
     const nextLang = setLang(settings.lang);
     state.appSettings.lang = nextLang;
     applyStaticTranslations(nextLang);
     uiCallbacks.onLanguageApplied?.(nextLang);
   }
+  setThemeMode(remoteThemeMode, { skipSync: true, skipSave: true });
   try {
     saveLocalSettings(state.appSettings);
   } catch (error) {
     console.error('Failed to save synced settings:', error);
   }
-  const enabled = state.appSettings.darkMode === true;
-  document.body.classList.toggle('dark-mode', enabled);
-  syncThemeControls(enabled);
   applyPrivacyUI(state.appSettings.privacyMode === true);
   uiCallbacks.render?.();
 }
 
 export function applyInitialThemeAndPrivacy() {
-  document.body.classList.toggle('dark-mode', state.appSettings.darkMode === true);
-  syncThemeControls(state.appSettings.darkMode === true);
+  initSystemThemeListener();
+  setThemeMode(getThemeMode(), { skipSync: true, skipSave: true });
   applyPrivacyUI(state.appSettings.privacyMode === true);
 }
 
@@ -572,18 +639,19 @@ export function checkDueReminders() {
   } catch (error) {
     console.error('Failed to store daily reminder state:', error);
   }
-  const message = reminders.slice(0, 8).map(({ person, deal, daysLeft, lateDays }) =>
-    `${escapeHTML(deal.deviceName || t('dealWord'))} · ${escapeHTML(person.name)} — ${lateDays ? escapeHTML(t('statusLateDays', { n: fmtNum(lateDays) })) : escapeHTML(t('alertDueInDays', { n: fmtNum(daysLeft) }))} · ${escapeHTML(fmtMoney(Math.max(0, round2(dTotal(deal) - dPaid(deal)))))}`
-  ).join('\n');
+  const topReminders = reminders.slice(0, 8);
+  const plainLines = topReminders.map(({ person, deal, daysLeft, lateDays }) =>
+    `${deal.deviceName || t('dealWord')} · ${person.name} — ${lateDays ? t('statusLateDays', { n: fmtNum(lateDays) }) : t('alertDueInDays', { n: fmtNum(daysLeft) })} · ${fmtMoney(Math.max(0, round2(dTotal(deal) - dPaid(deal))))}`
+  );
   if (state.appSettings.browserNotifications && 'Notification' in window && Notification.permission === 'granted') {
     try {
-      new Notification(t('alertReminderTitle'), { body: message.replace(/\n/g, ' | '), icon: './icon-192.png' });
+      new Notification(t('alertReminderTitle'), { body: plainLines.join(' | '), icon: './icon-192.png' });
     } catch (error) {
       console.error('Failed to show browser notification:', error);
       showToast(t('toastNotifShowError'), 'error');
     }
   } else {
-    showAlert(t('alertReminderTitle'), message.replace(/\n/g, '<br>'));
+    showAlert(t('alertReminderTitle'), plainLines.map(line => escapeHTML(line)).join('<br>'));
   }
 }
 

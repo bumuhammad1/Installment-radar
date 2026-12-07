@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS = {
   reminderEnabled: true,
   reminderDays: 3,
   browserNotifications: false,
+  themeMode: 'auto',
   darkMode: false,
   privacyMode: false,
   arabicNumerals: false,
@@ -13,9 +14,14 @@ export const DEFAULT_SETTINGS = {
 
 export function loadSettings() {
   try {
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}');
+    const themeMode = raw?.themeMode === 'light' || raw?.themeMode === 'dark' || raw?.themeMode === 'auto'
+      ? raw.themeMode
+      : 'auto';
     return {
       ...DEFAULT_SETTINGS,
-      ...(JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || '{}'))
+      ...raw,
+      themeMode
     };
   } catch (error) {
     console.error('Failed to load local settings:', error);
