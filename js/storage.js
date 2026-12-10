@@ -15,7 +15,7 @@ import {
   parseISODate,
   genId
 } from './state.js';
-import { normalizePartners } from './finance.js';
+import { normalizePartners, ALLOCATION_CATEGORIES, normalizeAllocations } from './finance.js';
 import {
   showToast,
   showConfirm,
@@ -884,15 +884,16 @@ export function exportData() {
 
 export function exportCsv() {
   const sep = getLocale().dir === 'ltr' ? ', ' : '، ';
-  const rows = [['record_type', 'person_id', 'person_name', 'person_favorite', 'deal_id', 'device_name', 'phone', 'device_price', 'profit', 'device_count', 'months', 'date_from', 'date_to', 'status', 'payment_plan', 'deal_archived', 'deal_favorite', 'check_amount', 'notes', 'tags', 'has_partner', 'partner_name', 'partner_type', 'partner_value', 'partner_paid', 'partners_json', 'sadaqa_payments_json', 'payment_id', 'payment_date', 'payment_amount', 'payment_note']];
+  const rows = [['record_type', 'person_id', 'person_name', 'person_favorite', 'deal_id', 'device_name', 'phone', 'device_price', 'profit', 'device_count', 'months', 'date_from', 'date_to', 'status', 'payment_plan', 'deal_archived', 'deal_favorite', 'check_amount', 'notes', 'tags', 'has_partner', 'partner_name', 'partner_type', 'partner_value', 'partner_paid', 'partners_json', 'sadaqa_payments_json', 'allocations_json', 'payment_id', 'payment_date', 'payment_amount', 'payment_note']];
   state.persons.forEach(person => {
     rows.push(['person', person.id, person.name, Boolean(person.favorite)]);
     (person.deals || []).forEach(deal => {
       const partners = normalizePartners(deal);
       const legacyPartner = partners[0] || {};
       const plan = deal.paymentPlan || (deal.status === 'pending' ? 'lump_sum' : 'monthly');
-      rows.push(['deal', person.id, person.name, Boolean(person.favorite), deal.id, deal.deviceName, deal.phone, deal.devicePrice, deal.profit, deal.deviceCount, deal.months, deal.dateFrom, deal.dateTo, deal.status, plan, Boolean(deal.archived), Boolean(deal.favorite), deal.checkAmount ?? '', deal.notes, (deal.tags || []).join(sep), deal.hasPartner || partners.length > 0, legacyPartner.name || '', legacyPartner.type || '', legacyPartner.value || 0, legacyPartner.paid || 0, JSON.stringify(partners), JSON.stringify(deal.sadaqaPayments || [])]);
-      (deal.payments || []).forEach(payment => rows.push(['payment', person.id, person.name, Boolean(person.favorite), deal.id, deal.deviceName, deal.phone, deal.devicePrice, deal.profit, deal.deviceCount, deal.months, deal.dateFrom, deal.dateTo, deal.status, plan, Boolean(deal.archived), Boolean(deal.favorite), deal.checkAmount ?? '', deal.notes, (deal.tags || []).join(sep), deal.hasPartner || partners.length > 0, legacyPartner.name || '', legacyPartner.type || '', legacyPartner.value || 0, legacyPartner.paid || 0, JSON.stringify(partners), JSON.stringify(deal.sadaqaPayments || []), payment.id, payment.date, payment.amount, payment.note]));
+      const allocations = normalizeAllocations(deal);
+      rows.push(['deal', person.id, person.name, Boolean(person.favorite), deal.id, deal.deviceName, deal.phone, deal.devicePrice, deal.profit, deal.deviceCount, deal.months, deal.dateFrom, deal.dateTo, deal.status, plan, Boolean(deal.archived), Boolean(deal.favorite), deal.checkAmount ?? '', deal.notes, (deal.tags || []).join(sep), deal.hasPartner || partners.length > 0, legacyPartner.name || '', legacyPartner.type || '', legacyPartner.value || 0, legacyPartner.paid || 0, JSON.stringify(partners), JSON.stringify(deal.sadaqaPayments || []), JSON.stringify(allocations)]);
+      (deal.payments || []).forEach(payment => rows.push(['payment', person.id, person.name, Boolean(person.favorite), deal.id, deal.deviceName, deal.phone, deal.devicePrice, deal.profit, deal.deviceCount, deal.months, deal.dateFrom, deal.dateTo, deal.status, plan, Boolean(deal.archived), Boolean(deal.favorite), deal.checkAmount ?? '', deal.notes, (deal.tags || []).join(sep), deal.hasPartner || partners.length > 0, legacyPartner.name || '', legacyPartner.type || '', legacyPartner.value || 0, legacyPartner.paid || 0, JSON.stringify(partners), JSON.stringify(deal.sadaqaPayments || []), JSON.stringify(allocations), payment.id, payment.date, payment.amount, payment.note]));
     });
   });
   downloadCsv('installment-data.csv', rows);
@@ -945,11 +946,31 @@ export function validateImportedPersons(data) {
       if (rawDeal.paymentPlan !== undefined && !['monthly', 'lump_sum'].includes(rawDeal.paymentPlan)) {
         throw new Error(t('errImportInvalidPlan'));
       }
+      if (rawDeal.allocations !== undefined && !Array.isArray(rawDeal.allocations)) {
+        throw new Error(t('errImportInvalidAllocations'));
+      }
+      const allocations = Array.isArray(rawDeal.allocations) ? rawDeal.allocations.map(item => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          throw new Error(t('errImportInvalidAllocationItem'));
+        }
+        const amount = Number(item.amount);
+        const category = ALLOCATION_CATEGORIES.includes(item.category) ? item.category : 'other';
+        if (!Number.isFinite(amount) || amount <= 0 || (item.date && !parseISODate(item.date))) {
+          throw new Error(t('errImportInvalidAllocationItem'));
+        }
+        return {
+          id: typeof item.id === 'string' && /^[\w-]{1,100}$/.test(item.id) ? item.id : genId(),
+          category,
+          amount,
+          date: item.date || '',
+          note: String(item.note || '').trim().slice(0, 160)
+        };
+      }) : undefined;
       const tags = [...new Set((Array.isArray(rawDeal.tags) ? rawDeal.tags : []).map(tag => String(tag).trim().slice(0, 40)).filter(Boolean))].slice(0, 12);
       const paymentPlan = rawDeal.paymentPlan === 'lump_sum' || rawDeal.paymentPlan === 'monthly'
         ? rawDeal.paymentPlan
         : (rawDeal.status === 'pending' ? 'lump_sum' : 'monthly');
-      return { ...rawDeal, id: dealId, deviceName: String(rawDeal.deviceName || ''), devicePrice, profit, deviceCount, months, paymentPlan, tags, payments, ...(partners ? { partners } : {}) };
+      return { ...rawDeal, id: dealId, deviceName: String(rawDeal.deviceName || ''), devicePrice, profit, deviceCount, months, paymentPlan, tags, payments, ...(partners ? { partners } : {}), ...(allocations ? { allocations } : {}) };
     });
     return { ...rawPerson, id: personId, name: rawPerson.name.trim(), deals };
   });
@@ -986,11 +1007,23 @@ export function normalizeLoadedPersons(data) {
         paymentIds.add(paymentId);
         return { ...payment, id: paymentId, amount: Math.max(0, Number(payment?.amount) || 0) };
       });
+      const allocations = (Array.isArray(item.allocations) ? item.allocations : []).map(alloc => {
+        let allocId = typeof alloc?.id === 'string' && /^[\w-]{1,100}$/.test(alloc.id) ? alloc.id : genId();
+        if (paymentIds.has(allocId)) allocId = genId();
+        paymentIds.add(allocId);
+        return {
+          id: allocId,
+          category: ALLOCATION_CATEGORIES.includes(alloc?.category) ? alloc.category : 'other',
+          amount: Math.max(0, Number(alloc?.amount) || 0),
+          date: typeof alloc?.date === 'string' && parseISODate(alloc.date) ? alloc.date : '',
+          note: String(alloc?.note || '').trim().slice(0, 160)
+        };
+      }).filter(alloc => alloc.amount > 0);
       const tags = Array.isArray(item.tags) ? item.tags.map(tag => String(tag).slice(0, 40)).slice(0, 12) : [];
       const paymentPlan = item.paymentPlan === 'lump_sum' || item.paymentPlan === 'monthly'
         ? item.paymentPlan
         : (item.status === 'pending' ? 'lump_sum' : undefined);
-      return { ...item, id: dealId, deviceName: String(item.deviceName || ''), devicePrice, profit, deviceCount, months, ...(paymentPlan ? { paymentPlan } : {}), tags, payments, sadaqaPayments, image: typeof item.image === 'string' && item.image.startsWith('data:image/') ? item.image : null };
+      return { ...item, id: dealId, deviceName: String(item.deviceName || ''), devicePrice, profit, deviceCount, months, ...(paymentPlan ? { paymentPlan } : {}), tags, payments, sadaqaPayments, allocations, image: typeof item.image === 'string' && item.image.startsWith('data:image/') ? item.image : null };
     });
     return { ...raw, id, name: String(raw.name || t('unnamedDeal')), deals };
   });
@@ -1058,6 +1091,15 @@ export function csvToPersons(text) {
           throw new Error(t('errCsvBadSadaqaJson'));
         }
       }
+      let allocations = [];
+      if (row.allocations_json) {
+        try {
+          const parsedAllocations = JSON.parse(row.allocations_json);
+          if (Array.isArray(parsedAllocations)) allocations = parsedAllocations;
+        } catch {
+          throw new Error(t('errCsvBadAllocationsJson'));
+        }
+      }
       const deal = {
         id: row.deal_id || genId(),
         deviceName: row.device_name || '',
@@ -1078,7 +1120,8 @@ export function csvToPersons(text) {
         hasPartner: row.has_partner === 'true' || partners.length > 0,
         partners,
         payments: [],
-        sadaqaPayments
+        sadaqaPayments,
+        allocations
       };
       deals.set(dealKey, deal);
       person.deals.push(deal);

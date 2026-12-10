@@ -933,3 +933,116 @@ html[dir="rtl"] .cal-nav-btn i{transform:scaleX(-1)}
 .lang-choice-btn.is-active{border-color:var(--primary);background:var(--primary);color:var(--primary-fg)}
 .lang-choice-btn strong{font-size:14px;font-weight:800}
 .lang-choice-btn small{font-size:11.5px;opacity:.78}
+
+/* ========== Fund Destination Allocation Modal ========== */
+.alloc-summary-strip{margin-bottom:8px}
+.alloc-summary-strip .auto-total-cell.is-over .inp-ro{
+  color:var(--red)!important;
+  border-color:var(--red-b)!important;
+  background:var(--red-l)!important;
+}
+.alloc-summary-strip .auto-total-cell.is-complete .inp-ro{
+  color:var(--green)!important;
+  border-color:var(--green-b)!important;
+  background:var(--green-l)!important;
+}
+.alloc-split-hint{
+  font-size:11.5px;
+  font-weight:600;
+  color:var(--muted);
+  line-height:1.5;
+  margin-bottom:10px;
+}
+.alloc-quick-wrap{margin-bottom:10px}
+.alloc-quick-strip{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.alloc-draft-list{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.alloc-draft-card{
+  background:var(--panel-subtle);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:10px 11px;
+}
+.alloc-draft-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:8px;
+}
+.alloc-draft-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:12px;
+  font-weight:800;
+  color:var(--text);
+}
+.alloc-draft-badge i{color:var(--blue)}
+.alloc-cat-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+  margin-bottom:9px;
+}
+@media(min-width:440px){.alloc-cat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.alloc-cat-btn{
+  font-family:'Tajawal',sans-serif;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  min-height:52px;
+  padding:7px 5px;
+  border-radius:var(--radius-sm);
+  border:1px solid var(--border);
+  background:var(--card);
+  color:var(--sub);
+  font-size:11px;
+  font-weight:700;
+  line-height:1.25;
+  cursor:pointer;
+  text-align:center;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+.alloc-cat-btn i{font-size:13.5px}
+.alloc-cat-btn:hover{background:var(--panel);border-color:var(--border2);color:var(--text)}
+.alloc-cat-btn.is-active{
+  background:var(--primary);
+  border-color:var(--primary);
+  color:var(--primary-fg);
+  box-shadow:var(--shadow);
+}
+.alloc-draft-fields{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:7px;
+}
+@media(min-width:440px){.alloc-draft-fields{grid-template-columns:130px 1fr}}
+.alloc-add-row-wrap{margin-top:9px}
+.alloc-add-row-btn{
+  width:100%;
+  justify-content:center;
+  border-style:dashed!important;
+  color:var(--text);
+}
+.alloc-add-row-btn.is-rem-highlight{
+  border-color:var(--blue-b)!important;
+  background:var(--blue-l);
+  color:var(--blue);
+}
+.alloc-existing-wrap{
+  margin-top:12px;
+  padding-top:12px;
+  border-top:1px solid var(--border);
+}
+.alloc-existing-title{
+  font-size:12px;
+  font-weight:700;
+  color:var(--sub);
+  margin-bottom:7px;
+}

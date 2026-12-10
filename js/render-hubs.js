@@ -33,7 +33,11 @@ import {
   calcSadaqaPaid,
   calcSadaqaRemaining,
   moneyInputToCents,
-  allocateProRataProfitCents
+  allocateProRataProfitCents,
+  ALLOCATION_CATEGORIES,
+  ALLOCATION_CATEGORY_META,
+  normalizeAllocations,
+  calcDealUnallocated
 } from './finance.js';
 import {
   showToast,
@@ -317,6 +321,34 @@ export function renderDashboard(period) {
     [t('dashCardSadaqaPaid'), fmtMoney(sadaqaPaid), true],
     [t('dashCardSadaqaRem'), fmtMoney(sadaqaRemaining), true]
   ].map(([label, value, isMoney, variant]) => `<div class="dashboard-card${variant === 'owner-total' ? ' dashboard-card-owner-total' : ''}"><div class="dashboard-card-label">${escapeHTML(label)}</div><div class="dashboard-card-value ${isMoney ? 'money-mask' : ''}">${escapeHTML(value)}</div>${variant === 'owner-total' ? `<div class="dashboard-card-note">${escapeHTML(t('dashCardOwnerNote'))}</div>` : ''}</div>`).join('');
+  const allocTotals = new Map(ALLOCATION_CATEGORIES.map(cat => [cat, { amount: 0, count: 0 }]));
+  let totalUnallocatedPortfolio = 0;
+  activeDeals.forEach(({ deal }) => {
+    normalizeAllocations(deal).forEach(entry => {
+      const bucket = allocTotals.get(entry.category) || allocTotals.get('other');
+      if (bucket) {
+        bucket.amount = round2(bucket.amount + entry.amount);
+        bucket.count += 1;
+      }
+    });
+    totalUnallocatedPortfolio = round2(totalUnallocatedPortfolio + calcDealUnallocated(deal));
+  });
+  const allocRowsHtml = totalPaid <= 0.01
+    ? `<p class="settings-note">${escapeHTML(t('dashAllocNoCollected'))}</p>`
+    : [
+        ...ALLOCATION_CATEGORIES
+          .map(cat => ({ cat, ...allocTotals.get(cat) }))
+          .filter(item => item.amount > 0.01)
+          .map(item => {
+            const meta = ALLOCATION_CATEGORY_META[item.cat] || ALLOCATION_CATEGORY_META.other;
+            const pct = totalPaid > 0 ? round2((item.amount / totalPaid) * 100) : 0;
+            return `<div class="report-row"><div><strong><i class="${meta.icon}" style="margin-inline-end:6px;color:var(--blue)"></i>${escapeHTML(t(meta.key))}</strong><div>${escapeHTML(t('dashAllocEntriesCount', { n: fmtNum(item.count) }))} · ${escapeHTML(fmtPct(pct))}</div></div><strong class="money-mask" style="color:var(--green)">${fmtMoney(item.amount)}</strong></div>`;
+          }),
+        ...(totalUnallocatedPortfolio > 0.01 ? [
+          `<div class="report-row"><div><strong><i class="fa-solid fa-hourglass-half" style="margin-inline-end:6px;color:var(--amber)"></i>${escapeHTML(t('dashAllocUnassigned'))}</strong><div>${escapeHTML(fmtPct(totalPaid > 0 ? round2((totalUnallocatedPortfolio / totalPaid) * 100) : 0))}</div></div><strong class="money-mask" style="color:var(--amber)">${fmtMoney(totalUnallocatedPortfolio)}</strong></div>`
+        ] : [])
+      ].join('');
+
   const dashEl = document.getElementById('dashboardContent');
   dashEl.innerHTML = `
     <div class="dashboard-filters"><label for="dashboardPeriod">${escapeHTML(t('dashPeriodLabel'))}</label><select id="dashboardPeriod" onchange="renderDashboard(this.value)">${monthOptions.join('')}</select>
@@ -326,6 +358,7 @@ export function renderDashboard(period) {
       <button class="btn btn-ghost btn-sm" onclick="printDashboard()"><i class="fa-solid fa-print"></i> ${escapeHTML(t('dashPrint'))}</button>
     </div>
     <div class="dashboard-grid">${cards}</div>
+    <h3 class="section-heading">${escapeHTML(t('dashSecAllocations'))}</h3><div class="report-list">${allocRowsHtml}</div>
     <h3 class="section-heading">${escapeHTML(t('dashSecPartnersSummary'))}</h3><div class="report-list">${partnerReportHtml || `<p class="settings-note">${escapeHTML(t('dashNoPartnerContrib'))}</p>`}</div>
     <h3 class="section-heading">${escapeHTML(t('dashSecChart6m'))}</h3><div class="report-chart">${chart}</div>
     <h3 class="section-heading">${escapeHTML(t('dashSecSchedule'))}</h3><div class="report-list">${scheduleHtml}</div>`;
@@ -434,7 +467,7 @@ export function openSadaqaDetails() {
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-      <input class="inp" type="number" id="sadaqaAmount" placeholder="${escapeHTML(t('sadaqaAmountPh'))}" style="flex:1 1 100px;padding:8px"/>
+      <input class="inp" type="number" id="sadaqaAmount" min="0.01" max="${remaining.toFixed(2)}" step="0.01" data-max="${remaining.toFixed(2)}" oninput="onSadaqaAmountInput(this)" placeholder="${escapeHTML(t('sadaqaAmountPh'))}" style="flex:1 1 100px;padding:8px"/>
       <input class="inp" id="sadaqaNote" placeholder="${escapeHTML(t('sadaqaNotePh'))}" style="flex:2 1 150px;padding:8px"/>
       <button class="btn btn-sm" style="background:rgba(5,150,105,0.1);border:1px solid rgba(5,150,105,0.3);color:#059669;white-space:nowrap" onclick="paySadaqa()"><i class="fa-solid fa-hand-holding-heart" style="margin-inline-end:4px"></i>${escapeHTML(t('sadaqaPayBtn'))}</button>
     </div>
@@ -451,6 +484,16 @@ export function openSadaqaDetails() {
   sadaqaEl.innerHTML = html;
   syncPrivacyMasks(sadaqaEl);
   openModal('modalSadaqa');
+}
+
+export function onSadaqaAmountInput(inputEl) {
+  if (!inputEl) return;
+  const maxRem = Number(inputEl.dataset.max ?? inputEl.max);
+  const val = Number(inputEl.value);
+  if (Number.isFinite(maxRem) && Number.isFinite(val) && val > maxRem + 0.005) {
+    inputEl.value = round2(maxRem).toFixed(2);
+    showToast(t('sadaqaErrExceedsRem', { rem: fmtMoney(maxRem) }), 'error', 2400);
+  }
 }
 
 export function paySadaqa() {
@@ -796,6 +839,7 @@ export function openDealStatement(pid, did) {
   const monthly = total / months;
   const isLumpSum = getDealPaymentPlan(deal) === 'lump_sum';
   const payments = deal.payments || [];
+  const allocations = normalizeAllocations(deal);
   currentStatementPhone = deal.phone || '';
   currentStatementText = [
     t('statementHeader', { name: deal.deviceName || t('unnamedDeal') }),
@@ -806,7 +850,14 @@ export function openDealStatement(pid, did) {
     t('statementPaidLine', { amt: fmtMoney(paid) }),
     t('statementRemLine', { amt: fmtMoney(rem) }),
     payments.length ? t('statementPaymentsSep') : t('statementNoPayments'),
-    ...payments.map((pm, idx) => `${fmtNum(idx + 1)}. ${fmtDate(pm.date)} — ${fmtMoney(pm.amount)}${pm.note ? ` (${pm.note})` : ''}`)
+    ...payments.map((pm, idx) => `${fmtNum(idx + 1)}. ${fmtDate(pm.date)} — ${fmtMoney(pm.amount)}${pm.note ? ` (${pm.note})` : ''}`),
+    ...(allocations.length ? [
+      t('statementAllocSep'),
+      ...allocations.map((a, idx) => {
+        const catKey = (ALLOCATION_CATEGORY_META[a.category] || ALLOCATION_CATEGORY_META.other).key;
+        return `${fmtNum(idx + 1)}. ${t(catKey)} — ${fmtMoney(a.amount)}${a.date ? ` · ${fmtDate(a.date)}` : ''}${a.note ? ` (${a.note})` : ''}`;
+      })
+    ] : [])
   ].join('\n');
 
   const container = document.getElementById('statementContent');

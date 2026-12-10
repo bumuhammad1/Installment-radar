@@ -235,3 +235,91 @@ export function allocateProRataProfitCents(partners, profitCents, capitalCents) 
   }
   return allocations;
 }
+
+export const ALLOCATION_CATEGORIES = ['reinvest', 'bank', 'partner', 'envelope', 'cash', 'personal', 'debt', 'other'];
+
+export const ALLOCATION_CATEGORY_META = {
+  reinvest: { key: 'allocCatReinvest', icon: 'fa-solid fa-rotate',              noteKey: 'allocNotePhReinvest' },
+  bank:     { key: 'allocCatBank',     icon: 'fa-solid fa-building-columns',    noteKey: 'allocNotePhBank' },
+  partner:  { key: 'allocCatPartner',  icon: 'fa-solid fa-handshake',           noteKey: 'allocNotePhPartner' },
+  envelope: { key: 'allocCatEnvelope', icon: 'fa-solid fa-envelope-open-text',  noteKey: 'allocNotePhEnvelope' },
+  cash:     { key: 'allocCatCash',     icon: 'fa-solid fa-wallet',              noteKey: 'allocNotePhCash' },
+  personal: { key: 'allocCatPersonal', icon: 'fa-solid fa-bag-shopping',        noteKey: 'allocNotePhPersonal' },
+  debt:     { key: 'allocCatDebt',     icon: 'fa-solid fa-file-invoice-dollar', noteKey: 'allocNotePhDebt' },
+  other:    { key: 'allocCatOther',    icon: 'fa-solid fa-note-sticky',         noteKey: 'allocNotePh' }
+};
+
+export function normalizeAllocations(deal) {
+  if (!Array.isArray(deal?.allocations)) return [];
+  return deal.allocations
+    .map(item => ({
+      id: typeof item?.id === 'string' && item.id ? item.id : '',
+      category: ALLOCATION_CATEGORIES.includes(item?.category) ? item.category : 'other',
+      amount: round2(Math.max(0, Number(item?.amount) || 0)),
+      date: typeof item?.date === 'string' && parseISODate(item.date) ? item.date : '',
+      note: String(item?.note || '').trim().slice(0, 160)
+    }))
+    .filter(item => item.amount > 0);
+}
+
+export function calcDealAllocated(deal) {
+  return round2(normalizeAllocations(deal).reduce((sum, item) => sum + item.amount, 0));
+}
+
+export function calcDealUnallocated(deal) {
+  return Math.max(0, round2(dPaid(deal) - calcDealAllocated(deal)));
+}
+
+export function getDealAllocationStatus(deal) {
+  const paid = dPaid(deal);
+  const allocated = calcDealAllocated(deal);
+  if (allocated <= 0.01) return 'unallocated';
+  if (allocated + 0.01 < paid) return 'partial';
+  return 'complete';
+}
+
+export function trimAllocationsToLimit(allocations, maxAmount) {
+  if (!Array.isArray(allocations) || !allocations.length) return { allocations: [], trimmed: false };
+  const cap = Math.max(0, round2(maxAmount));
+  const total = round2(allocations.reduce((s, a) => s + (Number(a?.amount) || 0), 0));
+  if (total <= cap + 0.01) {
+    return { allocations: allocations.map(a => ({ ...a })), trimmed: false };
+  }
+  let excess = round2(total - cap);
+  const next = allocations.map(a => ({ ...a }));
+  for (let i = next.length - 1; i >= 0 && excess > 0.005; i--) {
+    const amt = round2(Number(next[i]?.amount) || 0);
+    if (amt <= excess + 0.005) {
+      excess = round2(Math.max(0, excess - amt));
+      next.splice(i, 1);
+    } else {
+      next[i].amount = round2(amt - excess);
+      excess = 0;
+    }
+  }
+  return { allocations: next, trimmed: true };
+}
+
+
+export function trimAllocationsToLimit(allocations, maxAmount) {
+  if (!Array.isArray(allocations) || !allocations.length) return { allocations: [], trimmed: false };
+  const cap = Math.max(0, round2(maxAmount));
+  const total = round2(allocations.reduce((s, a) => s + (Number(a?.amount) || 0), 0));
+  if (total <= cap + 0.01) {
+    return { allocations: allocations.map(a => ({ ...a })), trimmed: false };
+  }
+  let excess = round2(total - cap);
+  const next = allocations.map(a => ({ ...a }));
+  for (let i = next.length - 1; i >= 0 && excess > 0.005; i--) {
+    const amt = round2(Number(next[i]?.amount) || 0);
+    if (amt <= excess + 0.005) {
+      excess = round2(Math.max(0, excess - amt));
+      next.splice(i, 1);
+    } else {
+      next[i].amount = round2(amt - excess);
+      excess = 0;
+    }
+  }
+  return { allocations: next, trimmed: true };
+}
+

@@ -191,6 +191,7 @@ body.privacy-mode .money-mask{
 .sidebar-close:focus-visible,.sidebar-quick-btn:focus-visible,.sidebar-logout-btn:focus-visible,
 .modal-close:focus-visible,.search-clear:focus-visible,.person-head-clean:focus-visible,.deal-row:focus-visible,
 .date-trigger-btn:focus-visible,.date-today-btn:focus-visible,.cal-nav-btn:focus-visible,.cal-select:focus-visible,.cal-day:focus-visible,
+.alloc-cat-btn:focus-visible,.alloc-del-btn:focus-visible,.alloc-add-row-btn:focus-visible,
 input:focus-visible,select:focus-visible,textarea:focus-visible{
   outline:2px solid var(--primary);
   outline-offset:2px;

@@ -34,11 +34,19 @@ import {
   calcPartnerProfitShares,
   allocatePartnerProfitShares,
   calcPartnerShare,
+  calcYourNetProfit,
   calcYourCapital,
   calcYourExpectedReceivable,
   calcSadaqaPaid,
   calcSadaqaRemaining,
-  buildDealSchedule
+  buildDealSchedule,
+  ALLOCATION_CATEGORIES,
+  ALLOCATION_CATEGORY_META,
+  normalizeAllocations,
+  calcDealAllocated,
+  calcDealUnallocated,
+  getDealAllocationStatus,
+  trimAllocationsToLimit
 } from './finance.js';
 import {
   showToast,
@@ -395,6 +403,10 @@ export function setPaymentDateToday() {
   setDateSelects('p_date', todayISO());
 }
 
+export function setAllocDateToday() {
+  setDateSelects('alloc_date', todayISO());
+}
+
 export function fillRemainingPartnerCapital(button) {
   const row = button.closest('[data-partner-row]');
   if (!row) return;
@@ -549,7 +561,9 @@ function renderAppCalendar() {
         ? 'dealEndDateLbl'
         : targetId === 'p_date'
           ? 'paymentDateLbl'
-          : 'calModalTitle';
+          : targetId === 'alloc_date'
+            ? 'allocDateLbl'
+            : 'calModalTitle';
     titleEl.textContent = t(titleKey);
   }
 
@@ -709,7 +723,7 @@ export function selectCalendarToday() {
 }
 
 export function initDateSelects(preserveSelected = false) {
-  ['d_from', 'd_to', 'p_date'].forEach(prefix => {
+  ['d_from', 'd_to', 'p_date', 'alloc_date'].forEach(prefix => {
     if (!preserveSelected) {
       const el = document.getElementById(prefix);
       if (el && !el.value) el.value = '';
@@ -1065,7 +1079,7 @@ export function saveDeal() {
       if (partner.type === 'percent' && partner.value > 100) { showToast(t('toastPartnerPctMax'), 'error'); return; }
     }
     const totalCapitalContributions = partners.reduce((sum, partner) => sum + partner.paid, 0);
-    if (partners.some(partner => partner.type === 'capital') && totalCapitalContributions > price * count + 0.01) {
+    if (totalCapitalContributions > price * count + 0.01) {
       showToast(t('toastPartnerCapSumMax'), 'error');
       return;
     }
@@ -1079,6 +1093,12 @@ export function saveDeal() {
   const p = state.persons.find(x => x.id === state.ctx.pid);
   if (!p) return;
   const existingDeal = state.ctx.mode === 'edit' ? p.deals.find(x => x.id === state.ctx.did) : null;
+  const newDealTotal = round2((price + profit) * count);
+  const existingPaid = existingDeal ? dPaid(existingDeal) : 0;
+  if (existingDeal && newDealTotal + 0.01 < existingPaid) {
+    showToast(t('toastDealTotalBelowPaid', { total: fmtMoney(newDealTotal), paid: fmtMoney(existingPaid) }), 'error', 3600);
+    return;
+  }
   const deal = {
     ...(existingDeal || {}),
     id: state.ctx.mode === 'edit' ? state.ctx.did : genId(),
@@ -1099,7 +1119,8 @@ export function saveDeal() {
     hasPartner,
     partners,
     payments: existingDeal?.payments || [],
-    sadaqaPayments: existingDeal?.sadaqaPayments || []
+    sadaqaPayments: existingDeal?.sadaqaPayments || [],
+    allocations: existingDeal?.allocations || []
   };
 
   if (state.ctx.mode === 'add') {
@@ -1145,6 +1166,54 @@ export function openPayInstallment(pid, did, monthIndex, amount) {
   openAddPayment(pid, did, amount, t('installmentNotePrefix', { n: monthIndex }));
 }
 
+let lastPayCapToastAt = 0;
+export function onPaymentAmountInput(inputEl) {
+  if (!inputEl) return;
+  const maxPay = Number(state.ctx.maxPay);
+  let val = Number(inputEl.value);
+  if (Number.isFinite(maxPay) && Number.isFinite(val) && val > maxPay + 0.005) {
+    val = round2(maxPay);
+    inputEl.value = val.toFixed(2);
+    const now = Date.now();
+    if (now - lastPayCapToastAt > 1800) {
+      lastPayCapToastAt = now;
+      showToast(t('toastAmountExceedsRem', { rem: fmtMoney(maxPay) }), 'error', 2400);
+    }
+  }
+  const hintEl = document.getElementById('p_hint');
+  if (hintEl && Number.isFinite(maxPay)) {
+    const entered = Number.isFinite(val) && val > 0 ? Math.min(maxPay, val) : 0;
+    const after = Math.max(0, round2(maxPay - entered));
+    hintEl.textContent = entered > 0
+      ? t('payRemAfterHint', { rem: fmtMoney(maxPay), after: fmtMoney(after) })
+      : `${t('remainingColon')} ${fmtMoney(maxPay)}`;
+  }
+}
+
+let lastPayCapToastAt = 0;
+export function onPaymentAmountInput(inputEl) {
+  if (!inputEl) return;
+  const maxPay = Number(state.ctx.maxPay);
+  let val = Number(inputEl.value);
+  if (Number.isFinite(maxPay) && Number.isFinite(val) && val > maxPay + 0.005) {
+    val = round2(maxPay);
+    inputEl.value = val.toFixed(2);
+    const now = Date.now();
+    if (now - lastPayCapToastAt > 1800) {
+      lastPayCapToastAt = now;
+      showToast(t('toastAmountExceedsRem', { rem: fmtMoney(maxPay) }), 'error', 2400);
+    }
+  }
+  const hintEl = document.getElementById('p_hint');
+  if (hintEl && Number.isFinite(maxPay)) {
+    const entered = Number.isFinite(val) && val > 0 ? Math.min(maxPay, val) : 0;
+    const after = Math.max(0, round2(maxPay - entered));
+    hintEl.textContent = entered > 0
+      ? t('payRemAfterHint', { rem: fmtMoney(maxPay), after: fmtMoney(after) })
+      : `${t('remainingColon')} ${fmtMoney(maxPay)}`;
+  }
+}
+
 export function savePayment() {
   const amount = Number(document.getElementById('p_amount').value);
   const date = document.getElementById('p_date').value;
@@ -1165,14 +1234,537 @@ export function savePayment() {
   const pmt = { id: genId(), date, amount, note: document.getElementById('p_note').value.trim() };
   const deal = state.persons.find(x => x.id === state.ctx.pid)?.deals?.find(x => x.id === state.ctx.did);
   if (!deal) { showToast(t('toastDealNotFound'), 'error'); return; }
+  const pid = state.ctx.pid;
+  const did = state.ctx.did;
+  const wasDone = isDone(deal);
   deal.payments = deal.payments || [];
   deal.payments.push(pmt);
-  state.openPersons.add(state.ctx.pid);
-  state.openDetails.add(state.ctx.did);
+  state.openPersons.add(pid);
+  state.openDetails.add(did);
   recordActivity(t('actRecordPayment'), `${deal.deviceName || t('dealWord')} · ${fmtMoney(amount)}`);
   closeModal('modalPayment');
   showToast(t('toastPaymentRecorded', { amt: fmtMoney(amount) }), 'success', 3000, '<i class="fa-solid fa-money-bill-wave"></i>');
   render();
+  if (!wasDone && isDone(deal) && calcDealUnallocated(deal) > 0.01) {
+    setTimeout(() => openDealAllocationModal(pid, did), 180);
+  }
+}
+
+// ========== توجيه وتوزيع مبلغ الصفقة بعد الاكتمال ==========
+function renderAllocationEntriesHtml(entries, pid, uid) {
+  return entries.map(entry => {
+    const meta = ALLOCATION_CATEGORY_META[entry.category] || ALLOCATION_CATEGORY_META.other;
+    const noteParts = [entry.note, entry.date ? fmtDate(entry.date) : ''].filter(Boolean);
+    return `
+      <div class="alloc-entry-row">
+        <div class="alloc-entry-main">
+          <span class="alloc-entry-icon"><i class="${meta.icon}"></i></span>
+          <div class="alloc-entry-text">
+            <div class="alloc-entry-cat">${escapeHTML(t(meta.key))}</div>
+            ${noteParts.length ? `<div class="alloc-entry-note">${escapeHTML(noteParts.join(' · '))}</div>` : ''}
+          </div>
+        </div>
+        <div class="alloc-entry-side">
+          <span class="alloc-entry-amt money-mask">${fmtMoney(entry.amount)}</span>
+          <button type="button" class="alloc-del-btn" onclick="event.stopPropagation(); deleteAllocation(${jsArg(pid)},${jsArg(uid)},${jsArg(entry.id)})" aria-label="${escapeHTML(t('allocDeleteAria'))}" title="${escapeHTML(t('allocDeleteAria'))}">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function getAllocDraftTotal() {
+  return round2((state.ctx.allocDrafts || []).reduce((sum, row) => {
+    const val = Number(row?.amount);
+    return sum + (Number.isFinite(val) && val > 0 ? val : 0);
+  }, 0));
+}
+
+function getDefaultDraftCategory(deal, prevCategory = null) {
+  if (!prevCategory) {
+    const hasPartners = Boolean(deal?.hasPartner || normalizePartners(deal).length > 0);
+    const savedPartnerEntry = normalizeAllocations(deal).some(a => a.category === 'partner');
+    if (hasPartners && !savedPartnerEntry) return 'partner';
+    return 'reinvest';
+  }
+  if (prevCategory === 'partner') return 'envelope';
+  if (prevCategory === 'reinvest') return 'bank';
+  if (prevCategory === 'bank') return 'envelope';
+  if (prevCategory === 'envelope') return 'bank';
+  return 'bank';
+}
+
+function updateAllocationDraftSummaryUI(deal) {
+  if (!deal) return;
+  const paid = dPaid(deal);
+  const savedAllocated = calcDealAllocated(deal);
+  const savedRemaining = calcDealUnallocated(deal);
+  const draftTotal = getAllocDraftTotal();
+  const totalAllocatedPreview = round2(savedAllocated + draftTotal);
+  const leftAfterDraft = round2(savedRemaining - draftTotal);
+
+  const collectedEl = document.getElementById('alloc_sum_collected');
+  const allocatedEl = document.getElementById('alloc_sum_allocated');
+  const remainingEl = document.getElementById('alloc_sum_remaining');
+  const remCell = document.getElementById('alloc_rem_cell');
+  [collectedEl, allocatedEl, remainingEl].forEach(el => el?.removeAttribute('data-real-val'));
+  if (collectedEl) collectedEl.textContent = fmtMoney(paid);
+  if (allocatedEl) allocatedEl.textContent = fmtMoney(totalAllocatedPreview);
+  if (remainingEl) remainingEl.textContent = fmtMoney(leftAfterDraft);
+  if (remCell) {
+    remCell.classList.toggle('is-over', leftAfterDraft < -0.01);
+    remCell.classList.toggle('is-complete', Math.abs(leftAfterDraft) <= 0.01);
+  }
+
+  const addBtn = document.getElementById('allocAddRowBtn');
+  const addBtnLbl = document.getElementById('allocAddRowBtnLabel');
+  if (addBtn && addBtnLbl) {
+    if (leftAfterDraft > 0.01) {
+      addBtnLbl.textContent = t('allocAddRemRowBtn', { amt: fmtMoney(leftAfterDraft) });
+      addBtn.classList.add('is-rem-highlight');
+    } else {
+      addBtnLbl.textContent = t('allocAddExtraRowBtn');
+      addBtn.classList.remove('is-rem-highlight');
+    }
+  }
+
+  const validCount = (state.ctx.allocDrafts || []).filter(row => Number(row?.amount) > 0).length;
+  const saveBtn = document.getElementById('allocSaveBtn');
+  const saveBtnLbl = document.getElementById('allocSaveBtnLabel');
+  if (saveBtn) {
+    saveBtn.disabled = savedRemaining <= 0.01 || validCount === 0 || leftAfterDraft < -0.01;
+  }
+  if (saveBtnLbl) {
+    saveBtnLbl.textContent = validCount > 1 ? t('allocSaveCountBtn', { n: fmtNum(validCount) }) : t('allocSaveBtn');
+  }
+
+  const drafts = state.ctx.allocDrafts || [];
+  drafts.forEach((row, idx) => {
+    const inp = document.getElementById(`alloc_amt_${idx}`);
+    if (inp) inp.max = savedRemaining.toFixed(2);
+  });
+
+  const strip = document.querySelector('#modalAllocation .alloc-summary-strip');
+  if (strip) syncPrivacyMasks(strip);
+}
+
+function renderAllocationDraftRows(deal) {
+  const draftWrap = document.getElementById('allocDraftWrap');
+  const draftList = document.getElementById('allocDraftList');
+  if (!draftWrap || !draftList) return;
+  const savedRemaining = calcDealUnallocated(deal);
+  if (savedRemaining <= 0.01) {
+    draftWrap.style.display = 'none';
+    draftList.innerHTML = '';
+    return;
+  }
+  draftWrap.style.display = 'block';
+  const drafts = state.ctx.allocDrafts || [];
+  draftList.innerHTML = drafts.map((row, idx) => {
+    const activeCat = ALLOCATION_CATEGORIES.includes(row.category) ? row.category : 'reinvest';
+    const meta = ALLOCATION_CATEGORY_META[activeCat] || ALLOCATION_CATEGORY_META.other;
+    const catButtons = ALLOCATION_CATEGORIES.map(cat => {
+      const catMeta = ALLOCATION_CATEGORY_META[cat];
+      return `
+        <button type="button" class="alloc-cat-btn${cat === activeCat ? ' is-active' : ''}" data-alloc-row="${idx}" data-alloc-cat="${cat}" onclick="selectAllocationDraftCategory(${idx}, '${cat}')">
+          <i class="${catMeta.icon}"></i>
+          <span>${escapeHTML(t(catMeta.key))}</span>
+        </button>`;
+    }).join('');
+
+    return `
+      <div class="alloc-draft-card" data-draft-idx="${idx}">
+        <div class="alloc-draft-head">
+          <span class="alloc-draft-badge" id="alloc_draft_badge_${idx}">
+            <i class="${meta.icon}"></i>
+            <span>${escapeHTML(t('allocDraftRowTitle', { n: fmtNum(idx + 1) }))} · ${escapeHTML(t(meta.key))}</span>
+          </span>
+          ${drafts.length > 1 ? `
+            <button type="button" class="alloc-del-btn" onclick="removeAllocationDraftRow(${idx})" aria-label="${escapeHTML(t('allocRemoveRowAria'))}" title="${escapeHTML(t('allocRemoveRowAria'))}">
+              <i class="fa-solid fa-xmark"></i>
+            </button>` : ''}
+        </div>
+        <div class="alloc-cat-grid" id="allocCategoryGrid_${idx}">${catButtons}</div>
+        <div class="alloc-draft-fields">
+          <input class="inp" type="number" id="alloc_amt_${idx}" min="0.01" max="${savedRemaining.toFixed(2)}" step="0.01" placeholder="0.00" value="${escapeHTML(row.amount ?? '')}" oninput="updateAllocationDraftAmount(${idx}, this.value)" onkeydown="if(event.key==='Enter')saveAllocation()" aria-label="${escapeHTML(t('paymentAmountLbl'))}"/>
+          <input class="inp" type="text" id="alloc_note_${idx}" placeholder="${escapeHTML(t(meta.noteKey || 'allocNotePh'))}" value="${escapeHTML(row.note ?? '')}" oninput="updateAllocationDraftNote(${idx}, this.value)" onkeydown="if(event.key==='Enter')saveAllocation()" aria-label="${escapeHTML(t('allocNoteLbl'))}"/>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderDealAllocationModal(deal, pid, did) {
+  const remaining = calcDealUnallocated(deal);
+  const splitHint = document.getElementById('allocSplitHint');
+  if (splitHint) splitHint.style.display = remaining > 0.01 ? 'block' : 'none';
+
+  const quickWrap = document.getElementById('allocQuickWrap');
+  const quickStrip = document.getElementById('allocQuickStrip');
+  if (quickWrap && quickStrip) {
+    if (remaining <= 0.01) {
+      quickWrap.style.display = 'none';
+      quickStrip.innerHTML = '';
+    } else {
+      const chips = [];
+      const hasPartners = Boolean(deal.hasPartner || normalizePartners(deal).length > 0);
+      const myCapital = round2(calcYourCapital(deal));
+      const myProfit = round2(calcYourNetProfit(deal));
+      const partnersDue = round2(normalizePartners(deal).reduce((s, p) => s + p.paid, 0) + calcPartnerShare(deal));
+
+      if (hasPartners && partnersDue > 0 && partnersDue <= remaining + 0.01) {
+        chips.push(`<button type="button" class="preset-chip" onclick="applyAllocationSplitPreset('partners_and_me')"><i class="fa-solid fa-people-arrows"></i> ${escapeHTML(t('allocSplitPartnersAndMe'))}</button>`);
+      }
+      if (!hasPartners && myCapital > 0 && myProfit > 0 && myCapital + myProfit <= remaining + 0.01) {
+        chips.push(`<button type="button" class="preset-chip" onclick="applyAllocationSplitPreset('capital_and_profit')"><i class="fa-solid fa-code-branch"></i> ${escapeHTML(t('allocSplitCapAndProfit'))}</button>`);
+      }
+      chips.push(`<button type="button" class="preset-chip" onclick="fillAllocationAmount('remaining')">${escapeHTML(t('allocFillAllRem'))} (${escapeHTML(fmtMoney(remaining))})</button>`);
+      if (myCapital > 0 && myCapital < remaining - 0.01) {
+        chips.push(`<button type="button" class="preset-chip" onclick="fillAllocationAmount('capital')">${escapeHTML(t('allocFillMyCap'))} (${escapeHTML(fmtMoney(myCapital))})</button>`);
+      }
+      if (myProfit > 0 && myProfit <= remaining + 0.01) {
+        chips.push(`<button type="button" class="preset-chip" onclick="fillAllocationAmount('profit')">${escapeHTML(t('allocFillMyProfit'))} (${escapeHTML(fmtMoney(myProfit))})</button>`);
+      }
+      if (partnersDue > 0 && partnersDue <= remaining + 0.01) {
+        chips.push(`<button type="button" class="preset-chip" onclick="fillAllocationAmount('partner')">${escapeHTML(t('allocFillPartners'))} (${escapeHTML(fmtMoney(partnersDue))})</button>`);
+      }
+      quickWrap.style.display = 'block';
+      quickStrip.innerHTML = chips.join('');
+    }
+  }
+
+  renderAllocationDraftRows(deal);
+  updateAllocationDraftSummaryUI(deal);
+
+  const entries = normalizeAllocations(deal);
+  const existingWrap = document.getElementById('allocExistingWrap');
+  const existingList = document.getElementById('allocExistingList');
+  if (existingWrap && existingList) {
+    if (entries.length) {
+      existingWrap.style.display = 'block';
+      existingList.innerHTML = renderAllocationEntriesHtml(entries, pid, did);
+    } else {
+      existingWrap.style.display = 'none';
+      existingList.innerHTML = '';
+    }
+  }
+
+  syncPrivacyMasks(document.getElementById('modalAllocation') || document);
+}
+
+export function openDealAllocationModal(pid, did) {
+  const deal = state.persons.find(x => x.id === pid)?.deals?.find(x => x.id === did);
+  if (!deal) { showToast(t('toastDealNotFound'), 'error'); return; }
+  const remaining = calcDealUnallocated(deal);
+  state.ctx = {
+    pid,
+    did,
+    allocDrafts: remaining > 0.01
+      ? [{ category: getDefaultDraftCategory(deal), amount: remaining.toFixed(2), note: '' }]
+      : []
+  };
+  setDateSelects('alloc_date', todayISO());
+  renderDealAllocationModal(deal, pid, did);
+  openModal('modalAllocation');
+}
+
+export function selectAllocationDraftCategory(idx, category) {
+  if (!ALLOCATION_CATEGORIES.includes(category)) return;
+  const drafts = state.ctx.allocDrafts;
+  if (!Array.isArray(drafts) || !drafts[idx]) return;
+  drafts[idx].category = category;
+  const meta = ALLOCATION_CATEGORY_META[category] || ALLOCATION_CATEGORY_META.other;
+
+  const grid = document.getElementById(`allocCategoryGrid_${idx}`);
+  if (grid) {
+    grid.querySelectorAll('.alloc-cat-btn').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.allocCat === category);
+    });
+  }
+  const badge = document.getElementById(`alloc_draft_badge_${idx}`);
+  if (badge) {
+    badge.innerHTML = `<i class="${meta.icon}"></i><span>${escapeHTML(t('allocDraftRowTitle', { n: fmtNum(idx + 1) }))} · ${escapeHTML(t(meta.key))}</span>`;
+  }
+  const noteEl = document.getElementById(`alloc_note_${idx}`);
+  if (noteEl) noteEl.placeholder = t(meta.noteKey || 'allocNotePh');
+}
+
+export function selectAllocationCategory(category) {
+  selectAllocationDraftCategory(0, category);
+}
+
+let lastAllocCapToastAt = 0;
+export function updateAllocationDraftAmount(idx, val) {
+  const drafts = state.ctx.allocDrafts;
+  if (!Array.isArray(drafts) || !drafts[idx]) return;
+  const deal = state.persons.find(x => x.id === state.ctx.pid)?.deals?.find(x => x.id === state.ctx.did);
+  const savedRemaining = deal ? calcDealUnallocated(deal) : Infinity;
+
+  let nextStr = String(val ?? '');
+  let numVal = Number(nextStr);
+  if (Number.isFinite(savedRemaining) && Number.isFinite(numVal) && numVal > savedRemaining + 0.005) {
+    numVal = round2(savedRemaining);
+    nextStr = numVal > 0 ? numVal.toFixed(2) : '';
+    const inp = document.getElementById(`alloc_amt_${idx}`);
+    if (inp) inp.value = nextStr;
+    const now = Date.now();
+    if (now - lastAllocCapToastAt > 1800) {
+      lastAllocCapToastAt = now;
+      showToast(t('allocRowCappedToast', { max: fmtMoney(savedRemaining) }), 'error', 2400);
+    }
+  }
+  drafts[idx].amount = nextStr;
+
+  // Linked rebalancing: if sum of all draft rows exceeds savedRemaining, trim other rows from bottom up
+  if (Number.isFinite(savedRemaining) && Number.isFinite(numVal) && numVal > 0) {
+    let total = getAllocDraftTotal();
+    if (total > savedRemaining + 0.005) {
+      let excess = round2(total - savedRemaining);
+      for (let j = drafts.length - 1; j >= 0 && excess > 0.005; j--) {
+        if (j === idx) continue;
+        const otherAmt = round2(Math.max(0, Number(drafts[j].amount) || 0));
+        if (otherAmt <= 0) continue;
+        const take = Math.min(otherAmt, excess);
+        const updatedOther = round2(otherAmt - take);
+        drafts[j].amount = updatedOther > 0.005 ? updatedOther.toFixed(2) : '';
+        const otherInp = document.getElementById(`alloc_amt_${j}`);
+        if (otherInp) otherInp.value = drafts[j].amount;
+        excess = round2(Math.max(0, excess - take));
+      }
+    }
+  }
+
+  updateAllocationDraftSummaryUI(deal);
+}
+
+export function updateAllocationDraftNote(idx, val) {
+  const drafts = state.ctx.allocDrafts;
+  if (!Array.isArray(drafts) || !drafts[idx]) return;
+  drafts[idx].note = val;
+}
+
+export function addAllocationDraftRow(defaultCategory = null) {
+  const deal = state.persons.find(x => x.id === state.ctx.pid)?.deals?.find(x => x.id === state.ctx.did);
+  if (!deal) return;
+  const savedRemaining = calcDealUnallocated(deal);
+  const leftAfterDraft = round2(savedRemaining - getAllocDraftTotal());
+  const drafts = Array.isArray(state.ctx.allocDrafts) ? state.ctx.allocDrafts : [];
+  const prevCat = drafts.length ? drafts[drafts.length - 1].category : null;
+  const nextCat = defaultCategory && ALLOCATION_CATEGORIES.includes(defaultCategory)
+    ? defaultCategory
+    : getDefaultDraftCategory(deal, prevCat);
+  drafts.push({
+    category: nextCat,
+    amount: leftAfterDraft > 0.01 ? leftAfterDraft.toFixed(2) : '',
+    note: ''
+  });
+  state.ctx.allocDrafts = drafts;
+  renderAllocationDraftRows(deal);
+  updateAllocationDraftSummaryUI(deal);
+  const newIdx = drafts.length - 1;
+  if (!isTouchViewport()) setTimeout(() => document.getElementById(`alloc_amt_${newIdx}`)?.focus(), 40);
+}
+
+export function removeAllocationDraftRow(idx) {
+  const deal = state.persons.find(x => x.id === state.ctx.pid)?.deals?.find(x => x.id === state.ctx.did);
+  if (!deal || !Array.isArray(state.ctx.allocDrafts) || state.ctx.allocDrafts.length <= 1) return;
+  state.ctx.allocDrafts.splice(idx, 1);
+  renderAllocationDraftRows(deal);
+  updateAllocationDraftSummaryUI(deal);
+}
+
+export function applyAllocationSplitPreset(preset) {
+  const deal = state.persons.find(x => x.id === state.ctx.pid)?.deals?.find(x => x.id === state.ctx.did);
+  if (!deal) return;
+  const remaining = calcDealUnallocated(deal);
+  if (remaining <= 0.01) return;
+
+  if (preset === 'partners_and_me') {
+    const partners = normalizePartners(deal);
+    const priceAll = (Number(deal.devicePrice) || 0) * (Number(deal.deviceCount) || 1);
+    const profitAll = (Number(deal.profit) || 0) * (Number(deal.deviceCount) || 1);
+    const partnerShares = allocatePartnerProfitShares(partners, profitAll, priceAll);
+    const rows = [];
+    let pool = remaining;
+    partnerShares.forEach(({ partner, share }) => {
+      const due = round2(Math.min(pool, partner.paid + share));
+      if (due > 0.01) {
+        rows.push({ category: 'partner', amount: due.toFixed(2), note: partner.name || t('partnerDefaultName') });
+        pool = round2(Math.max(0, pool - due));
+      }
+    });
+    if (pool > 0.01) {
+      rows.push({ category: 'bank', amount: pool.toFixed(2), note: t('allocAutoMyShareNote') });
+    }
+    state.ctx.allocDrafts = rows.length ? rows : [{ category: 'reinvest', amount: remaining.toFixed(2), note: '' }];
+  } else if (preset === 'capital_and_profit') {
+    const myCapital = round2(Math.min(remaining, calcYourCapital(deal)));
+    const rest = round2(Math.max(0, remaining - myCapital));
+    const rows = [];
+    if (myCapital > 0.01) rows.push({ category: 'reinvest', amount: myCapital.toFixed(2), note: t('allocAutoCapNote') });
+    if (rest > 0.01) rows.push({ category: 'bank', amount: rest.toFixed(2), note: t('allocAutoProfitNote') });
+    state.ctx.allocDrafts = rows.length ? rows : [{ category: 'reinvest', amount: remaining.toFixed(2), note: '' }];
+  } else {
+    state.ctx.allocDrafts = [{ category: getDefaultDraftCategory(deal), amount: remaining.toFixed(2), note: '' }];
+  }
+
+  renderAllocationDraftRows(deal);
+  updateAllocationDraftSummaryUI(deal);
+}
+
+export function fillAllocationAmount(kind) {
+  const deal = state.persons.find(x => x.id === state.ctx.pid)?.deals?.find(x => x.id === state.ctx.did);
+  if (!deal) return;
+  const remaining = calcDealUnallocated(deal);
+  const drafts = Array.isArray(state.ctx.allocDrafts) ? state.ctx.allocDrafts : [];
+  if (kind === 'remaining') {
+    state.ctx.allocDrafts = [{ category: drafts[0]?.category || getDefaultDraftCategory(deal), amount: remaining > 0 ? remaining.toFixed(2) : '', note: drafts[0]?.note || '' }];
+    renderAllocationDraftRows(deal);
+    updateAllocationDraftSummaryUI(deal);
+    return;
+  }
+
+  const targetIdx = Math.max(0, drafts.length - 1);
+  const otherDraftsTotal = round2(drafts.reduce((s, r, i) => i === targetIdx ? s : s + (Math.max(0, Number(r.amount) || 0)), 0));
+  const availForTarget = Math.max(0, round2(remaining - otherDraftsTotal));
+  let target = availForTarget;
+  let cat = drafts[targetIdx]?.category || 'reinvest';
+  let note = drafts[targetIdx]?.note || '';
+
+  if (kind === 'capital') {
+    target = Math.min(availForTarget, round2(calcYourCapital(deal)));
+    cat = 'reinvest';
+    if (!note) note = t('allocAutoCapNote');
+  } else if (kind === 'profit') {
+    target = Math.min(availForTarget, round2(calcYourNetProfit(deal)));
+    cat = 'bank';
+    if (!note) note = t('allocAutoProfitNote');
+  } else if (kind === 'partner') {
+    const partnersDue = round2(normalizePartners(deal).reduce((s, p) => s + p.paid, 0) + calcPartnerShare(deal));
+    target = Math.min(availForTarget, partnersDue);
+    cat = 'partner';
+  }
+
+  if (!drafts.length) drafts.push({ category: cat, amount: '', note: '' });
+  drafts[targetIdx] = { category: cat, amount: target > 0 ? target.toFixed(2) : '', note };
+  state.ctx.allocDrafts = drafts;
+  renderAllocationDraftRows(deal);
+  updateAllocationDraftSummaryUI(deal);
+}
+
+export function saveAllocation() {
+  const deal = state.persons.find(x => x.id === state.ctx.pid)?.deals?.find(x => x.id === state.ctx.did);
+  if (!deal) { showToast(t('toastDealNotFound'), 'error'); return; }
+  const remaining = calcDealUnallocated(deal);
+  const drafts = state.ctx.allocDrafts || [];
+  const validEntries = [];
+  for (let i = 0; i < drafts.length; i++) {
+    const rawStr = String(drafts[i]?.amount ?? '').trim();
+    if (!rawStr) continue;
+    const val = Number(rawStr);
+    if (!Number.isFinite(val) || val <= 0) {
+      showToast(t('toastAmountGtZero'), 'error');
+      document.getElementById(`alloc_amt_${i}`)?.focus();
+      return;
+    }
+    validEntries.push({
+      category: ALLOCATION_CATEGORIES.includes(drafts[i]?.category) ? drafts[i].category : 'other',
+      amount: round2(val),
+      note: String(drafts[i]?.note || '').trim().slice(0, 160)
+    });
+  }
+  if (!validEntries.length) {
+    showToast(t('toastAmountGtZero'), 'error');
+    document.getElementById('alloc_amt_0')?.focus();
+    return;
+  }
+  const totalNew = round2(validEntries.reduce((s, item) => s + item.amount, 0));
+  if (totalNew > remaining + 0.01) {
+    showToast(t('allocExceedsRemErr', { rem: fmtMoney(remaining) }), 'error', 3200);
+    return;
+  }
+  const date = getDateFromSelects('alloc_date');
+  if (!parseISODate(date)) {
+    showToast(t('toastValidPayDate'), 'error');
+    document.getElementById('alloc_date_trigger')?.focus();
+    return;
+  }
+
+  // Adjust last entry by <= 0.01 rounding delta so exact match reaches 0 cleanly
+  const clampedDelta = round2(remaining - totalNew);
+  if (clampedDelta < 0 && clampedDelta >= -0.01) {
+    validEntries[validEntries.length - 1].amount = round2(validEntries[validEntries.length - 1].amount + clampedDelta);
+  }
+
+  deal.allocations = Array.isArray(deal.allocations) ? deal.allocations : [];
+  validEntries.forEach(item => {
+    deal.allocations.push({
+      id: genId(),
+      category: item.category,
+      amount: item.amount,
+      date,
+      note: item.note
+    });
+  });
+
+  const pid = state.ctx.pid;
+  const did = state.ctx.did;
+  state.openPersons.add(pid);
+  state.openDetails.add(did);
+  const summaryLabel = validEntries.length === 1
+    ? `${deal.deviceName || t('dealWord')} · ${t(ALLOCATION_CATEGORY_META[validEntries[0].category].key)} · ${fmtMoney(validEntries[0].amount)}`
+    : `${deal.deviceName || t('dealWord')} · ${fmtNum(validEntries.length)} · ${fmtMoney(totalNew)}`;
+  recordActivity(t('actAddAlloc'), summaryLabel);
+  render();
+
+  const leftAfter = calcDealUnallocated(deal);
+  if (leftAfter <= 0.01) {
+    closeModal('modalAllocation');
+    showToast(t('allocCompletedAllToast'), 'success', 3200, '<i class="fa-solid fa-route"></i>');
+  } else {
+    state.ctx.allocDrafts = [{ category: getDefaultDraftCategory(deal, validEntries[validEntries.length - 1].category), amount: leftAfter.toFixed(2), note: '' }];
+    renderDealAllocationModal(deal, pid, did);
+    showToast(t('allocSavedMoreToast', { rem: fmtMoney(leftAfter) }), 'success', 2800, '<i class="fa-solid fa-route"></i>');
+  }
+}
+
+export function deleteAllocation(pid, did, allocId) {
+  const deal = state.persons.find(x => x.id === pid)?.deals?.find(x => x.id === did);
+  const idx = deal && Array.isArray(deal.allocations) ? deal.allocations.findIndex(a => a.id === allocId) : -1;
+  const entry = idx >= 0 ? deal.allocations[idx] : null;
+  if (!deal || !entry) return;
+  const backup = { ...entry };
+  showConfirm(
+    t('allocConfirmDeleteTitle', { amt: fmtMoney(entry.amount) }),
+    t('allocConfirmDeleteSub'),
+    () => {
+      deal.allocations = deal.allocations.filter(a => a.id !== allocId);
+      recordActivity(t('actDeleteAlloc'), `${deal.deviceName || t('dealWord')} · ${fmtMoney(backup.amount)}`);
+      state.openPersons.add(pid);
+      state.openDetails.add(did);
+      render();
+      if (document.getElementById('modalAllocation')?.classList.contains('open') && state.ctx.did === did) {
+        const remAfterDel = calcDealUnallocated(deal);
+        if (remAfterDel > 0.01 && (!Array.isArray(state.ctx.allocDrafts) || state.ctx.allocDrafts.length === 0)) {
+          state.ctx.allocDrafts = [{ category: backup.category || getDefaultDraftCategory(deal), amount: remAfterDel.toFixed(2), note: backup.note || '' }];
+        }
+        renderDealAllocationModal(deal, pid, did);
+      }
+      showToast(t('allocDeletedToast'), 'error', 5000, '<i class="fa-solid fa-route"></i>', () => {
+        deal.allocations = deal.allocations || [];
+        deal.allocations.splice(Math.min(idx, deal.allocations.length), 0, backup);
+        recordActivity(t('actUndoDeleteAlloc'), `${deal.deviceName || t('dealWord')} · ${fmtMoney(backup.amount)}`);
+        state.openPersons.add(pid);
+        state.openDetails.add(did);
+        render();
+        if (document.getElementById('modalAllocation')?.classList.contains('open') && state.ctx.did === did) {
+          if (calcDealUnallocated(deal) <= 0.01) state.ctx.allocDrafts = [];
+          renderDealAllocationModal(deal, pid, did);
+        }
+        showToast(t('allocRestoredToast'), 'info');
+      });
+    }
+  );
 }
 
 export function printPaymentReceipt(pid, did, paymentId) {
@@ -1210,22 +1802,36 @@ export function deletePayment(pid, did, pmid) {
   const payment = paymentIdx >= 0 ? deal.payments[paymentIdx] : null;
   if (!deal || !payment) return;
   const backupPayment = { ...payment };
+  const prevAllocations = Array.isArray(deal.allocations) ? deal.allocations.map(a => ({ ...a })) : [];
   const amount = payment.amount;
   showConfirm(t('confirmDeletePaymentTitle', { amt: fmtMoney(amount) }), t('confirmDeletePaymentSub'), () => {
     recordActivity(t('actDeletePayment'), `${deal.deviceName || t('dealWord')} · ${fmtMoney(amount)}`);
     deal.payments = deal.payments.filter(x => x.id !== pmid);
+    const { allocations: nextAllocations, trimmed } = trimAllocationsToLimit(deal.allocations, dPaid(deal));
+    if (trimmed) deal.allocations = nextAllocations;
     state.openPersons.add(pid);
     state.openDetails.add(did);
-    showToast(t('toastPaymentDeleted'), 'error', 5000, '<i class="fa-solid fa-money-bill-slash"></i>', () => {
+    showToast(t(trimmed ? 'toastPaymentDeletedAllocAdjusted' : 'toastPaymentDeleted'), 'error', 5000, '<i class="fa-solid fa-money-bill-slash"></i>', () => {
       deal.payments = deal.payments || [];
       deal.payments.splice(Math.min(paymentIdx, deal.payments.length), 0, backupPayment);
+      if (trimmed) deal.allocations = prevAllocations.map(a => ({ ...a }));
       recordActivity(t('actUndoDeletePayment'), `${deal.deviceName || t('dealWord')} · ${fmtMoney(amount)}`);
       state.openPersons.add(pid);
       state.openDetails.add(did);
       render();
+      if (document.getElementById('modalAllocation')?.classList.contains('open') && state.ctx.did === did) {
+        const remUndo = calcDealUnallocated(deal);
+        state.ctx.allocDrafts = remUndo > 0.01 ? [{ category: getDefaultDraftCategory(deal), amount: remUndo.toFixed(2), note: '' }] : [];
+        renderDealAllocationModal(deal, pid, did);
+      }
       showToast(t('toastPaymentRestored'), 'info');
     });
     render();
+    if (document.getElementById('modalAllocation')?.classList.contains('open') && state.ctx.did === did) {
+      const remDel = calcDealUnallocated(deal);
+      state.ctx.allocDrafts = remDel > 0.01 ? [{ category: getDefaultDraftCategory(deal), amount: remDel.toFixed(2), note: '' }] : [];
+      renderDealAllocationModal(deal, pid, did);
+    }
   });
 }
 
@@ -1511,6 +2117,31 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
     ? `<button type="button" class="btn btn-ghost btn-sm" style="width:100%;justify-content:center;color:var(--muted)" onclick="unarchiveDeal(${jsArg(pid)},${jsArg(uid)})"><i class="fa-solid fa-box-open"></i> ${escapeHTML(t('btnRestoreFromArchive'))}</button>`
     : '';
 
+  const allocations = normalizeAllocations(deal);
+  const allocatedAmt = calcDealAllocated(deal);
+  const unallocatedAmt = calcDealUnallocated(deal);
+  const allocStatus = getDealAllocationStatus(deal);
+  const allocFillPct = paid > 0 ? Math.min(100, (allocatedAmt / paid) * 100) : 0;
+  const allocBadge = done
+    ? `<span class="status-badge ${allocStatus === 'complete' ? 'sb-done' : 'sb-pending'}"><i class="fa-solid fa-route"></i> ${escapeHTML(t(allocStatus === 'complete' ? 'allocStatusDone' : allocStatus === 'partial' ? 'allocStatusPartial' : 'allocStatusUnset'))}</span>`
+    : '';
+  const allocHtml = (done || allocations.length > 0) ? `
+    <div class="alloc-inline-card">
+      <div class="alloc-inline-head">
+        <span class="alloc-inline-title"><i class="fa-solid fa-route" style="color:var(--blue)"></i>${escapeHTML(t('allocBoxTitle'))}</span>
+        <span class="status-badge ${allocStatus === 'complete' ? 'sb-done' : 'sb-pending'}">${escapeHTML(t(allocStatus === 'complete' ? 'allocStatusDone' : allocStatus === 'partial' ? 'allocStatusPartial' : 'allocStatusUnset'))}</span>
+      </div>
+      <div class="cap-recovery-track">
+        <div class="cap-recovery-prof" style="width:${allocFillPct.toFixed(1)}%"></div>
+      </div>
+      <div class="alloc-inline-meta">
+        <span>${escapeHTML(t('allocAllocatedLbl'))}: <strong class="money-mask">${fmtMoney(allocatedAmt)}</strong> / <span class="money-mask">${fmtMoney(paid)}</span></span>
+        ${unallocatedAmt > 0.01 ? `<span style="color:var(--amber);font-weight:700">${escapeHTML(t('allocRemainingLbl'))}: <span class="money-mask">${fmtMoney(unallocatedAmt)}</span></span>` : ''}
+      </div>
+      ${allocations.length ? `<div class="alloc-entries-list">${renderAllocationEntriesHtml(allocations, pid, uid)}</div>` : `<div class="alloc-empty-hint">${escapeHTML(t('allocEmptyHint'))}</div>`}
+      ${unallocatedAmt > 0.01 ? `<button type="button" class="btn btn-ghost btn-sm" style="width:100%;justify-content:center" onclick="event.stopPropagation(); openDealAllocationModal(${jsArg(pid)},${jsArg(uid)})"><i class="fa-solid fa-plus"></i> ${escapeHTML(t(allocations.length ? 'allocBtnAddAnother' : 'allocBtnAdd'))}</button>` : ''}
+    </div>` : '';
+
   return `
 <div class="deal-card${isLate ? ' is-late' : done ? ' is-done' : ''}">
   ${isLate ? `<div class="deal-late-bar"><i class="fa-solid fa-clock"></i>${escapeHTML(t('lateSince'))} <span class="num">${fmtNum(late)}</span> ${escapeHTML(t('dayUnit'))} ${escapeHTML(t('remainingWithDash'))} <span class="num money-mask">${fmtMoney(rem)}</span></div>` : ''}
@@ -1532,6 +2163,7 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
       ${statusBadge}
       ${!done ? `<div class="deal-rem money-mask" style="color:${isLate ? 'var(--red)' : 'var(--amber)'}">${fmtMoney(rem)}</div>` : ''}
       ${sadaqaBadge}
+      ${allocBadge}
       <div class="deal-chev${isOpen ? ' open' : ''}" id="chev_${uid}"><i class="fa-solid fa-chevron-down"></i></div>
     </div>
   </div>
@@ -1540,6 +2172,7 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
     ${capitalRecoveryHtml}
     ${scheduleHtml}
     ${charityHtml}
+    ${allocHtml}
     ${partnerHtml}
     ${deal.notes ? `<div class="deal-notes-box"><span><i class="fa-solid fa-note-sticky"></i></span><span>${escapeHTML(deal.notes)}</span></div>` : ''}
     ${deal.image ? `<div style="margin:8px 0"><button class="btn btn-ghost btn-sm" onclick="viewDealImageById(${jsArg(uid)})"><i class="fa-solid fa-image"></i> ${escapeHTML(t('btnViewCheckImg'))}</button></div>` : ''}
