@@ -22,13 +22,15 @@ import {
 const uiCallbacks = {
   render: null,
   syncSettings: null,
-  onLanguageApplied: null
+  onLanguageApplied: null,
+  onSettingsChanged: null
 };
 
 export function setUiCallbacks(callbacks = {}) {
   if (typeof callbacks.render === 'function') uiCallbacks.render = callbacks.render;
   if (typeof callbacks.syncSettings === 'function') uiCallbacks.syncSettings = callbacks.syncSettings;
   if (typeof callbacks.onLanguageApplied === 'function') uiCallbacks.onLanguageApplied = callbacks.onLanguageApplied;
+  if (typeof callbacks.onSettingsChanged === 'function') uiCallbacks.onSettingsChanged = callbacks.onSettingsChanged;
 }
 
 // ========== التنبيهات (Toasts) ==========
@@ -215,7 +217,7 @@ function initBottomSheetSwipeDismiss() {
     return false;
   };
   document.querySelectorAll('.modal-overlay').forEach(overlay => {
-    if (overlay.id === 'modalConfirm' || overlay.id === 'modalLogout') return;
+    if (overlay.id === 'modalConfirm' || overlay.id === 'modalLogout' || overlay.id === 'modalCalendar') return;
     const box = overlay.querySelector('.modal-box');
     if (!box) return;
     let startY = 0, startX = 0, startTime = 0, currentY = 0, canDrag = false, isDragging = false, inTopZone = false;
@@ -510,6 +512,7 @@ export function saveSettings() {
     showToast(t('toastSettingsSaveError'), 'error');
     return;
   }
+  uiCallbacks.onSettingsChanged?.();
   uiCallbacks.render?.();
   uiCallbacks.syncSettings?.(state.appSettings);
   checkDueReminders();

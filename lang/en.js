@@ -9,6 +9,8 @@ export const enLocale = {
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'
   ],
+  weekdaysShort: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  weekdaysLong: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   strings: {
     pageTitle: 'Installment Tracker · Qatari Riyal',
     pageDescription: 'Manage clients, deals, installments, and charity (Sadaqa) in QAR',
@@ -371,6 +373,13 @@ export const enLocale = {
     dateMonth: 'Month',
     dateYear: 'Year',
     dealEndDateLbl: 'End Date',
+    calModalTitle: 'Select Date',
+    calPrevMonth: 'Previous month',
+    calNextMonth: 'Next month',
+    calMonthSelectAria: 'Select month',
+    calYearSelectAria: 'Select year',
+    calPickDate: 'Select date',
+    calJumpToday: 'Today',
     dealStatusLbl: 'Deal Status',
     statusOptActive: 'Active',
     statusOptPending: 'Pending Check',

@@ -9,6 +9,8 @@ export const arLocale = {
     'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
     'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
   ],
+  weekdaysShort: ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'],
+  weekdaysLong: ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
   strings: {
     pageTitle: 'متتبع الأقساط · الريال القطري',
     pageDescription: 'إدارة العملاء والصفقات والأقساط والصدقة بالريال القطري',
@@ -371,6 +373,13 @@ export const arLocale = {
     dateMonth: 'الشهر',
     dateYear: 'السنة',
     dealEndDateLbl: 'تاريخ الانتهاء',
+    calModalTitle: 'اختر التاريخ',
+    calPrevMonth: 'الشهر السابق',
+    calNextMonth: 'الشهر التالي',
+    calMonthSelectAria: 'اختيار الشهر',
+    calYearSelectAria: 'اختيار السنة',
+    calPickDate: 'اختر التاريخ',
+    calJumpToday: 'اليوم',
     dealStatusLbl: 'حالة الصفقة',
     statusOptActive: 'نشطة',
     statusOptPending: 'انتظار شيك',

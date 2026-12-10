@@ -4,11 +4,13 @@ import {
   state,
   fmtMoney,
   fmtNum,
+  fmtYear,
   fmtPct,
   fmtDealsCount,
   fmtDealsDeleteText,
   fmtClientsCount,
   fmtDate,
+  fmtWeekday,
   escapeHTML,
   jsArg,
   todayISO,
@@ -16,7 +18,8 @@ import {
   round2,
   genId,
   findDealById,
-  monthsBetween
+  monthsBetween,
+  addMonthsToISO
 } from './state.js';
 import {
   dTotal,
@@ -359,9 +362,16 @@ function syncDurationPresetUI() {
   });
 }
 
+export function onDealMonthsInput() {
+  state.ctx.endDateManuallyPicked = false;
+  autoSetEndDate();
+  previewDeal();
+}
+
 export function setDealDurationPreset(months) {
   const el = document.getElementById('d_months');
   if (!el) return;
+  state.ctx.endDateManuallyPicked = false;
   el.value = String(months);
   autoSetEndDate();
   syncDurationPresetUI();
@@ -369,9 +379,20 @@ export function setDealDurationPreset(months) {
 }
 
 export function setDealStartToday() {
-  setDateSelects('d_from', new Date());
-  autoSetEndDate();
+  const today = todayISO();
+  setDateSelects('d_from', today);
+  const currentTo = getDateFromSelects('d_to');
+  if (state.ctx.endDateManuallyPicked && currentTo && currentTo >= today) {
+    syncMonthsFromDates();
+  } else {
+    state.ctx.endDateManuallyPicked = false;
+    autoSetEndDate();
+  }
   previewDeal();
+}
+
+export function setPaymentDateToday() {
+  setDateSelects('p_date', todayISO());
 }
 
 export function fillRemainingPartnerCapital(button) {
@@ -476,80 +497,248 @@ export function togglePartnerFields() {
   previewDeal();
 }
 
+function toNormalizedISODate(value) {
+  if (!value) return '';
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return '';
+    return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+  }
+  const parsed = parseISODate(value);
+  if (!parsed) return '';
+  return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+}
+
+function refreshDateTrigger(prefix) {
+  const input = document.getElementById(prefix);
+  const trigger = document.getElementById(`${prefix}_trigger`);
+  const display = document.getElementById(`${prefix}_display`);
+  const sub = document.getElementById(`${prefix}_sub`);
+  const todayBtn = document.getElementById(`${prefix}_today_btn`);
+  const iso = toNormalizedISODate(input?.value || '');
+  const isToday = Boolean(iso && iso === todayISO());
+  if (iso) {
+    trigger?.classList.remove('is-empty');
+    if (display) display.textContent = fmtDate(iso);
+    if (sub) {
+      const wd = fmtWeekday(iso);
+      sub.textContent = isToday && wd ? `${wd} · ${t('btnToday')}` : wd;
+    }
+  } else {
+    trigger?.classList.add('is-empty');
+    if (display) display.textContent = t('calPickDate');
+    if (sub) sub.textContent = '';
+  }
+  todayBtn?.classList.toggle('is-active', isToday);
+}
+
+const calendarState = {
+  targetId: 'd_from',
+  viewYear: new Date().getFullYear(),
+  viewMonth: new Date().getMonth()
+};
+
+function renderAppCalendar() {
+  const modal = document.getElementById('modalCalendar');
+  if (!modal) return;
+  const targetId = calendarState.targetId;
+  const titleEl = document.getElementById('calendarModalTitle');
+  if (titleEl) {
+    const titleKey = targetId === 'd_from'
+      ? 'dealStartDateLbl'
+      : targetId === 'd_to'
+        ? 'dealEndDateLbl'
+        : targetId === 'p_date'
+          ? 'paymentDateLbl'
+          : 'calModalTitle';
+    titleEl.textContent = t(titleKey);
+  }
+
+  const locale = getLocale();
+  const months = locale.months || [];
+  const weekdaysShort = locale.weekdaysShort || ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const monthSel = document.getElementById('calMonthSelect');
+  if (monthSel) {
+    monthSel.innerHTML = months
+      .map((name, idx) => `<option value="${idx}">${escapeHTML(name)}</option>`)
+      .join('');
+    monthSel.value = String(calendarState.viewMonth);
+  }
+
+  const yearSel = document.getElementById('calYearSelect');
+  if (yearSel) {
+    const nowYear = new Date().getFullYear();
+    const minYear = Math.min(nowYear - 10, calendarState.viewYear);
+    const maxYear = Math.max(nowYear + 15, calendarState.viewYear);
+    const years = [];
+    for (let y = minYear; y <= maxYear; y++) {
+      years.push(`<option value="${y}">${escapeHTML(fmtYear(y))}</option>`);
+    }
+    yearSel.innerHTML = years.join('');
+    yearSel.value = String(calendarState.viewYear);
+  }
+
+  const weekdaysEl = document.getElementById('calWeekdays');
+  if (weekdaysEl) {
+    weekdaysEl.innerHTML = weekdaysShort
+      .map(label => `<div class="cal-weekday">${escapeHTML(label)}</div>`)
+      .join('');
+  }
+
+  const gridEl = document.getElementById('calDaysGrid');
+  const selectedIso = getDateFromSelects(targetId);
+  const today = todayISO();
+  const fromIso = toNormalizedISODate(getDateFromSelects('d_from'));
+  const toIso = toNormalizedISODate(getDateFromSelects('d_to'));
+  const minIso = targetId === 'd_to' ? fromIso : '';
+  const hasRange = (targetId === 'd_from' || targetId === 'd_to') && Boolean(fromIso && toIso && fromIso <= toIso);
+
+  if (gridEl) {
+    const firstOfMonth = new Date(calendarState.viewYear, calendarState.viewMonth, 1);
+    const startDate = new Date(calendarState.viewYear, calendarState.viewMonth, 1 - firstOfMonth.getDay());
+    const cells = [];
+    for (let i = 0; i < 42; i++) {
+      const cellDate = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
+      const cellIso = toNormalizedISODate(cellDate);
+      const isOutside = cellDate.getMonth() !== calendarState.viewMonth || cellDate.getFullYear() !== calendarState.viewYear;
+      const isToday = cellIso === today;
+      const isSelected = cellIso === selectedIso;
+      const isDisabled = Boolean(minIso && cellIso < minIso);
+      const isInRange = hasRange && cellIso > fromIso && cellIso < toIso;
+      const isRangeEdge = hasRange && (cellIso === fromIso || cellIso === toIso);
+      const classes = ['cal-day'];
+      if (isOutside) classes.push('is-outside');
+      if (isToday) classes.push('is-today');
+      if (isSelected) classes.push('is-selected');
+      if (isInRange) classes.push('is-in-range');
+      if (isRangeEdge) classes.push('is-range-edge');
+      cells.push(
+        `<button type="button" class="${classes.join(' ')}" ${isDisabled ? 'disabled' : ''} onclick="selectCalendarDate('${cellIso}')" aria-label="${escapeHTML(fmtDate(cellIso))}" aria-pressed="${isSelected ? 'true' : 'false'}">${escapeHTML(fmtNum(cellDate.getDate()))}</button>`
+      );
+    }
+    gridEl.innerHTML = cells.join('');
+  }
+
+  const previewEl = document.getElementById('calSelectedPreview');
+  if (previewEl) {
+    previewEl.textContent = selectedIso
+      ? `${fmtWeekday(selectedIso)} · ${fmtDate(selectedIso)}`
+      : t('calPickDate');
+  }
+
+  const todayBtn = document.getElementById('calTodayBtn');
+  if (todayBtn) {
+    todayBtn.disabled = Boolean(minIso && today < minIso);
+  }
+}
+
+export function openAppCalendar(targetId = 'd_from') {
+  calendarState.targetId = targetId;
+  const current = parseISODate(getDateFromSelects(targetId));
+  const minFallback = targetId === 'd_to' ? parseISODate(getDateFromSelects('d_from')) : null;
+  const anchor = current || minFallback || new Date();
+  calendarState.viewYear = anchor.getFullYear();
+  calendarState.viewMonth = anchor.getMonth();
+  renderAppCalendar();
+  openModal('modalCalendar');
+}
+
+export function closeAppCalendar() {
+  closeModal('modalCalendar');
+}
+
+export function shiftCalendarMonth(delta) {
+  const shifted = new Date(calendarState.viewYear, calendarState.viewMonth + Number(delta || 0), 1);
+  calendarState.viewYear = shifted.getFullYear();
+  calendarState.viewMonth = shifted.getMonth();
+  renderAppCalendar();
+}
+
+export function onCalendarMonthYearChange() {
+  const monthVal = Number(document.getElementById('calMonthSelect')?.value);
+  const yearVal = Number(document.getElementById('calYearSelect')?.value);
+  if (Number.isInteger(monthVal) && monthVal >= 0 && monthVal <= 11) {
+    calendarState.viewMonth = monthVal;
+  }
+  if (Number.isInteger(yearVal) && yearVal >= 1900 && yearVal <= 2200) {
+    calendarState.viewYear = yearVal;
+  }
+  renderAppCalendar();
+}
+
+function syncMonthsFromDates() {
+  const from = getDateFromSelects('d_from');
+  const to = getDateFromSelects('d_to');
+  const monthsEl = document.getElementById('d_months');
+  if (!monthsEl || !parseISODate(from) || !parseISODate(to)) return;
+  monthsEl.value = String(monthsBetween(from, to));
+  syncDurationPresetUI();
+}
+
+export function selectCalendarDate(iso) {
+  const normalized = toNormalizedISODate(iso);
+  if (!normalized) return;
+  if (calendarState.targetId === 'd_to') {
+    const fromIso = toNormalizedISODate(getDateFromSelects('d_from'));
+    if (fromIso && normalized < fromIso) return;
+  }
+  setDateSelects(calendarState.targetId, normalized);
+  if (calendarState.targetId === 'd_from') {
+    const currentTo = getDateFromSelects('d_to');
+    if (state.ctx.endDateManuallyPicked && currentTo && currentTo >= normalized) {
+      syncMonthsFromDates();
+    } else {
+      state.ctx.endDateManuallyPicked = false;
+      autoSetEndDate();
+    }
+    previewDeal();
+  } else if (calendarState.targetId === 'd_to') {
+    state.ctx.endDateManuallyPicked = true;
+    syncMonthsFromDates();
+    previewDeal();
+  }
+  closeAppCalendar();
+}
+
+export function selectCalendarToday() {
+  const today = todayISO();
+  if (calendarState.targetId === 'd_to') {
+    const fromIso = toNormalizedISODate(getDateFromSelects('d_from'));
+    if (fromIso && today < fromIso) return;
+  }
+  selectCalendarDate(today);
+}
+
 export function initDateSelects(preserveSelected = false) {
-  const now = new Date();
-  const months = getLocale().months || [];
-  ['d_from_d', 'd_to_d'].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const prev = preserveSelected ? el.value : '';
-    if (el.options.length === 0) el.add(new Option(t('dateDay'), ''));
-    else el.options[0].textContent = t('dateDay');
-    for (let i = 1; i <= 31; i++) {
-      if (el.options.length <= i) el.add(new Option(String(i), String(i)));
+  ['d_from', 'd_to', 'p_date'].forEach(prefix => {
+    if (!preserveSelected) {
+      const el = document.getElementById(prefix);
+      if (el && !el.value) el.value = '';
     }
-    if (preserveSelected && prev) el.value = prev;
+    refreshDateTrigger(prefix);
   });
-  ['d_from_m', 'd_to_m'].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const prev = preserveSelected ? el.value : '';
-    el.innerHTML = '';
-    el.add(new Option(t('dateMonth'), ''));
-    months.forEach((m, i) => el.add(new Option(m, String(i + 1))));
-    if (preserveSelected && prev) el.value = prev;
-  });
-  ['d_from_y', 'd_to_y'].forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const prev = preserveSelected ? el.value : '';
-    if (el.options.length === 0) el.add(new Option(t('dateYear'), ''));
-    else el.options[0].textContent = t('dateYear');
-    for (let y = now.getFullYear() - 2; y <= now.getFullYear() + 5; y++) {
-      if (![...el.options].some(o => Number(o.value) === y)) el.add(new Option(String(y), String(y)));
-    }
-    if (preserveSelected && prev) el.value = prev;
-  });
-  if (preserveSelected) {
-    const fromIso = getDateFromSelects('d_from');
-    const toIso = getDateFromSelects('d_to');
-    const fromPrev = document.getElementById('d_from_preview');
-    const toPrev = document.getElementById('d_to_preview');
-    if (fromPrev) fromPrev.textContent = fromIso ? fmtDate(fromIso) : '';
-    if (toPrev) toPrev.textContent = toIso ? fmtDate(toIso) : '';
+  if (document.getElementById('modalCalendar')?.classList.contains('open')) {
+    renderAppCalendar();
   }
 }
 
 export function setDateSelects(prefix, date) {
-  const yr = date.getFullYear();
-  const yrEl = document.getElementById(prefix + '_y');
-  if (yrEl && yrEl.options && ![...yrEl.options].some(o => Number(o.value) === yr)) {
-    yrEl.add(new Option(yr, yr));
-  }
-  document.getElementById(prefix + '_d').value = date.getDate();
-  document.getElementById(prefix + '_m').value = date.getMonth() + 1;
-  if (yrEl) yrEl.value = yr;
-  const preview = document.getElementById(prefix + '_preview');
-  if (preview) preview.textContent = fmtDate(`${yr}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`);
+  const input = document.getElementById(prefix);
+  if (!input) return;
+  input.value = toNormalizedISODate(date);
+  refreshDateTrigger(prefix);
 }
 
 export function getDateFromSelects(prefix) {
-  const d = document.getElementById(prefix + '_d').value;
-  const m = document.getElementById(prefix + '_m').value;
-  const y = document.getElementById(prefix + '_y').value;
-  if (!d || !m || !y) return '';
-  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  return toNormalizedISODate(document.getElementById(prefix)?.value || '');
 }
 
 export function autoSetEndDate() {
   const from = getDateFromSelects('d_from');
-  const months = parseInt(document.getElementById('d_months').value, 10);
-  const start = parseISODate(from);
-  if (start && Number.isInteger(months) && months > 0) {
-    const day = start.getDate();
-    const end = new Date(start.getFullYear(), start.getMonth() + months, 1);
-    end.setDate(Math.min(day, new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate()));
-    setDateSelects('d_to', end);
+  const rawMonths = document.getElementById('d_months')?.value?.trim() ?? '';
+  const months = rawMonths === '' ? 1 : parseInt(rawMonths, 10);
+  if (parseISODate(from) && Number.isInteger(months) && months > 0) {
+    const endIso = addMonthsToISO(from, months);
+    if (endIso) setDateSelects('d_to', endIso);
     previewDeal();
   }
 }
@@ -570,7 +759,7 @@ export function onDealPaymentPlanChange() {
 }
 
 export function openAddDeal(pid) {
-  state.ctx = { mode: 'add', pid, planManuallyChosen: false };
+  state.ctx = { mode: 'add', pid, planManuallyChosen: false, endDateManuallyPicked: false };
   document.getElementById('dealModalTitle').textContent = t('dealAddTitle');
   const icon = document.getElementById('dealModalIcon');
   if (icon) icon.className = 'fa-solid fa-file-signature';
@@ -596,11 +785,9 @@ export function openAddDeal(pid) {
   const collapse = document.getElementById('dealAttachmentsCollapse');
   if (collapse) collapse.open = false;
   state.ctx.currentImage = null;
-  const today = new Date();
+  const today = todayISO();
   setDateSelects('d_from', today);
-  const end = new Date(today);
-  end.setMonth(end.getMonth() + 1);
-  setDateSelects('d_to', end);
+  setDateSelects('d_to', addMonthsToISO(today, 1));
   previewDeal();
   openModal('modalDeal');
 }
@@ -609,7 +796,7 @@ export function openEditDeal(pid, did) {
   const p = state.persons.find(x => x.id === pid);
   const d = p?.deals?.find(x => x.id === did);
   if (!p || !d) return;
-  state.ctx = { mode: 'edit', pid, did, planManuallyChosen: Boolean(d.paymentPlan) };
+  state.ctx = { mode: 'edit', pid, did, planManuallyChosen: Boolean(d.paymentPlan), endDateManuallyPicked: false };
   document.getElementById('dealModalTitle').textContent = t('dealEditTitle');
   const icon = document.getElementById('dealModalIcon');
   if (icon) icon.className = 'fa-solid fa-pen-to-square';
@@ -640,10 +827,8 @@ export function openEditDeal(pid, did) {
   document.getElementById('partnerRows').innerHTML = '';
   savedPartners.forEach(partner => addPartnerRow(partner));
   if (d.hasPartner && savedPartners.length === 0) addPartnerRow();
-  const parsedFrom = d.dateFrom ? parseISODate(d.dateFrom) : null;
-  const parsedTo = d.dateTo ? parseISODate(d.dateTo) : null;
-  if (parsedFrom) setDateSelects('d_from', parsedFrom);
-  if (parsedTo) setDateSelects('d_to', parsedTo);
+  setDateSelects('d_from', d.dateFrom || '');
+  setDateSelects('d_to', d.dateTo || '');
   previewDeal();
   openModal('modalDeal');
 }
@@ -782,10 +967,8 @@ export function previewDeal() {
       partnerPreview.innerHTML = '';
     }
   }
-  const fromPrev = document.getElementById('d_from_preview');
-  const toPrev = document.getElementById('d_to_preview');
-  if (fromPrev) fromPrev.textContent = from ? fmtDate(from) : '';
-  if (toPrev) toPrev.textContent = to ? fmtDate(to) : '';
+  refreshDateTrigger('d_from');
+  refreshDateTrigger('d_to');
   syncPrivacyMasks(document.getElementById('modalDeal') || document);
 }
 
@@ -946,7 +1129,7 @@ export function openAddPayment(pid, did, prefillAmount = null, prefillNote = '')
     return;
   }
   state.ctx = { pid, did, maxPay: rem };
-  document.getElementById('p_date').value = todayISO();
+  setDateSelects('p_date', todayISO());
   const amt = prefillAmount !== null && Number.isFinite(Number(prefillAmount)) && Number(prefillAmount) > 0
     ? Math.min(rem, round2(Number(prefillAmount))).toFixed(2)
     : '';
@@ -972,7 +1155,7 @@ export function savePayment() {
   }
   if (!parseISODate(date)) {
     showToast(t('toastValidPayDate'), 'error');
-    document.getElementById('p_date').focus();
+    document.getElementById('p_date_trigger')?.focus();
     return;
   }
   if (state.ctx.maxPay !== undefined && amount > state.ctx.maxPay + 0.01) {

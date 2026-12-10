@@ -66,6 +66,8 @@ export const fmtMoney = n =>
 
 export const fmtNum = n => Number(n || 0).toLocaleString(numberLocale());
 
+export const fmtYear = n => Number(n || 0).toLocaleString(numberLocale(), { useGrouping: false });
+
 export const fmtPct = n =>
   Number(n || 0).toLocaleString(numberLocale(), {
     minimumFractionDigits: 0,
@@ -104,18 +106,22 @@ export const fmtClientsCount = n => {
 
 export const fmtDate = s => {
   if (!s) return '—';
-  const parts = String(s).split('-').map(Number);
-  const d = parts.length === 3 ? new Date(parts[0], parts[1] - 1, parts[2]) : new Date(s);
+  const d = parseISODate(s) || new Date(s);
   if (Number.isNaN(d.getTime())) return '—';
   const locale = getLocale();
-  const dateLoc = locale.code === 'ar' && state.appSettings.arabicNumerals
-    ? (locale.numberLocaleNative || 'ar-QA')
-    : (locale.dateLocale || 'ar');
-  return new Intl.DateTimeFormat(dateLoc, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  }).format(d);
+  const monthName = locale.months?.[d.getMonth()] || '';
+  const dayStr = fmtNum(d.getDate());
+  const yearStr = fmtYear(d.getFullYear());
+  if (locale.code === 'en') return `${monthName} ${dayStr}, ${yearStr}`;
+  return `${dayStr} ${monthName} ${yearStr}`;
+};
+
+export const fmtWeekday = s => {
+  if (!s) return '';
+  const d = parseISODate(s) || new Date(s);
+  if (Number.isNaN(d.getTime())) return '';
+  const locale = getLocale();
+  return locale.weekdaysLong?.[d.getDay()] || '';
 };
 
 export const escapeHTML = value =>
@@ -171,7 +177,13 @@ export function monthsBetween(from, to) {
   const a = parseISODate(from) || new Date(from);
   const b = parseISODate(to) || new Date(to);
   if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return 1;
-  return Math.max(1, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth());
+  if (b <= a) return 1;
+  let months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
+  const lastDayOfEndMonth = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate();
+  if (a.getDate() === 1 && b.getDate() === lastDayOfEndMonth) {
+    months += 1;
+  }
+  return Math.max(1, months);
 }
 
 export function addMonthsToISO(isoStr, monthOffset) {

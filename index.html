@@ -473,7 +473,7 @@
 
         <div class="field-row">
           <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-layer-group"></i><span data-i18n="dealCountLbl">عدد الأجهزة</span></span></div><input class="inp" type="number" id="d_count" min="1" step="1" oninput="previewDeal()" placeholder="1"/></div>
-          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-clock"></i><span data-i18n="dealMonthsLbl">المدة (شهر)</span></span></div><input class="inp" type="number" id="d_months" min="1" step="1" oninput="previewDeal(); autoSetEndDate()" placeholder="1"/></div>
+          <div class="field"><div class="field-lbl-row"><span class="field-lbl"><i class="fa-solid fa-clock"></i><span data-i18n="dealMonthsLbl">المدة (شهر)</span></span></div><input class="inp" type="number" id="d_months" min="1" step="1" oninput="onDealMonthsInput()" placeholder="1"/></div>
         </div>
 
         <div class="duration-presets" aria-label="اختيار سريع للمدة" data-i18n-aria-label="durationPresetsAria">
@@ -501,25 +501,29 @@
         <div class="field-row">
           <div class="field">
             <div class="field-lbl-row">
-              <label class="field-lbl"><i class="fa-solid fa-calendar-days"></i><span data-i18n="dealStartDateLbl">تاريخ الشراء</span></label>
-              <button type="button" class="date-today-btn" onclick="setDealStartToday()" data-i18n="btnToday">اليوم</button>
+              <label class="field-lbl" for="d_from_trigger"><i class="fa-solid fa-calendar-days"></i><span data-i18n="dealStartDateLbl">تاريخ الشراء</span></label>
+              <button type="button" class="date-today-btn" id="d_from_today_btn" onclick="setDealStartToday()" data-i18n="btnToday">اليوم</button>
             </div>
-            <div class="date-picker">
-              <select class="fsel" id="d_from_d" onchange="previewDeal(); autoSetEndDate()"><option value="" data-i18n="dateDay">يوم</option></select>
-              <select class="fsel" id="d_from_m" onchange="previewDeal(); autoSetEndDate()"><option value="" data-i18n="dateMonth">الشهر</option></select>
-              <select class="fsel" id="d_from_y" onchange="previewDeal(); autoSetEndDate()"><option value="" data-i18n="dateYear">السنة</option></select>
-            </div>
-            <div class="date-display" id="d_from_preview"></div>
+            <input type="hidden" id="d_from"/>
+            <button type="button" class="date-trigger-btn" id="d_from_trigger" onclick="openAppCalendar('d_from')" aria-haspopup="dialog">
+              <span class="date-trigger-main">
+                <span class="date-trigger-value" id="d_from_display" data-i18n="calPickDate">اختر التاريخ</span>
+                <span class="date-trigger-sub" id="d_from_sub"></span>
+              </span>
+              <span class="date-trigger-icon"><i class="fa-regular fa-calendar"></i></span>
+            </button>
           </div>
 
           <div class="field">
-            <div class="field-lbl-row"><label class="field-lbl"><i class="fa-solid fa-hourglass-end"></i><span data-i18n="dealEndDateLbl">تاريخ الانتهاء</span></label></div>
-            <div class="date-picker">
-              <select class="fsel" id="d_to_d" onchange="previewDeal()"><option value="" data-i18n="dateDay">يوم</option></select>
-              <select class="fsel" id="d_to_m" onchange="previewDeal()"><option value="" data-i18n="dateMonth">الشهر</option></select>
-              <select class="fsel" id="d_to_y" onchange="previewDeal()"><option value="" data-i18n="dateYear">السنة</option></select>
-            </div>
-            <div class="date-display" id="d_to_preview"></div>
+            <div class="field-lbl-row"><label class="field-lbl" for="d_to_trigger"><i class="fa-solid fa-hourglass-end"></i><span data-i18n="dealEndDateLbl">تاريخ الانتهاء</span></label></div>
+            <input type="hidden" id="d_to"/>
+            <button type="button" class="date-trigger-btn" id="d_to_trigger" onclick="openAppCalendar('d_to')" aria-haspopup="dialog">
+              <span class="date-trigger-main">
+                <span class="date-trigger-value" id="d_to_display" data-i18n="calPickDate">اختر التاريخ</span>
+                <span class="date-trigger-sub" id="d_to_sub"></span>
+              </span>
+              <span class="date-trigger-icon"><i class="fa-regular fa-calendar"></i></span>
+            </button>
           </div>
         </div>
 
@@ -630,7 +634,20 @@
 <div class="modal-overlay" id="modalPayment" role="dialog" aria-modal="true" aria-label="تسجيل دفعة" data-i18n-aria-label="paymentModalAria">
   <div class="modal-box" style="max-width:400px">
     <div class="modal-head"><span class="modal-title"><i class="fa-solid fa-money-bill-wave" style="margin-inline-end:6px"></i><span data-i18n="paymentModalTitle">تسجيل دفعة جديدة</span></span><button class="modal-close" onclick="closeModal('modalPayment')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button></div>
-    <div class="field"><div class="field-lbl-row"><span class="field-lbl" data-i18n="paymentDateLbl">تاريخ الدفع</span></div><input class="inp" type="date" id="p_date"/></div>
+    <div class="field">
+      <div class="field-lbl-row">
+        <label class="field-lbl" for="p_date_trigger"><i class="fa-solid fa-calendar-days"></i><span data-i18n="paymentDateLbl">تاريخ الدفع</span></label>
+        <button type="button" class="date-today-btn" id="p_date_today_btn" onclick="setPaymentDateToday()" data-i18n="btnToday">اليوم</button>
+      </div>
+      <input type="hidden" id="p_date"/>
+      <button type="button" class="date-trigger-btn" id="p_date_trigger" onclick="openAppCalendar('p_date')" aria-haspopup="dialog">
+        <span class="date-trigger-main">
+          <span class="date-trigger-value" id="p_date_display" data-i18n="calPickDate">اختر التاريخ</span>
+          <span class="date-trigger-sub" id="p_date_sub"></span>
+        </span>
+        <span class="date-trigger-icon"><i class="fa-regular fa-calendar"></i></span>
+      </button>
+    </div>
     <div class="field"><div class="field-lbl-row"><span class="field-lbl" data-i18n="paymentAmountLbl">المبلغ — ر.ق</span><span class="field-hint" id="p_hint" style="color:var(--amber);font-weight:700"></span></div><input class="inp" type="number" id="p_amount" min="0.01" step="0.01" placeholder="0.00" onkeydown="if(event.key==='Enter')savePayment()"/></div>
     <div class="field"><div class="field-lbl-row"><span class="field-lbl" data-i18n="paymentNoteLbl">ملاحظة</span></div><input class="inp" id="p_note" placeholder="اختياري..." data-i18n-placeholder="paymentNotePh" onkeydown="if(event.key==='Enter')savePayment()"/></div>
     <div class="modal-acts">
@@ -713,6 +730,32 @@
       <button class="modal-close" onclick="closeModal('modalStatement')" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div id="statementContent"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalCalendar" role="dialog" aria-modal="true" aria-labelledby="calendarModalTitle">
+  <div class="modal-box cal-modal-box">
+    <div class="modal-head">
+      <span class="modal-title"><span class="modal-title-icon"><i class="fa-solid fa-calendar-days"></i></span><span id="calendarModalTitle" data-i18n="calModalTitle">اختر التاريخ</span></span>
+      <button type="button" class="modal-close" onclick="closeAppCalendar()" aria-label="إغلاق" data-i18n-aria-label="btnClose"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="cal-toolbar">
+      <button type="button" class="cal-nav-btn cal-nav-prev" onclick="shiftCalendarMonth(-1)" aria-label="الشهر السابق" data-i18n-aria-label="calPrevMonth"><i class="fa-solid fa-chevron-left"></i></button>
+      <div class="cal-selectors">
+        <select class="cal-select" id="calMonthSelect" onchange="onCalendarMonthYearChange()" aria-label="اختيار الشهر" data-i18n-aria-label="calMonthSelectAria"></select>
+        <select class="cal-select cal-year-select" id="calYearSelect" onchange="onCalendarMonthYearChange()" aria-label="اختيار السنة" data-i18n-aria-label="calYearSelectAria"></select>
+      </div>
+      <button type="button" class="cal-nav-btn cal-nav-next" onclick="shiftCalendarMonth(1)" aria-label="الشهر التالي" data-i18n-aria-label="calNextMonth"><i class="fa-solid fa-chevron-right"></i></button>
+    </div>
+    <div class="cal-weekdays" id="calWeekdays"></div>
+    <div class="cal-grid" id="calDaysGrid"></div>
+    <div class="cal-footer">
+      <div class="cal-selected-preview" id="calSelectedPreview"></div>
+      <div class="cal-footer-acts">
+        <button type="button" class="btn btn-ghost btn-sm" id="calTodayBtn" onclick="selectCalendarToday()" data-i18n="calJumpToday">اليوم</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="closeAppCalendar()" data-i18n="btnClose">إغلاق</button>
+      </div>
+    </div>
   </div>
 </div>
 

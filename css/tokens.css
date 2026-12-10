@@ -3,6 +3,7 @@
 
 /* ========== ui.shadcn.com Design Tokens (New York / Zinc) ========== */
 :root{
+  color-scheme:light;
   --bg:#ffffff;
   --surface:#ffffff;
   --card:#ffffff;
@@ -41,6 +42,7 @@
 }
 
 body.dark-mode{
+  color-scheme:dark;
   --bg:#09090b;
   --surface:#09090b;
   --card:#111113;
@@ -188,6 +190,7 @@ body.privacy-mode .money-mask{
 .tab:focus-visible,.sort-btn:focus-visible,.sidebar-item:focus-visible,.sidebar-section-title:focus-visible,
 .sidebar-close:focus-visible,.sidebar-quick-btn:focus-visible,.sidebar-logout-btn:focus-visible,
 .modal-close:focus-visible,.search-clear:focus-visible,.person-head-clean:focus-visible,.deal-row:focus-visible,
+.date-trigger-btn:focus-visible,.date-today-btn:focus-visible,.cal-nav-btn:focus-visible,.cal-select:focus-visible,.cal-day:focus-visible,
 input:focus-visible,select:focus-visible,textarea:focus-visible{
   outline:2px solid var(--primary);
   outline-offset:2px;
