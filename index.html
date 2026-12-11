@@ -823,6 +823,25 @@
   </div>
 </div>
 
+<script>
+(function(){
+  if (!('serviceWorker' in navigator)) return;
+  var hadController = Boolean(navigator.serviceWorker.controller);
+  var reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController || reloading) return;
+    try {
+      if (sessionStorage.getItem('swReloadedV39')) return;
+      sessionStorage.setItem('swReloadedV39', '1');
+    } catch (e) {}
+    reloading = true;
+    window.location.reload();
+  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+    if (reg && typeof reg.update === 'function') reg.update().catch(function () {});
+  }).catch(function () {});
+})();
+</script>
 <script type="module" src="./js/app.js"></script>
 
 </body>

@@ -1190,30 +1190,6 @@ export function onPaymentAmountInput(inputEl) {
   }
 }
 
-let lastPayCapToastAt = 0;
-export function onPaymentAmountInput(inputEl) {
-  if (!inputEl) return;
-  const maxPay = Number(state.ctx.maxPay);
-  let val = Number(inputEl.value);
-  if (Number.isFinite(maxPay) && Number.isFinite(val) && val > maxPay + 0.005) {
-    val = round2(maxPay);
-    inputEl.value = val.toFixed(2);
-    const now = Date.now();
-    if (now - lastPayCapToastAt > 1800) {
-      lastPayCapToastAt = now;
-      showToast(t('toastAmountExceedsRem', { rem: fmtMoney(maxPay) }), 'error', 2400);
-    }
-  }
-  const hintEl = document.getElementById('p_hint');
-  if (hintEl && Number.isFinite(maxPay)) {
-    const entered = Number.isFinite(val) && val > 0 ? Math.min(maxPay, val) : 0;
-    const after = Math.max(0, round2(maxPay - entered));
-    hintEl.textContent = entered > 0
-      ? t('payRemAfterHint', { rem: fmtMoney(maxPay), after: fmtMoney(after) })
-      : `${t('remainingColon')} ${fmtMoney(maxPay)}`;
-  }
-}
-
 export function savePayment() {
   const amount = Number(document.getElementById('p_amount').value);
   const date = document.getElementById('p_date').value;
@@ -2106,7 +2082,7 @@ export function renderDealCard(deal, ci, personName, pid, pci) {
   const dateFromBadge = deal.dateFrom ? `<span class="date-badge"><i class="fa-regular fa-calendar"></i> ${fmtDate(deal.dateFrom)}</span>` : '';
   const dateToBadge = deal.dateTo ? `<span class="date-badge">${fmtDate(deal.dateTo)}</span>` : '';
   const dateSep = getLocale().dir === 'ltr' ? '→' : '←';
-  const whatsappBtn = deal.phone ? `<button type="button" class="btn btn-whatsapp btn-sm" onclick="shareWhatsApp(${jsArg(deal.phone)},${jsArg(personName)},${jsArg(deal.deviceName)},${jsArg(fmtMoney(rem))})" title="${escapeHTML(t('whatsappTitle'))}" aria-label="${escapeHTML(t('whatsappAria'))}" style="width:38px;height:38px;padding:0;justify-content:center;flex:0;min-width:38px"><i class="fa-brands fa-whatsapp" style="font-size:15px"></i></button>` : '';
+  const whatsappBtn = `<button type="button" class="btn btn-whatsapp btn-sm" onclick="shareDealWhatsApp(${jsArg(pid)},${jsArg(uid)})" title="${escapeHTML(t('whatsappTitle'))}" aria-label="${escapeHTML(t('whatsappAria'))}" style="flex:0 0 auto;min-height:34px;padding:0 12px;white-space:nowrap"><i class="fa-brands fa-whatsapp" style="font-size:15px"></i> <span>${escapeHTML(t('whatsappTitle'))}</span></button>`;
   const payBtn = done
     ? `<button type="button" class="btn btn-sm" style="flex:1;justify-content:center;background:var(--green-l);border:1px solid var(--green-b)!important;color:var(--green);cursor:default" disabled><i class="fa-solid fa-circle-check"></i> ${escapeHTML(t('btnPaidComplete'))}</button>`
     : `<button type="button" class="btn btn-pay btn-sm" onclick="openAddPayment(${jsArg(pid)},${jsArg(uid)})"><i class="fa-solid fa-plus"></i> ${escapeHTML(t('btnNewPayment'))}</button>`;

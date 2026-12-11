@@ -299,27 +299,3 @@ export function trimAllocationsToLimit(allocations, maxAmount) {
   }
   return { allocations: next, trimmed: true };
 }
-
-
-export function trimAllocationsToLimit(allocations, maxAmount) {
-  if (!Array.isArray(allocations) || !allocations.length) return { allocations: [], trimmed: false };
-  const cap = Math.max(0, round2(maxAmount));
-  const total = round2(allocations.reduce((s, a) => s + (Number(a?.amount) || 0), 0));
-  if (total <= cap + 0.01) {
-    return { allocations: allocations.map(a => ({ ...a })), trimmed: false };
-  }
-  let excess = round2(total - cap);
-  const next = allocations.map(a => ({ ...a }));
-  for (let i = next.length - 1; i >= 0 && excess > 0.005; i--) {
-    const amt = round2(Number(next[i]?.amount) || 0);
-    if (amt <= excess + 0.005) {
-      excess = round2(Math.max(0, excess - amt));
-      next.splice(i, 1);
-    } else {
-      next[i].amount = round2(amt - excess);
-      excess = 0;
-    }
-  }
-  return { allocations: next, trimmed: true };
-}
-

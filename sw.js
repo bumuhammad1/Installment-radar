@@ -1,4 +1,4 @@
-const CACHE_NAME = 'installment-tracker-v37';
+const CACHE_NAME = 'installment-tracker-v39';
 const ASSETS = [
   './',
   './index.html',
@@ -53,8 +53,26 @@ self.addEventListener('fetch', event => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    const cached = await cache.match(event.request, { ignoreSearch: isSameOrigin });
 
+    if (isSameOrigin) {
+      try {
+        const networkResponse = await fetch(event.request);
+        if (networkResponse && networkResponse.ok) {
+          cache.put(event.request, networkResponse.clone()).catch(() => {});
+        }
+        return networkResponse;
+      } catch {
+        const cached = await cache.match(event.request, { ignoreSearch: true });
+        if (cached) return cached;
+        if (event.request.mode === 'navigate') {
+          const shell = await cache.match('./index.html') || await cache.match('./');
+          if (shell) return shell;
+        }
+        return Response.error();
+      }
+    }
+
+    const cached = await cache.match(event.request);
     const networkPromise = fetch(event.request).then(response => {
       if (response && (response.ok || response.type === 'opaque')) {
         cache.put(event.request, response.clone()).catch(() => {});
@@ -69,11 +87,6 @@ self.addEventListener('fetch', event => {
 
     const networkResponse = await networkPromise;
     if (networkResponse) return networkResponse;
-
-    if (event.request.mode === 'navigate') {
-      const shell = await cache.match('./index.html') || await cache.match('./');
-      if (shell) return shell;
-    }
     return Response.error();
   })());
 });

@@ -25,7 +25,8 @@ import {
   togglePrivacyMode,
   scrollToTopHome,
   toggleBrowserNotifications,
-  shareWhatsApp
+  shareWhatsApp,
+  shareDealWhatsApp
 } from './ui-helpers.js';
 import {
   initStorage,
@@ -149,12 +150,6 @@ import {
   shareDealStatement
 } from './render-hubs.js';
 
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(error => {
-    console.error('Service worker registration failed:', error);
-  });
-}
-
 export function setAppLanguage(lang) {
   const next = setLang(lang);
   state.appSettings = { ...state.appSettings, lang: next };
@@ -200,6 +195,7 @@ Object.assign(window, {
   scrollToTopHome,
   toggleBrowserNotifications,
   shareWhatsApp,
+  shareDealWhatsApp,
   setAuthMode,
   submitAuth,
   login,

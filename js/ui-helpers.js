@@ -4,6 +4,9 @@ import {
   saveLocalSettings,
   fmtMoney,
   fmtNum,
+  fmtPct,
+  fmtDate,
+  monthsBetween,
   escapeHTML,
   todayISO,
   parseISODate,
@@ -16,7 +19,9 @@ import {
   isDone,
   daysLate,
   isDueWithinDays,
-  getNextUnpaidDueISO
+  getDealPaymentPlan,
+  getNextUnpaidDueISO,
+  buildDealSchedule
 } from './finance.js';
 
 const uiCallbacks = {
@@ -797,15 +802,176 @@ export function checkDueReminders() {
   }
 }
 
-export function shareWhatsApp(phone, name, device, remaining) {
-  const digits = String(phone || '').replace(/\D/g, '');
-  if (digits.length < 7 || digits.length > 15) {
-    showToast(t('whatsappInvalidPhone'), 'error');
-    return;
+export function normalizeWhatsAppDigits(phone) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.replace(/^00+/, '');
+  return digits.length >= 7 && digits.length <= 15 ? digits : '';
+}
+
+export function openWhatsAppUrl(url, fallbackText = '') {
+  try {
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    return true;
+  } catch (error) {
+    console.error('Failed to open WhatsApp link:', error);
+    if (fallbackText) copyTextWithFallback(fallbackText);
+    return false;
   }
+}
+
+export function buildSmartDealWhatsAppMessage(person, deal) {
+  const clientName = String(person?.name || '').trim() || t('clientWord');
+  const baseDevice = String(deal?.deviceName || '').trim() || t('unnamedDeal');
+  const count = Math.max(1, Math.floor(Number(deal?.deviceCount) || 1));
+  const deviceLabel = count > 1 ? `${baseDevice} (×${fmtNum(count)})` : baseDevice;
+
+  const total = dTotal(deal);
+  const paid = dPaid(deal);
+  const rem = Math.max(0, round2(total - paid));
+  const pct = total > 0 ? Math.min(100, (paid / total) * 100) : 0;
+  const done = isDone(deal);
+  const late = daysLate(deal);
+  const plan = getDealPaymentPlan(deal);
+  const months = Math.max(1, Number(deal?.months) || monthsBetween(deal?.dateFrom, deal?.dateTo));
+  const schedule = buildDealSchedule(deal);
+  const nextRow = schedule.find(row => row.remainingForMonth > 0.01);
+  const overdueRows = schedule.filter(row => row.state === 'late' && row.remainingForMonth > 0.01);
+  const paidInstallments = schedule.filter(row => row.state === 'paid').length;
+  const nextDueIso = getNextUnpaidDueISO(deal);
+  const dueDateObj = parseISODate(nextDueIso);
+  const daysUntilDue = dueDateObj ? utcDayNum(dueDateObj) - utcDayNum(new Date()) : null;
+  const reminderThreshold = Math.max(Number(state.appSettings?.reminderDays) || 3, 7);
+
+  const payments = Array.isArray(deal?.payments) ? deal.payments : [];
+  let lastPayment = null;
+  if (payments.length) {
+    lastPayment = payments
+      .map((p, idx) => ({ p, idx }))
+      .sort((a, b) => String(b.p?.date || '').localeCompare(String(a.p?.date || '')) || (b.idx - a.idx))[0]?.p;
+  }
+
+  let statusTitleKey = 'waStatusActiveTitle';
+  let statusBodyKey = 'waStatusActiveBody';
+  let statusParams = { device: deviceLabel };
+  let closingKey = 'waClosingActive';
+
+  if (done) {
+    statusTitleKey = 'waStatusDoneTitle';
+    statusBodyKey = 'waStatusDoneBody';
+    closingKey = 'waClosingDone';
+  } else if (late > 0) {
+    statusTitleKey = 'waStatusLateTitle';
+    statusBodyKey = 'waStatusLateBody';
+    statusParams = { device: deviceLabel, days: fmtNum(late) };
+    closingKey = 'waClosingLate';
+  } else if (daysUntilDue === 0) {
+    statusTitleKey = 'waStatusDueTodayTitle';
+    statusBodyKey = 'waStatusDueTodayBody';
+    closingKey = 'waClosingDue';
+  } else if (daysUntilDue !== null && daysUntilDue > 0 && daysUntilDue <= reminderThreshold) {
+    statusTitleKey = 'waStatusDueSoonTitle';
+    statusBodyKey = 'waStatusDueSoonBody';
+    statusParams = { device: deviceLabel, days: fmtNum(daysUntilDue) };
+    closingKey = 'waClosingDue';
+  }
+
+  const detailLines = [t('waLineDeal', { device: deviceLabel })];
+
+  if (!done) {
+    if (plan === 'lump_sum') {
+      detailLines.push(t('waLinePlanLump'));
+      if (nextDueIso) detailLines.push(t('waLineDueDate', { date: fmtDate(nextDueIso) }));
+      if (late > 0) {
+        detailLines.push(t('waLineOverdueNow', { amt: fmtMoney(rem) }));
+      }
+    } else {
+      if (late > 0) {
+        const overdueDueNow = round2(overdueRows.reduce((s, r) => s + r.remainingForMonth, 0)) || (nextRow?.remainingForMonth || rem);
+        if (nextRow) {
+          detailLines.push(t('waLineInstallmentNow', { n: fmtNum(nextRow.index), total: fmtNum(months) }));
+        }
+        detailLines.push(t('waLineOverdueNow', { amt: fmtMoney(overdueDueNow) }));
+        if (nextDueIso) detailLines.push(t('waLineDueDate', { date: fmtDate(nextDueIso) }));
+      } else {
+        if (nextRow) {
+          detailLines.push(t('waLineInstallmentNext', {
+            n: fmtNum(nextRow.index),
+            total: fmtNum(months),
+            amt: fmtMoney(nextRow.remainingForMonth)
+          }));
+        }
+        if (nextDueIso) detailLines.push(t('waLineDueDate', { date: fmtDate(nextDueIso) }));
+      }
+      detailLines.push(t('waLinePaidInstallments', { paid: fmtNum(paidInstallments), total: fmtNum(months) }));
+    }
+  }
+
+  detailLines.push(t('waLineTotal', { amt: fmtMoney(total) }));
+  detailLines.push(t('waLinePaid', { amt: fmtMoney(paid), pct: fmtPct(pct) }));
+  detailLines.push(t('waLineRemaining', { amt: fmtMoney(rem) }));
+
+  if (lastPayment && Number(lastPayment.amount) > 0) {
+    detailLines.push(t('waLineLastPayment', {
+      amt: fmtMoney(lastPayment.amount),
+      date: fmtDate(lastPayment.date)
+    }));
+  }
+  if (deal?.dateFrom && deal?.dateTo) {
+    detailLines.push(t('waLinePeriod', {
+      from: fmtDate(deal.dateFrom),
+      to: fmtDate(deal.dateTo)
+    }));
+  }
+
+  return [
+    t('waGreeting', { name: clientName }),
+    '',
+    t(statusTitleKey),
+    t(statusBodyKey, statusParams),
+    t('waDetailsSep'),
+    ...detailLines,
+    '',
+    t(closingKey)
+  ].join('\n');
+}
+
+export function shareDealWhatsApp(pid, did) {
+  const person = state.persons.find(p => p.id === pid);
+  const deal = person?.deals?.find(d => d.id === did);
+  if (!person || !deal) return;
+
+  const msg = buildSmartDealWhatsAppMessage(person, deal);
+  const rawPhone = String(deal.phone || '').trim();
+  const digits = normalizeWhatsAppDigits(rawPhone);
+
+  if (rawPhone && !digits) {
+    showToast(t('whatsappInvalidPhoneFallback'), 'info', 3000);
+  }
+
+  const url = digits
+    ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  openWhatsAppUrl(url, msg);
+}
+
+export function shareWhatsApp(phone, name, device, remaining) {
   const msg = t('whatsappTemplate', { name, device, remaining });
-  const url = `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
-  window.open(url, '_blank', 'noopener,noreferrer');
+  const rawPhone = String(phone || '').trim();
+  const digits = normalizeWhatsAppDigits(rawPhone);
+  if (rawPhone && !digits) {
+    showToast(t('whatsappInvalidPhoneFallback'), 'info', 3000);
+  }
+  const url = digits
+    ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`
+    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  openWhatsAppUrl(url, msg);
 }
 
 export function copyTextWithFallback(text, successMsg = null) {

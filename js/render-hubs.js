@@ -45,7 +45,8 @@ import {
   openModal,
   closeModal,
   syncPrivacyMasks,
-  shareWhatsApp,
+  normalizeWhatsAppDigits,
+  openWhatsAppUrl,
   copyTextWithFallback
 } from './ui-helpers.js';
 import { recordActivity, downloadCsv } from './storage.js';
@@ -779,7 +780,7 @@ export function sharePartnerWhatsApp(index) {
   if (navigator.share) {
     navigator.share({ title: t('partnerStatementTitle', { name: entry.name }), text }).catch(() => {});
   } else {
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    openWhatsAppUrl(`https://wa.me/?text=${encodeURIComponent(text)}`, text);
   }
 }
 
@@ -816,7 +817,7 @@ export function openAlertsHub() {
         <div style="font-size:11px;color:var(--muted)">${escapeHTML(t('remainingColon'))} <span class="money-mask">${fmtMoney(item.rem)}</span></div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0">
-        ${item.deal.phone ? `<button type="button" class="btn btn-whatsapp btn-sm" onclick="shareWhatsApp(${jsArg(item.deal.phone)},${jsArg(item.person.name)},${jsArg(item.deal.deviceName)},${jsArg(fmtMoney(item.rem))})" title="${escapeHTML(t('whatsappTitle'))}" style="flex:0;padding:6px 10px"><i class="fa-brands fa-whatsapp"></i></button>` : ''}
+        <button type="button" class="btn btn-whatsapp btn-sm" onclick="shareDealWhatsApp(${jsArg(item.person.id)},${jsArg(item.deal.id)})" title="${escapeHTML(t('whatsappTitle'))}" aria-label="${escapeHTML(t('whatsappAria'))}" style="flex:0;padding:6px 10px"><i class="fa-brands fa-whatsapp"></i></button>
         <button type="button" class="btn btn-ghost btn-sm" onclick="focusDeal(${jsArg(item.person.id)},${jsArg(item.deal.id)})">${escapeHTML(t('btnView'))}</button>
       </div>
     </div>`).join('')}</div>`;
@@ -886,12 +887,12 @@ export function copyDealStatement() {
 
 export function shareDealStatement() {
   if (!currentStatementText) return;
-  const digits = String(currentStatementPhone || '').replace(/\D/g, '');
+  const digits = normalizeWhatsAppDigits(currentStatementPhone);
   if (navigator.share) {
     navigator.share({ title: t('statementShareTitle'), text: currentStatementText }).catch(() => {});
-  } else if (digits.length >= 7 && digits.length <= 15) {
-    window.open(`https://wa.me/${digits}?text=${encodeURIComponent(currentStatementText)}`, '_blank', 'noopener,noreferrer');
+  } else if (digits) {
+    openWhatsAppUrl(`https://wa.me/${digits}?text=${encodeURIComponent(currentStatementText)}`, currentStatementText);
   } else {
-    window.open(`https://wa.me/?text=${encodeURIComponent(currentStatementText)}`, '_blank', 'noopener,noreferrer');
+    openWhatsAppUrl(`https://wa.me/?text=${encodeURIComponent(currentStatementText)}`, currentStatementText);
   }
 }
