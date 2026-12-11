@@ -24,7 +24,8 @@ const ALLOWED_EXACT_FILES = new Set([
   'manifest.json',
   'sw.js',
   'icon-192.png',
-  'icon-512.png'
+  'icon-512.png',
+  'icon-maskable-512.png'
 ]);
 
 const ALLOWED_DIR_PREFIXES = ['css/', 'lang/', 'js/'];
@@ -39,6 +40,7 @@ const SECURITY_HEADERS = {
 
 function isAllowedPublicPath(relPath) {
   if (!relPath || relPath.includes('\\') || relPath.includes('\0')) return false;
+  if (relPath === '.well-known/assetlinks.json') return true;
   const segments = relPath.split('/');
   if (segments.some(seg => !seg || seg === '.' || seg === '..' || seg.startsWith('.'))) {
     return false;

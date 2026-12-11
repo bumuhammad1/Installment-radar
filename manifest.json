@@ -1,13 +1,17 @@
 {
+  "id": "./",
   "name": "متتبع الأقساط · الريال القطري",
   "short_name": "متتبع الأقساط",
+  "description": "إدارة العملاء والصفقات والأقساط والشركاء والصدقة بالريال القطري",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#ffffff",
   "theme_color": "#09090b",
+  "categories": ["finance", "business", "productivity"],
   "icons": [
     {
       "src": "./icon-192.png",
@@ -19,7 +23,13 @@
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

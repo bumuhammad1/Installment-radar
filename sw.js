@@ -1,10 +1,11 @@
-const CACHE_NAME = 'installment-tracker-v42';
+const CACHE_NAME = 'installment-tracker-v43';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
+  './icon-maskable-512.png',
   './css/tokens.css',
   './css/layout.css',
   './css/cards.css',

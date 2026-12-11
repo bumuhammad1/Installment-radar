@@ -886,6 +886,99 @@ export async function logout() {
   openModal('modalLogout');
 }
 
+export async function deleteAccount() {
+  const currentUser = state.currentUser;
+  if (!currentUser) return;
+  const uid = currentUser.uid;
+  const sub = state.isLocalMode ? t('confirmDeleteLocalAccountSub') : t('confirmDeleteAccountSub');
+  showConfirm(
+    t('confirmDeleteAccountTitle'),
+    sub,
+    async () => {
+      clearTimeout(idleTimerId);
+      idleTimerId = null;
+      idleDeadline = 0;
+
+      if (state.isLocalMode) {
+        try {
+          localStorage.removeItem(localDataKey(uid));
+          localStorage.removeItem(autoBackupKey(uid));
+          localStorage.removeItem(`remindersShownOn:${uid}`);
+          localStorage.removeItem(LOCAL_MODE_FLAG);
+          localStorage.removeItem(LOCAL_SESSION_KEY);
+        } catch {}
+        closeModal('modalSettings');
+        resetAuthScreenAfterIdleLock();
+        showToast(t('toastAccountDeleted'), 'success', 4000);
+        return;
+      }
+
+      const ctxFb = await ensureFirebaseReady();
+      const authUser = ctxFb?.auth?.currentUser;
+      if (!ctxFb || !authUser || !ctxFb.deleteUser || !ctxFb.deleteDoc) {
+        showToast(t('errAuthServiceInit'), 'error');
+        return;
+      }
+
+      const lastSignInMs = Date.parse(authUser.metadata?.lastSignInTime || '');
+      if (Number.isFinite(lastSignInMs) && Date.now() - lastSignInMs > 4.5 * 60 * 1000) {
+        showToast(t('errRequiresRecentLogin'), 'error', 7000);
+        return;
+      }
+
+      const backupPersons = JSON.parse(JSON.stringify(state.persons || []));
+      const backupSettings = state.appSettings ? JSON.parse(JSON.stringify(state.appSettings)) : null;
+      const backupActivity = JSON.parse(JSON.stringify(state.activityLog || []));
+      const docRef = ctxFb.doc(ctxFb.db, 'users_data', authUser.uid);
+
+      try {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        if (unsubscribeUserDoc) {
+          unsubscribeUserDoc();
+          unsubscribeUserDoc = null;
+        }
+        await ctxFb.deleteDoc(docRef);
+        try {
+          await ctxFb.deleteUser(authUser);
+        } catch (authErr) {
+          if (authErr?.code === 'auth/requires-recent-login') {
+            try {
+              await ctxFb.setDoc(docRef, {
+                my_list: backupPersons,
+                ...(backupSettings ? { settings: backupSettings } : {}),
+                activity_log: backupActivity
+              }, { merge: true });
+            } catch {}
+            showToast(t('errRequiresRecentLogin'), 'error', 7000);
+            refreshSessionIdleTimer();
+            return;
+          }
+          throw authErr;
+        }
+
+        try {
+          localStorage.removeItem(autoBackupKey(uid));
+          localStorage.removeItem(`remindersShownOn:${uid}`);
+          localStorage.removeItem(LOCAL_MODE_FLAG);
+          localStorage.removeItem(LOCAL_SESSION_KEY);
+        } catch {}
+        closeModal('modalSettings');
+        resetAuthScreenAfterIdleLock();
+        showToast(t('toastAccountDeleted'), 'success', 4000);
+      } catch (error) {
+        console.error('Account deletion failed:', error);
+        const msg = error?.code === 'auth/requires-recent-login'
+          ? t('errRequiresRecentLogin')
+          : t('errDeleteAccountFailed', { err: formatAuthErrorMessage(error) });
+        showToast(msg, 'error', 7000);
+        refreshSessionIdleTimer();
+      }
+    },
+    t('btnConfirmDeleteAccount')
+  );
+}
+
 export function initStorage({ render } = {}) {
   if (typeof render === 'function') renderCallback = render;
 
@@ -960,7 +1053,8 @@ export function initStorage({ render } = {}) {
           GoogleAuthProvider,
           signInWithPopup,
           signInWithRedirect,
-          getRedirectResult
+          getRedirectResult,
+          deleteUser
         },
         {
           getFirestore,
@@ -971,6 +1065,7 @@ export function initStorage({ render } = {}) {
           setDoc,
           getDoc,
           getDocFromCache,
+          deleteDoc,
           onSnapshot,
           enableNetwork,
           disableNetwork,
@@ -1036,6 +1131,7 @@ export function initStorage({ render } = {}) {
         setDoc,
         getDoc,
         getDocFromCache,
+        deleteDoc,
         onSnapshot,
         enableNetwork,
         disableNetwork,
@@ -1044,7 +1140,8 @@ export function initStorage({ render } = {}) {
         sendPasswordResetEmail,
         signOut,
         signInWithPopup,
-        signInWithRedirect
+        signInWithRedirect,
+        deleteUser
       };
 
       const redirectPromise = getRedirectResult(auth).then(async result => {
@@ -1254,7 +1351,7 @@ export function validateImportedPersons(data) {
       const paymentPlan = rawDeal.paymentPlan === 'lump_sum' || rawDeal.paymentPlan === 'monthly'
         ? rawDeal.paymentPlan
         : (rawDeal.status === 'pending' ? 'lump_sum' : 'monthly');
-      return { ...rawDeal, id: dealId, deviceName: String(rawDeal.deviceName || ''), devicePrice, profit, deviceCount, months, paymentPlan, tags, payments, ...(partners ? { partners } : {}), ...(allocations ? { allocations } : {}) };
+      return { ...rawDeal, id: dealId, deviceName: String(rawDeal.deviceName || ''), devicePrice, profit, deviceCount, months, paymentPlan, tags, payments, image: isSafeRasterDataUrl(rawDeal.image) ? rawDeal.image : null, ...(partners ? { partners } : {}), ...(allocations ? { allocations } : {}) };
     });
     return { ...rawPerson, id: personId, name: rawPerson.name.trim(), deals };
   });

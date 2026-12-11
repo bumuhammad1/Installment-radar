@@ -27,7 +27,8 @@ import {
   toggleBrowserNotifications,
   shareWhatsApp,
   shareDealWhatsApp,
-  refreshAutoBackupSettingsUI
+  refreshAutoBackupSettingsUI,
+  promptAppInstall
 } from './ui-helpers.js';
 import {
   initStorage,
@@ -50,7 +51,8 @@ import {
   refreshSessionIdleTimer,
   getAutoBackupMeta,
   downloadLatestAutoBackup,
-  restoreLatestAutoBackup
+  restoreLatestAutoBackup,
+  deleteAccount
 } from './storage.js';
 import {
   initDateSelects,
@@ -215,6 +217,8 @@ Object.assign(window, {
   createBackup,
   downloadLatestAutoBackup,
   restoreLatestAutoBackup,
+  deleteAccount,
+  promptAppInstall,
   setSort,
   setTab,
   onSearch,

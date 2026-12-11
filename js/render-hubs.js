@@ -533,7 +533,7 @@ export function paySadaqa() {
   document.getElementById('sadaqaNote').value = '';
   recordActivity(t('actRecordSadaqa'), fmtMoney(amount));
   render();
-  showToast(`<i class="fa-solid fa-hand-holding-heart"></i> ${escapeHTML(t('sadaqaDistributedToast', { amt: fmtMoney(amount) }))}`, 'success');
+  showToast(t('sadaqaDistributedToast', { amt: fmtMoney(amount) }), 'success', 2600, '<i class="fa-solid fa-hand-holding-heart"></i>');
   openSadaqaDetails();
 }
 

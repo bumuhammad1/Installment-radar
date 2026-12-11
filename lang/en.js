@@ -714,7 +714,7 @@ export const enLocale = {
     helpTitle: 'Help & Support',
     helpItemsHtml: '<ul><li>Add a client, then add a deal inside the client card.</li><li>Open deal details to record payments or review payment history.</li><li>Create a backup before importing new data.</li><li>Search by client name, device, phone number, or notes.</li></ul>',
     privacyTitle: 'Privacy & Security',
-    privacyBodyHtml: '<p>Account data is stored in Firebase Firestore, while display preferences remain locally and synced to your account when online. Sign out on shared devices and keep safe backups.</p><p>WhatsApp messages are never sent automatically; the app opens a pre-filled draft for your review. Avoid placing unnecessary sensitive info in notes or images.</p>',
+    privacyBodyHtml: '<p>Account data is stored in Firebase Firestore, while display preferences stay locally and sync to your account when online. You can permanently delete your account and all cloud and local data anytime via Settings → Security → Delete Account.</p><p>WhatsApp messages are never sent automatically; the app opens a pre-filled draft for your review. Sign out on shared devices and avoid placing unnecessary sensitive details in notes or images.</p>',
     aboutTitle: 'About Installment Tracker',
     aboutBodyHtml: '<p>Manage clients, deals, and installment payments in QAR with reports, backups, and in-app reminders.</p><p>Version 4.0 · Bilingual (Arabic & English).</p>',
 
@@ -880,6 +880,20 @@ export const enLocale = {
     dashSecAllocations: 'Collected Funds Distribution (Portfolio Flow)',
     dashAllocUnassigned: 'Awaiting Allocation (Unassigned)',
     dashAllocNoCollected: 'No collected funds yet',
-    dashAllocEntriesCount: '{n} entries'
+    dashAllocEntriesCount: '{n} entries',
+    menuInstallApp: 'Install App on Device',
+    installHelpTitle: 'Install Installment Tracker',
+    installHelpBodyHtml: '<ul><li><strong>Android (Chrome):</strong> Open the browser menu (⋮) and tap “Install app” or “Add to Home screen”.</li><li><strong>iPhone (Safari):</strong> Tap the Share button <i class="fa-solid fa-arrow-up-from-bracket"></i> and choose “Add to Home Screen”.</li></ul>',
+    toastAppInstalled: 'App installed successfully',
+    settingDeleteAccountTitle: 'Permanently delete account & data',
+    settingDeleteAccountSub: 'Erases your data from the cloud and this device. Cannot be undone.',
+    btnDeleteAccount: 'Delete Account',
+    btnConfirmDeleteAccount: 'Delete Permanently',
+    confirmDeleteAccountTitle: 'Permanently delete account?',
+    confirmDeleteAccountSub: 'Your account, all deals, and backups will be permanently erased from the cloud and this device. This cannot be undone.',
+    confirmDeleteLocalAccountSub: 'All local-mode data and automatic backups on this device will be permanently erased.',
+    toastAccountDeleted: 'Account and all associated data deleted',
+    errRequiresRecentLogin: 'For security reasons, please sign out and sign back in, then try deleting your account again.',
+    errDeleteAccountFailed: 'Could not delete account: {err}'
   }
 };

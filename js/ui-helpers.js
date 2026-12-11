@@ -530,7 +530,10 @@ export function openSettings() {
   if (timeoutSel) timeoutSel.value = String([0, 15, 30, 60].includes(Number(state.appSettings.sessionTimeoutMinutes)) ? Number(state.appSettings.sessionTimeoutMinutes) : 30);
   const autoBackupChk = document.getElementById('settingsAutoBackup');
   if (autoBackupChk) autoBackupChk.checked = state.appSettings.autoBackupEnabled !== false;
+  const delRow = document.getElementById('deleteAccountSettingRow');
+  if (delRow) delRow.style.display = state.currentUser ? 'flex' : 'none';
   refreshAutoBackupSettingsUI();
+  refreshInstallUI();
   openModal('modalSettings');
 }
 
@@ -1032,6 +1035,66 @@ export function copyTextWithFallback(text, successMsg = null) {
   }
 }
 
+let deferredInstallPrompt = null;
+
+export function isRunningStandalone() {
+  try {
+    return Boolean(
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.navigator?.standalone === true ||
+      document.referrer?.startsWith('android-app://')
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function refreshInstallUI() {
+  const hidden = isRunningStandalone();
+  ['btnInstallApp', 'btnSettingsInstallRow'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.display = hidden ? 'none' : '';
+  });
+}
+
+export async function promptAppInstall() {
+  if (deferredInstallPrompt) {
+    try {
+      await deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      if (choice?.outcome === 'accepted') {
+        showToast(t('toastAppInstalled'), 'success');
+      }
+      refreshInstallUI();
+      return;
+    } catch {
+      deferredInstallPrompt = null;
+    }
+  }
+  const titleEl = document.getElementById('infoTitle');
+  const contentEl = document.getElementById('infoContent');
+  if (titleEl) titleEl.textContent = t('installHelpTitle');
+  if (contentEl) contentEl.innerHTML = t('installHelpBodyHtml');
+  openModal('modalInfo');
+}
+
+function initPwaInstallPrompt() {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    refreshInstallUI();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    refreshInstallUI();
+    showToast(t('toastAppInstalled'), 'success');
+  });
+  refreshInstallUI();
+}
+
 let listenersInitialized = false;
 export function initGlobalDocumentListeners() {
   if (listenersInitialized) return;
@@ -1045,6 +1108,7 @@ export function initGlobalDocumentListeners() {
 
   initBottomSheetSwipeDismiss();
   initSidebarSwipeDismiss();
+  initPwaInstallPrompt();
 
   document.addEventListener('click', e => {
     const wrap = document.querySelector('.header-menu-wrap');
