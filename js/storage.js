@@ -9,6 +9,7 @@ import {
 import {
   state,
   fmtNum,
+  fmtDate,
   fmtClientsCount,
   escapeHTML,
   todayISO,
@@ -49,9 +50,166 @@ let authMode = 'login';
 let lastAppliedSerialized = '';
 let authResolved = false;
 let unsubscribeUserDoc = null;
+let activeLoadToken = 0;
+let activeLoadTimeoutId = null;
 let hasConsumedRedirect = false;
 let firebaseReadyPromise = null;
 let fbCtx = null;
+
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_COOLDOWN_MS = 30000;
+let failedLoginCount = 0;
+let loginCooldownUntil = 0;
+
+let idleTimerId = null;
+let idleDeadline = 0;
+let lastIdleActivityAt = 0;
+let idleListenersBound = false;
+
+const AUTO_BACKUP_LIMIT = 5;
+const AUTO_BACKUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const autoBackupKey = uid => `installmentAutoBackups:${uid || 'local'}`;
+
+function readAutoBackups(uid) {
+  try {
+    const raw = localStorage.getItem(autoBackupKey(uid));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter(item => item && typeof item === 'object' && Array.isArray(item.persons))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeAutoBackups(uid, list) {
+  const trimmed = Array.isArray(list) ? list.slice(0, AUTO_BACKUP_LIMIT) : [];
+  for (let count = trimmed.length; count >= 1; count--) {
+    try {
+      localStorage.setItem(autoBackupKey(uid), JSON.stringify(trimmed.slice(0, count)));
+      return true;
+    } catch {
+      // Try storing fewer snapshots if storage quota is tight
+    }
+  }
+  return false;
+}
+
+export function maybeSaveAutoBackup({ force = false, reason = 'auto' } = {}) {
+  if (!state.currentUser || state.dataLoadError) return false;
+  if (!force && state.appSettings?.autoBackupEnabled === false) return false;
+  if (!Array.isArray(state.persons) || state.persons.length === 0) return false;
+
+  const uid = state.currentUser.uid;
+  const existing = readAutoBackups(uid);
+  if (!force && existing.length > 0) {
+    const latestMs = Date.parse(existing[0].createdAt || '');
+    if (Number.isFinite(latestMs) && Date.now() - latestMs < AUTO_BACKUP_INTERVAL_MS) {
+      return false;
+    }
+  }
+
+  const snapshot = {
+    id: genId(),
+    createdAt: new Date().toISOString(),
+    reason,
+    clientsCount: state.persons.length,
+    persons: JSON.parse(JSON.stringify(state.persons))
+  };
+  return writeAutoBackups(uid, [snapshot, ...existing]);
+}
+
+export function getAutoBackupMeta() {
+  const uid = state.currentUser?.uid;
+  if (!uid) return { count: 0, latest: null };
+  const list = readAutoBackups(uid);
+  const latest = list[0] || null;
+  return {
+    count: list.length,
+    latest: latest ? { createdAt: latest.createdAt, clientsCount: latest.clientsCount || latest.persons.length } : null
+  };
+}
+
+function resetAuthScreenAfterIdleLock() {
+  state.isLocalMode = false;
+  state.currentUser = null;
+  state.persons = [];
+  state.activityLog = [];
+  lastAppliedSerialized = '';
+  updateUserUI(null);
+  setDataLoadError(false);
+  document.getElementById('authOverlay').style.display = 'flex';
+  document.getElementById('btnLogout').style.display = 'none';
+  document.getElementById('dataErrorBanner').style.display = 'none';
+  setSyncStatus('syncSignInHint', '');
+  renderCallback?.();
+}
+
+async function handleIdleExpiration() {
+  clearTimeout(idleTimerId);
+  idleTimerId = null;
+  idleDeadline = 0;
+
+  if (!state.currentUser) return;
+  const minutes = Number(state.appSettings?.sessionTimeoutMinutes || 0);
+  if (!Number.isFinite(minutes) || minutes <= 0) return;
+
+  if (state.isLocalMode) {
+    await flushData();
+    try {
+      localStorage.removeItem(LOCAL_MODE_FLAG);
+      localStorage.removeItem(LOCAL_SESSION_KEY);
+    } catch {}
+    resetAuthScreenAfterIdleLock();
+    showToast(t('toastSessionIdleExpired'), 'info', 6000);
+    return;
+  }
+
+  const saved = state.dataLoadError || await flushData();
+  if (!saved && state.currentUser) {
+    refreshSessionIdleTimer();
+    return;
+  }
+  const ctxFb = await ensureFirebaseReady();
+  if (ctxFb) {
+    await ctxFb.signOut(ctxFb.auth);
+  } else {
+    resetAuthScreenAfterIdleLock();
+  }
+  showToast(t('toastSessionIdleExpired'), 'info', 6000);
+}
+
+export function refreshSessionIdleTimer() {
+  clearTimeout(idleTimerId);
+  idleTimerId = null;
+  idleDeadline = 0;
+
+  const minutes = Number(state.appSettings?.sessionTimeoutMinutes || 0);
+  if (!state.currentUser || !Number.isFinite(minutes) || minutes <= 0) return;
+
+  const delayMs = minutes * 60 * 1000;
+  idleDeadline = Date.now() + delayMs;
+  idleTimerId = setTimeout(() => {
+    handleIdleExpiration();
+  }, delayMs);
+}
+
+function recordUserActivity() {
+  if (!state.currentUser) return;
+  const now = Date.now();
+  if (now - lastIdleActivityAt < 5000) return;
+  lastIdleActivityAt = now;
+  refreshSessionIdleTimer();
+}
+
+function bindIdleListeners() {
+  if (idleListenersBound || typeof document === 'undefined' || typeof window === 'undefined') return;
+  idleListenersBound = true;
+  ['pointerdown', 'keydown', 'touchstart'].forEach(evt => {
+    document.addEventListener(evt, recordUserActivity, { passive: true });
+  });
+  window.addEventListener('scroll', recordUserActivity, { passive: true });
+}
 
 // ========== التوافق مع المتغيرات العامة ==========
 export function setDataLoadError(val) {
@@ -91,10 +249,25 @@ function getUserInitial(displayName, email) {
   return /[a-z]/i.test(ch) ? ch.toUpperCase() : ch;
 }
 
+function isSafeHttpUrl(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl || ''));
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function isSafeRasterDataUrl(value) {
+  return typeof value === 'string' &&
+    value.length <= 1024 * 1024 &&
+    /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(value);
+}
+
 function bindAvatarImage(imgEl, fallbackEl, photoURL, initial, displayName) {
   if (!fallbackEl) return;
   fallbackEl.textContent = initial;
-  if (!imgEl || !photoURL) {
+  if (!imgEl || !photoURL || !isSafeHttpUrl(photoURL)) {
     if (imgEl) {
       imgEl.onload = null;
       imgEl.onerror = null;
@@ -282,6 +455,8 @@ function loadLocalAccount(user) {
   document.getElementById('authOverlay').style.display = 'none';
   document.getElementById('btnLogout').style.display = 'flex';
   setSyncStatus('syncLocalMode', 'saved');
+  maybeSaveAutoBackup({ reason: 'auto' });
+  refreshSessionIdleTimer();
   checkDueReminders();
 }
 
@@ -425,6 +600,9 @@ function applyRemoteAccountSnapshot(data, isInitialLoad) {
 }
 
 async function loadAccountData(user) {
+  const loadToken = ++activeLoadToken;
+  clearTimeout(activeLoadTimeoutId);
+  activeLoadTimeoutId = null;
   if (unsubscribeUserDoc) {
     unsubscribeUserDoc();
     unsubscribeUserDoc = null;
@@ -443,20 +621,69 @@ async function loadAccountData(user) {
 
   let initialDone = false;
   const docRef = fbCtx.doc(fbCtx.db, 'users_data', user.uid);
+
+  const revealCachedOrOfflineError = async (showErrorToast = true) => {
+    if (initialDone || loadToken !== activeLoadToken) return true;
+    if (typeof fbCtx.getDocFromCache === 'function') {
+      try {
+        const cached = await fbCtx.getDocFromCache(docRef);
+        if (loadToken !== activeLoadToken) return true;
+        if (cached.exists()) {
+          applyRemoteAccountSnapshot(cached.data(), true);
+          initialDone = true;
+          hideLoading();
+          document.getElementById('authOverlay').style.display = 'none';
+          document.getElementById('btnLogout').style.display = 'flex';
+          setSyncStatus('syncOfflineSaved', 'pending');
+          maybeSaveAutoBackup({ reason: 'auto' });
+          refreshSessionIdleTimer();
+          checkDueReminders();
+          return true;
+        }
+      } catch {}
+    }
+    if (initialDone || loadToken !== activeLoadToken) return true;
+    initialDone = true;
+    setDataLoadError(true);
+    hideLoading();
+    document.getElementById('authOverlay').style.display = 'none';
+    document.getElementById('btnLogout').style.display = 'flex';
+    document.getElementById('dataErrorBanner').style.display = 'flex';
+    setSyncStatus('syncLoadFailed', 'error');
+    if (showErrorToast) showToast(t('toastCloudLoadError'), 'error', 6000);
+    return false;
+  };
+
+  activeLoadTimeoutId = setTimeout(() => {
+    revealCachedOrOfflineError(true);
+  }, 8000);
+
   unsubscribeUserDoc = fbCtx.onSnapshot(docRef, snapshot => {
+    if (loadToken !== activeLoadToken) return;
+    clearTimeout(activeLoadTimeoutId);
+    activeLoadTimeoutId = null;
     try {
       if (initialDone && (snapshot.metadata.hasPendingWrites || savePromise || savedRevision < saveRevision)) return;
       const data = snapshot.exists() ? snapshot.data() : {};
+      const isFromCache = Boolean(snapshot.metadata?.fromCache);
       applyRemoteAccountSnapshot(data, !initialDone);
       if (!initialDone) {
         initialDone = true;
         hideLoading();
         document.getElementById('authOverlay').style.display = 'none';
         document.getElementById('btnLogout').style.display = 'flex';
-        setSyncStatus(navigator.onLine === false ? 'syncOfflineSaved' : 'syncConnected', 'saved');
+        setSyncStatus(
+          (navigator.onLine === false || isFromCache) ? 'syncOfflineSaved' : 'syncConnected',
+          (navigator.onLine === false || isFromCache) ? 'pending' : 'saved'
+        );
+        maybeSaveAutoBackup({ reason: 'auto' });
+        refreshSessionIdleTimer();
         checkDueReminders();
       } else {
-        setSyncStatus('syncAutoUpdated', 'saved');
+        setSyncStatus(
+          (navigator.onLine === false || isFromCache) ? 'syncOfflineSaved' : 'syncAutoUpdated',
+          (navigator.onLine === false || isFromCache) ? 'pending' : 'saved'
+        );
       }
     } catch (error) {
       console.error('Failed to read account data:', error);
@@ -468,27 +695,27 @@ async function loadAccountData(user) {
       setSyncStatus('syncLoadFailed', 'error');
     }
   }, async error => {
+    if (loadToken !== activeLoadToken) return;
+    clearTimeout(activeLoadTimeoutId);
+    activeLoadTimeoutId = null;
     console.warn('Realtime subscription failed, trying direct read:', error);
     if (initialDone) return;
     try {
       const snapshot = await fbCtx.getDoc(docRef);
+      if (loadToken !== activeLoadToken) return;
       const data = snapshot.exists() ? snapshot.data() : {};
       applyRemoteAccountSnapshot(data, true);
       initialDone = true;
       hideLoading();
       document.getElementById('authOverlay').style.display = 'none';
       document.getElementById('btnLogout').style.display = 'flex';
-      setSyncStatus('syncConnected', 'saved');
+      setSyncStatus(navigator.onLine === false ? 'syncOfflineSaved' : 'syncConnected', navigator.onLine === false ? 'pending' : 'saved');
+      maybeSaveAutoBackup({ reason: 'auto' });
+      refreshSessionIdleTimer();
       checkDueReminders();
     } catch (fallbackError) {
-      console.error('Failed to load account data:', fallbackError);
-      setDataLoadError(true);
-      hideLoading();
-      document.getElementById('authOverlay').style.display = 'none';
-      document.getElementById('btnLogout').style.display = 'flex';
-      document.getElementById('dataErrorBanner').style.display = 'flex';
-      setSyncStatus('syncLoadFailed', 'error');
-      showToast(t('toastCloudLoadError'), 'error', 6000);
+      console.warn('Direct Firestore read unavailable, checking cache:', fallbackError);
+      await revealCachedOrOfflineError(true);
     }
   });
 }
@@ -517,6 +744,8 @@ export async function loginWithGoogle() {
     if (result?.user && (!result.user.photoURL || !result.user.displayName)) {
       try { await result.user.reload?.(); } catch {}
     }
+    failedLoginCount = 0;
+    loginCooldownUntil = 0;
     state.isLocalMode = false;
     try { localStorage.removeItem(LOCAL_MODE_FLAG); } catch {}
     state.currentUser = ctxFb.auth.currentUser || result.user;
@@ -556,6 +785,11 @@ export async function loginWithGoogle() {
 }
 
 export async function login() {
+  if (Date.now() < loginCooldownUntil) {
+    const sec = Math.max(1, Math.ceil((loginCooldownUntil - Date.now()) / 1000));
+    showToast(t('toastLoginCooldown', { sec: fmtNum(sec) }), 'error', 5000);
+    return;
+  }
   const email = document.getElementById('emailInput').value.trim();
   const pass = document.getElementById('passInput').value;
   if (!email || !pass) { showToast(t('toastEnterEmailPass'), 'error'); return; }
@@ -563,8 +797,23 @@ export async function login() {
   if (!ctxFb) { showToast(t('errAuthServiceInit'), 'error'); return; }
   try {
     await ctxFb.signInWithEmailAndPassword(ctxFb.auth, email, pass);
+    failedLoginCount = 0;
+    loginCooldownUntil = 0;
   } catch (error) {
     console.error('Login Error:', error);
+    if (error?.code === 'auth/too-many-requests') {
+      loginCooldownUntil = Date.now() + LOGIN_COOLDOWN_MS;
+      failedLoginCount = 0;
+      showToast(formatAuthErrorMessage(error), 'error', 7000);
+      return;
+    }
+    failedLoginCount++;
+    if (failedLoginCount >= MAX_LOGIN_ATTEMPTS) {
+      loginCooldownUntil = Date.now() + LOGIN_COOLDOWN_MS;
+      failedLoginCount = 0;
+      showToast(t('toastLoginCooldown', { sec: fmtNum(Math.ceil(LOGIN_COOLDOWN_MS / 1000)) }), 'error', 7000);
+      return;
+    }
     showToast(formatAuthErrorMessage(error), 'error', 7000);
   }
 }
@@ -573,11 +822,16 @@ export async function signup() {
   const email = document.getElementById('emailInput').value.trim();
   const pass = document.getElementById('passInput').value;
   if (!email || !pass) { showToast(t('toastEnterEmailPassSignup'), 'error'); return; }
-  if (pass.length < 6) { showToast(t('toastPasswordMinLength'), 'error'); return; }
+  if (pass.length < 8 || !/[A-Za-z]/.test(pass) || !/\d/.test(pass)) {
+    showToast(t('toastPasswordStrong'), 'error', 5000);
+    return;
+  }
   const ctxFb = await ensureFirebaseReady();
   if (!ctxFb) { showToast(t('errAuthServiceInit'), 'error'); return; }
   try {
     await ctxFb.createUserWithEmailAndPassword(ctxFb.auth, email, pass);
+    failedLoginCount = 0;
+    loginCooldownUntil = 0;
     showToast(t('toastSignupSuccess'), 'success');
   } catch (error) {
     console.error('Signup Error:', error);
@@ -606,27 +860,23 @@ export async function resetPassword() {
 export async function logout() {
   document.getElementById('logoutConfirmBtn').onclick = async () => {
     closeModal('modalLogout');
+    clearTimeout(idleTimerId);
+    idleTimerId = null;
+    idleDeadline = 0;
     if (state.isLocalMode) {
       await flushData();
       try {
         localStorage.removeItem(LOCAL_MODE_FLAG);
         localStorage.removeItem(LOCAL_SESSION_KEY);
       } catch {}
-      state.isLocalMode = false;
-      state.currentUser = null;
-      state.persons = [];
-      state.activityLog = [];
-      updateUserUI(null);
-      document.getElementById('authOverlay').style.display = 'flex';
-      document.getElementById('btnLogout').style.display = 'none';
-      setSyncStatus('syncSignInHint', '');
-      renderCallback?.();
+      resetAuthScreenAfterIdleLock();
       showToast(t('toastLocalModeLogout'), 'info');
       return;
     }
     const saved = state.dataLoadError || await flushData();
     if (!saved && state.currentUser) {
       showToast(t('toastSaveBeforeLogoutError'), 'error', 5000);
+      refreshSessionIdleTimer();
       return;
     }
     const ctxFb = await ensureFirebaseReady();
@@ -650,21 +900,30 @@ export function initStorage({ render } = {}) {
   window._retryLoadData = retryLoadData;
   window.normalizeLoadedPersons = normalizeLoadedPersons;
 
+  bindIdleListeners();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden' && state.currentUser && !state.isLocalMode && savedRevision < saveRevision) {
       flushData();
+    } else if (document.visibilityState === 'visible' && state.currentUser && idleDeadline && Date.now() >= idleDeadline) {
+      handleIdleExpiration();
     }
   });
   window.addEventListener('pagehide', () => {
     if (state.currentUser && !state.isLocalMode && savedRevision < saveRevision) flushData();
   });
   window.addEventListener('online', () => {
+    if (fbCtx?.enableNetwork && fbCtx?.db) {
+      fbCtx.enableNetwork(fbCtx.db).catch(() => {});
+    }
     if (state.currentUser && !state.isLocalMode) {
       setSyncStatus(savedRevision < saveRevision ? 'syncSaving' : 'syncConnected', savedRevision < saveRevision ? 'pending' : 'saved');
       if (savedRevision < saveRevision) flushData();
     }
   });
   window.addEventListener('offline', () => {
+    if (fbCtx?.disableNetwork && fbCtx?.db) {
+      fbCtx.disableNetwork(fbCtx.db).catch(() => {});
+    }
     if (state.currentUser && !state.isLocalMode) {
       setSyncStatus('syncOfflineLocal', 'pending');
     }
@@ -711,13 +970,21 @@ export function initStorage({ render } = {}) {
           doc,
           setDoc,
           getDoc,
-          onSnapshot
+          getDocFromCache,
+          onSnapshot,
+          enableNetwork,
+          disableNetwork,
+          setLogLevel
         }
       ] = await Promise.all([
         import('https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js'),
         import('https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js'),
         import('https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js')
       ]);
+
+      try {
+        setLogLevel('silent');
+      } catch {}
 
       const app = initializeApp(firebaseConfig);
       const auth = getAuth(app);
@@ -730,10 +997,21 @@ export function initStorage({ render } = {}) {
       let db;
       try {
         db = initializeFirestore(app, {
+          experimentalAutoDetectLongPolling: true,
           localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
         });
       } catch {
-        db = getFirestore(app);
+        try {
+          db = initializeFirestore(app, {
+            experimentalAutoDetectLongPolling: true
+          });
+        } catch {
+          db = getFirestore(app);
+        }
+      }
+
+      if (navigator.onLine === false) {
+        disableNetwork(db).catch(() => {});
       }
 
       const googleProvider = new GoogleAuthProvider();
@@ -757,7 +1035,10 @@ export function initStorage({ render } = {}) {
         doc,
         setDoc,
         getDoc,
+        getDocFromCache,
         onSnapshot,
+        enableNetwork,
+        disableNetwork,
         signInWithEmailAndPassword,
         createUserWithEmailAndPassword,
         sendPasswordResetEmail,
@@ -798,6 +1079,9 @@ export function initStorage({ render } = {}) {
             await loadAccountData(activeUser);
           }
         } else {
+          activeLoadToken++;
+          clearTimeout(activeLoadTimeoutId);
+          activeLoadTimeoutId = null;
           if (unsubscribeUserDoc) {
             unsubscribeUserDoc();
             unsubscribeUserDoc = null;
@@ -1023,7 +1307,7 @@ export function normalizeLoadedPersons(data) {
       const paymentPlan = item.paymentPlan === 'lump_sum' || item.paymentPlan === 'monthly'
         ? item.paymentPlan
         : (item.status === 'pending' ? 'lump_sum' : undefined);
-      return { ...item, id: dealId, deviceName: String(item.deviceName || ''), devicePrice, profit, deviceCount, months, ...(paymentPlan ? { paymentPlan } : {}), tags, payments, sadaqaPayments, allocations, image: typeof item.image === 'string' && item.image.startsWith('data:image/') ? item.image : null };
+      return { ...item, id: dealId, deviceName: String(item.deviceName || ''), devicePrice, profit, deviceCount, months, ...(paymentPlan ? { paymentPlan } : {}), tags, payments, sadaqaPayments, allocations, image: isSafeRasterDataUrl(item.image) ? item.image : null };
     });
     return { ...raw, id, name: String(raw.name || t('unnamedDeal')), deals };
   });
@@ -1146,11 +1430,20 @@ export function importData() {
   input.onchange = () => {
     const file = input.files?.[0];
     if (!file) return;
+    const lowerName = String(file.name || '').toLowerCase();
+    if (!lowerName.endsWith('.json') && !lowerName.endsWith('.csv')) {
+      showToast(t('toastInvalidImportExt'), 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showToast(t('toastImportTooLarge'), 'error');
+      return;
+    }
     const reader = new FileReader();
     reader.onerror = () => showToast(t('toastImportReadErr'), 'error');
     reader.onload = () => {
       try {
-        const raw = file.name.toLowerCase().endsWith('.csv')
+        const raw = lowerName.endsWith('.csv')
           ? csvToPersons(String(reader.result || ''))
           : (() => {
               const parsed = JSON.parse(String(reader.result || ''));
@@ -1161,6 +1454,7 @@ export function importData() {
           t('confirmImportTitle'),
           t('confirmImportSub', { n: fmtNum(imported.length) }),
           () => {
+            maybeSaveAutoBackup({ force: true, reason: 'pre-import' });
             state.persons = imported;
             recordActivity(t('actImportData'), fmtClientsCount(imported.length));
             renderCallback?.();
@@ -1171,7 +1465,7 @@ export function importData() {
         );
       } catch (error) {
         console.error('Import failed:', error);
-        showToast(t('toastImportError', { err: escapeHTML(error.message || t('errImportInvalidDeal')) }), 'error', 5000);
+        showToast(t('toastImportError', { err: error.message || t('errImportInvalidDeal') }), 'error', 5000);
       }
     };
     reader.readAsText(file);
@@ -1187,4 +1481,52 @@ export function createBackup() {
   };
   downloadFile(`backup-${todayISO()}.json`, JSON.stringify(backup, null, 2), 'application/json');
   showToast(t('toastBackupCreated'), 'success');
+}
+
+export function downloadLatestAutoBackup() {
+  const uid = state.currentUser?.uid;
+  const list = uid ? readAutoBackups(uid) : [];
+  const latest = list[0];
+  if (!latest) {
+    showToast(t('toastNoAutoBackup'), 'info');
+    return;
+  }
+  const datePart = String(latest.createdAt || '').slice(0, 10) || todayISO();
+  downloadFile(
+    `auto-backup-${datePart}.json`,
+    JSON.stringify({ date: latest.createdAt, reason: latest.reason, data: latest.persons }, null, 2),
+    'application/json'
+  );
+  showToast(t('toastBackupCreated'), 'success');
+}
+
+export function restoreLatestAutoBackup() {
+  const uid = state.currentUser?.uid;
+  const list = uid ? readAutoBackups(uid) : [];
+  const latest = list[0];
+  if (!latest) {
+    showToast(t('toastNoAutoBackup'), 'info');
+    return;
+  }
+  const dateLabel = fmtDate(String(latest.createdAt || '').slice(0, 10)) || String(latest.createdAt || '').slice(0, 10);
+  const countLabel = fmtClientsCount(latest.clientsCount || latest.persons.length);
+  showConfirm(
+    t('confirmRestoreAutoBackupTitle'),
+    t('confirmRestoreAutoBackupSub', { date: dateLabel, n: countLabel }),
+    () => {
+      try {
+        const restored = validateImportedPersons(JSON.parse(JSON.stringify(latest.persons)));
+        state.persons = restored;
+        recordActivity(t('actRestoreAutoBackup'), countLabel);
+        closeModal('modalSettings');
+        renderCallback?.();
+        syncData();
+        showToast(t('toastAutoBackupRestored'), 'success');
+      } catch (error) {
+        console.error('Auto-backup restore error:', error);
+        showToast(t('toastImportError', { err: error.message || t('errImportInvalidDeal') }), 'error', 5000);
+      }
+    },
+    t('btnRestore')
+  );
 }

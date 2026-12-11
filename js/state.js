@@ -9,6 +9,8 @@ export const DEFAULT_SETTINGS = {
   darkMode: false,
   privacyMode: false,
   arabicNumerals: false,
+  sessionTimeoutMinutes: 30,
+  autoBackupEnabled: true,
   lang: getLang()
 };
 
@@ -18,10 +20,14 @@ export function loadSettings() {
     const themeMode = raw?.themeMode === 'light' || raw?.themeMode === 'dark' || raw?.themeMode === 'auto'
       ? raw.themeMode
       : 'auto';
+    const rawTimeout = Number(raw?.sessionTimeoutMinutes);
+    const sessionTimeoutMinutes = [0, 15, 30, 60].includes(rawTimeout) ? rawTimeout : 30;
     return {
       ...DEFAULT_SETTINGS,
       ...raw,
-      themeMode
+      themeMode,
+      sessionTimeoutMinutes,
+      autoBackupEnabled: raw?.autoBackupEnabled !== false
     };
   } catch (error) {
     console.error('Failed to load local settings:', error);

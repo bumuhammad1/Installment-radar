@@ -825,8 +825,9 @@ export function openEditDeal(pid, did) {
   const planEl = document.getElementById('d_payment_plan');
   if (planEl) planEl.value = getDealPaymentPlan(d);
   document.getElementById('d_notes').value = d.notes || '';
-  state.ctx.currentImage = d.image || null;
-  document.getElementById('d_img_section').style.display = d.image ? 'block' : 'none';
+  const safeDealImage = isSafeRasterDataUrl(d.image) ? d.image : null;
+  state.ctx.currentImage = safeDealImage;
+  document.getElementById('d_img_section').style.display = safeDealImage ? 'block' : 'none';
   document.getElementById('d_img_preview').style.display = 'none';
   document.getElementById('d_phone').value = d.phone || '';
   document.getElementById('d_tags').value = (d.tags || []).join(getLocale().dir === 'ltr' ? ', ' : '، ');
@@ -986,8 +987,18 @@ export function previewDeal() {
   syncPrivacyMasks(document.getElementById('modalDeal') || document);
 }
 
+const ALLOWED_IMAGE_MIME = /^image\/(jpeg|jpg|png|webp|gif|bmp|avif)$/i;
+const MAX_UPLOAD_IMAGE_BYTES = 10 * 1024 * 1024;
+
+function isSafeRasterDataUrl(value) {
+  return typeof value === 'string' &&
+    value.length <= 1024 * 1024 &&
+    /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(value);
+}
+
 export function handleImageUpload() {
-  const file = document.getElementById('d_image').files[0];
+  const input = document.getElementById('d_image');
+  const file = input?.files?.[0];
   const preview = document.getElementById('d_img_preview');
   const warn = document.getElementById('d_img_size_warn');
   if (!file) {
@@ -995,31 +1006,65 @@ export function handleImageUpload() {
     warn.style.display = 'none';
     return;
   }
+  if (!ALLOWED_IMAGE_MIME.test(String(file.type || ''))) {
+    input.value = '';
+    preview.style.display = 'none';
+    warn.style.display = 'none';
+    showToast(t('toastInvalidImgType'), 'error');
+    return;
+  }
+  if (file.size > MAX_UPLOAD_IMAGE_BYTES) {
+    input.value = '';
+    preview.style.display = 'none';
+    warn.style.display = 'none';
+    showToast(t('toastImgTooLarge'), 'error');
+    return;
+  }
   warn.style.display = file.size > (5 * 1024 * 1024) ? 'block' : 'none';
   const reader = new FileReader();
+  reader.onerror = () => {
+    input.value = '';
+    preview.style.display = 'none';
+    showToast(t('toastImgLoadErr'), 'error');
+  };
   reader.onload = e => {
     const img = new Image();
+    img.onerror = () => {
+      input.value = '';
+      preview.style.display = 'none';
+      showToast(t('toastImgLoadErr'), 'error');
+    };
     img.onload = () => {
       const canvas = document.createElement('canvas');
       const MAX = 500;
       let w = img.width, h = img.height;
-      if (w > MAX) { h = h * MAX / w; w = MAX; }
+      if (!w || !h) {
+        input.value = '';
+        showToast(t('toastImgLoadErr'), 'error');
+        return;
+      }
+      if (w > MAX) { h = Math.max(1, Math.round(h * MAX / w)); w = MAX; }
       canvas.width = w;
       canvas.height = h;
       canvas.getContext('2d').drawImage(img, 0, 0, w, h);
       const compressed = canvas.toDataURL('image/jpeg', 0.6);
+      if (!isSafeRasterDataUrl(compressed)) {
+        input.value = '';
+        showToast(t('toastImgLoadErr'), 'error');
+        return;
+      }
       if (compressed.length > 250000) warn.style.display = 'block';
       preview.src = compressed;
       preview.style.display = 'block';
       state.ctx.currentImage = compressed;
     };
-    img.src = e.target.result;
+    img.src = String(e.target?.result || '');
   };
   reader.readAsDataURL(file);
 }
 
 export function viewDealImage() {
-  if (state.ctx.currentImage) {
+  if (isSafeRasterDataUrl(state.ctx.currentImage)) {
     document.getElementById('fullDealImage').src = state.ctx.currentImage;
     openModal('modalImageView');
   }
@@ -1027,7 +1072,7 @@ export function viewDealImage() {
 
 export function viewDealImageById(id) {
   const deal = findDealById(id);
-  if (deal && deal.image) {
+  if (deal && isSafeRasterDataUrl(deal.image)) {
     document.getElementById('fullDealImage').src = deal.image;
     openModal('modalImageView');
   }
@@ -2269,7 +2314,12 @@ export function toggleDealFavorite(did) {
     deal.favorite = !deal.favorite;
     recordActivity(t(deal.favorite ? 'actAddFavDeal' : 'actRemFavDeal'), deal.deviceName || t('dealWord'));
     render();
-    showToast(deal.favorite ? `<i class="fa-solid fa-star" style="color:#FFD700"></i> ${escapeHTML(t('toastFavAdded'))}` : `<i class="fa-regular fa-star"></i> ${escapeHTML(t('toastFavRemoved'))}`, 'info');
+    showToast(
+      t(deal.favorite ? 'toastFavAdded' : 'toastFavRemoved'),
+      'info',
+      2300,
+      deal.favorite ? '<i class="fa-solid fa-star" style="color:#FFD700"></i>' : '<i class="fa-regular fa-star"></i>'
+    );
   }
 }
 
@@ -2279,7 +2329,12 @@ export function togglePersonFavorite(pid) {
     p.favorite = !p.favorite;
     recordActivity(t(p.favorite ? 'actAddFavPerson' : 'actRemFavPerson'), p.name);
     render();
-    showToast(p.favorite ? `<i class="fa-solid fa-star" style="color:#FFD700"></i> ${escapeHTML(t('toastFavPersonAdded'))}` : `<i class="fa-regular fa-star"></i> ${escapeHTML(t('toastFavPersonRemoved'))}`, 'info');
+    showToast(
+      t(p.favorite ? 'toastFavPersonAdded' : 'toastFavPersonRemoved'),
+      'info',
+      2300,
+      p.favorite ? '<i class="fa-solid fa-star" style="color:#FFD700"></i>' : '<i class="fa-regular fa-star"></i>'
+    );
   }
 }
 

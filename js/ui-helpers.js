@@ -6,6 +6,7 @@ import {
   fmtNum,
   fmtPct,
   fmtDate,
+  fmtClientsCount,
   monthsBetween,
   escapeHTML,
   todayISO,
@@ -28,7 +29,8 @@ const uiCallbacks = {
   render: null,
   syncSettings: null,
   onLanguageApplied: null,
-  onSettingsChanged: null
+  onSettingsChanged: null,
+  getAutoBackupMeta: null
 };
 
 export function setUiCallbacks(callbacks = {}) {
@@ -36,6 +38,7 @@ export function setUiCallbacks(callbacks = {}) {
   if (typeof callbacks.syncSettings === 'function') uiCallbacks.syncSettings = callbacks.syncSettings;
   if (typeof callbacks.onLanguageApplied === 'function') uiCallbacks.onLanguageApplied = callbacks.onLanguageApplied;
   if (typeof callbacks.onSettingsChanged === 'function') uiCallbacks.onSettingsChanged = callbacks.onSettingsChanged;
+  if (typeof callbacks.getAutoBackupMeta === 'function') uiCallbacks.getAutoBackupMeta = callbacks.getAutoBackupMeta;
 }
 
 // ========== التنبيهات (Toasts) ==========
@@ -50,15 +53,19 @@ export function showToast(msg, type = 'success', duration = 2300, customIcon = n
     warning: 'fa-solid fa-triangle-exclamation',
   };
   const safeType = icons[type] ? type : 'info';
-  const iconHtml = customIcon && String(customIcon).includes('<i ')
-    ? customIcon
+  const rawIcon = typeof customIcon === 'string' ? customIcon.trim() : '';
+  const isSafeFaIcon = /^<i\s+class="fa-(?:solid|regular|brands)\s+fa-[a-z0-9-]+(?:\s+fa-[a-z0-9-]+)*"(?:\s+style="color:#[a-f0-9]{3,8}")?><\/i>$/i.test(rawIcon);
+  const iconHtml = isSafeFaIcon
+    ? rawIcon
     : `<i class="${icons[safeType]}"></i>`;
   const undoBtnHtml = typeof undoFn === 'function'
     ? `<button type="button" class="toast-undo-btn"><i class="fa-solid fa-rotate-left"></i> ${escapeHTML(t('undoLabel'))}</button>`
     : '';
   const el = document.createElement('div');
   el.className = `toast toast-${safeType}`;
-  el.innerHTML = `<div class="toast-top-row"><span class="toast-icon">${iconHtml}</span><span class="toast-text">${msg}</span>${undoBtnHtml}<button class="toast-close-btn" aria-label="${escapeHTML(t('closeNotifAria'))}"><i class="fa-solid fa-xmark"></i></button></div><div class="toast-progress"></div>`;
+  el.innerHTML = `<div class="toast-top-row"><span class="toast-icon">${iconHtml}</span><span class="toast-text"></span>${undoBtnHtml}<button class="toast-close-btn" aria-label="${escapeHTML(t('closeNotifAria'))}"><i class="fa-solid fa-xmark"></i></button></div><div class="toast-progress"></div>`;
+  const textSpan = el.querySelector('.toast-text');
+  if (textSpan) textSpan.textContent = String(msg ?? '');
   container.appendChild(el);
   const progress = el.querySelector('.toast-progress');
   requestAnimationFrame(() => {
@@ -153,7 +160,7 @@ export function showConfirm(msg, sub, onConfirm, confirmLabel = null) {
   document.getElementById('confirmMsg').textContent = msg;
   document.getElementById('confirmSub').textContent = sub || t('confirmDefaultSub');
   const btn = document.getElementById('confirmBtn');
-  btn.innerHTML = effectiveLabel === t('btnReplace')
+  btn.innerHTML = (effectiveLabel === t('btnReplace') || effectiveLabel === t('btnRestore'))
     ? `<i class="fa-solid fa-rotate"></i> ${escapeHTML(effectiveLabel)}`
     : `<i class="fa-solid fa-trash"></i> ${escapeHTML(effectiveLabel)}`;
   btn.onclick = () => { closeModal('modalConfirm'); onConfirm(); };
@@ -487,6 +494,25 @@ export function toggleSection(id) {
 }
 
 // ========== الإعدادات والمظهر والخصوصية ==========
+export function refreshAutoBackupSettingsUI() {
+  const statusEl = document.getElementById('autoBackupStatusText');
+  const dlBtn = document.getElementById('btnDownloadAutoBackup');
+  const restoreBtn = document.getElementById('btnRestoreAutoBackup');
+  const meta = uiCallbacks.getAutoBackupMeta?.() || { count: 0, latest: null };
+  const hasLatest = Boolean(meta?.latest);
+  if (statusEl) {
+    if (hasLatest) {
+      const dateStr = fmtDate(String(meta.latest.createdAt || '').slice(0, 10));
+      const countStr = fmtClientsCount(meta.latest.clientsCount || 0);
+      statusEl.textContent = `${t('autoBackupLatestLbl')} ${dateStr} (${countStr})`;
+    } else {
+      statusEl.textContent = t('autoBackupNoneYet');
+    }
+  }
+  if (dlBtn) dlBtn.disabled = !hasLatest;
+  if (restoreBtn) restoreBtn.disabled = !hasLatest;
+}
+
 export function openSettings() {
   document.getElementById('reminderEnabled').checked = state.appSettings.reminderEnabled !== false;
   document.getElementById('reminderDays').value = String(state.appSettings.reminderDays || 3);
@@ -500,15 +526,27 @@ export function openSettings() {
   document.getElementById('arabicNumerals').checked = state.appSettings.arabicNumerals === true;
   const langSel = document.getElementById('settingsLanguage');
   if (langSel) langSel.value = getLang();
+  const timeoutSel = document.getElementById('settingsSessionTimeout');
+  if (timeoutSel) timeoutSel.value = String([0, 15, 30, 60].includes(Number(state.appSettings.sessionTimeoutMinutes)) ? Number(state.appSettings.sessionTimeoutMinutes) : 30);
+  const autoBackupChk = document.getElementById('settingsAutoBackup');
+  if (autoBackupChk) autoBackupChk.checked = state.appSettings.autoBackupEnabled !== false;
+  refreshAutoBackupSettingsUI();
   openModal('modalSettings');
 }
 
 export function saveSettings() {
+  const timeoutEl = document.getElementById('settingsSessionTimeout');
+  const rawTimeout = timeoutEl ? Number(timeoutEl.value) : Number(state.appSettings.sessionTimeoutMinutes);
+  const sessionTimeoutMinutes = [0, 15, 30, 60].includes(rawTimeout) ? rawTimeout : 30;
+  const autoBackupEl = document.getElementById('settingsAutoBackup');
+  const autoBackupEnabled = autoBackupEl ? autoBackupEl.checked : state.appSettings.autoBackupEnabled !== false;
   state.appSettings = {
     ...state.appSettings,
     reminderEnabled: document.getElementById('reminderEnabled').checked,
     reminderDays: Number(document.getElementById('reminderDays').value) || 3,
-    arabicNumerals: document.getElementById('arabicNumerals').checked
+    arabicNumerals: document.getElementById('arabicNumerals').checked,
+    sessionTimeoutMinutes,
+    autoBackupEnabled
   };
   try {
     saveLocalSettings(state.appSettings);
@@ -674,7 +712,14 @@ export function applyRemoteSettings(settings) {
   const remoteThemeMode = settings?.themeMode === 'light' || settings?.themeMode === 'dark' || settings?.themeMode === 'auto'
     ? settings.themeMode
     : getThemeMode();
-  state.appSettings = { ...state.appSettings, ...settings, themeMode: remoteThemeMode };
+  const rawRemoteTimeout = Number(settings?.sessionTimeoutMinutes);
+  const sessionTimeoutMinutes = [0, 15, 30, 60].includes(rawRemoteTimeout)
+    ? rawRemoteTimeout
+    : ([0, 15, 30, 60].includes(Number(state.appSettings?.sessionTimeoutMinutes)) ? Number(state.appSettings.sessionTimeoutMinutes) : 30);
+  const autoBackupEnabled = settings?.autoBackupEnabled === undefined
+    ? state.appSettings?.autoBackupEnabled !== false
+    : settings.autoBackupEnabled !== false;
+  state.appSettings = { ...state.appSettings, ...settings, themeMode: remoteThemeMode, sessionTimeoutMinutes, autoBackupEnabled };
   if (settings?.lang === 'ar' || settings?.lang === 'en') {
     const nextLang = setLang(settings.lang);
     state.appSettings.lang = nextLang;
@@ -688,6 +733,8 @@ export function applyRemoteSettings(settings) {
     console.error('Failed to save synced settings:', error);
   }
   applyPrivacyUI(state.appSettings.privacyMode === true);
+  refreshAutoBackupSettingsUI();
+  uiCallbacks.onSettingsChanged?.();
   uiCallbacks.render?.();
 }
 

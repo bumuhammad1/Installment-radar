@@ -391,6 +391,26 @@
       <label class="setting-row"><span data-i18n="settingPrivacyMode">إخفاء المبالغ المالية (وضع الخصوصية)</span><input id="settingsPrivacyMode" type="checkbox" onchange="setPrivacyMode(this.checked)"></label>
       <label class="setting-row"><span data-i18n="settingArabicNumerals">عرض الأرقام بالأرقام العربية</span><input id="arabicNumerals" type="checkbox" onchange="saveSettings()"></label>
     </div>
+    <div class="settings-card">
+      <h3 data-i18n="settingsSecurityTitle">الأمان والنسخ الاحتياطي التلقائي</h3>
+      <label class="setting-row"><span data-i18n="settingSessionTimeout">القفل التلقائي عند عدم النشاط</span>
+        <select class="inp setting-select" id="settingsSessionTimeout" onchange="saveSettings()">
+          <option value="0" data-i18n="timeoutOff">إيقاف</option>
+          <option value="15" data-i18n="timeout15m">15 دقيقة</option>
+          <option value="30" selected data-i18n="timeout30m">30 دقيقة</option>
+          <option value="60" data-i18n="timeout60m">60 دقيقة</option>
+        </select>
+      </label>
+      <label class="setting-row"><span data-i18n="settingAutoBackup">نسخ احتياطي تلقائي محلياً</span><input id="settingsAutoBackup" type="checkbox" checked onchange="saveSettings()"></label>
+      <div class="setting-row" style="flex-wrap:wrap">
+        <span id="autoBackupStatusText" class="settings-note" data-i18n="autoBackupNoneYet">لا توجد نسخة تلقائية بعد</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnDownloadAutoBackup" onclick="downloadLatestAutoBackup()" data-i18n="btnDownloadLatestBackup">تنزيل آخر نسخة</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnRestoreAutoBackup" onclick="restoreLatestAutoBackup()" data-i18n="btnRestoreAutoBackup">استعادة آخر نسخة</button>
+        </div>
+      </div>
+      <p class="settings-note" data-i18n="settingSecurityNote">يُحفظ حتى 5 نسخ احتياطية سريعة تلقائياً على هذا الجهاز يومياً وقبل أي استيراد.</p>
+    </div>
     <div class="modal-acts"><button class="btn btn-ghost btn-sm" onclick="closeModal('modalSettings')" data-i18n="btnClose">إغلاق</button></div>
   </div>
 </div>
@@ -831,8 +851,8 @@
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     if (!hadController || reloading) return;
     try {
-      if (sessionStorage.getItem('swReloadedV39')) return;
-      sessionStorage.setItem('swReloadedV39', '1');
+      if (sessionStorage.getItem('swReloadedV42')) return;
+      sessionStorage.setItem('swReloadedV42', '1');
     } catch (e) {}
     reloading = true;
     window.location.reload();

@@ -26,7 +26,8 @@ import {
   scrollToTopHome,
   toggleBrowserNotifications,
   shareWhatsApp,
-  shareDealWhatsApp
+  shareDealWhatsApp,
+  refreshAutoBackupSettingsUI
 } from './ui-helpers.js';
 import {
   initStorage,
@@ -45,7 +46,11 @@ import {
   exportData,
   exportCsv,
   importData,
-  createBackup
+  createBackup,
+  refreshSessionIdleTimer,
+  getAutoBackupMeta,
+  downloadLatestAutoBackup,
+  restoreLatestAutoBackup
 } from './storage.js';
 import {
   initDateSelects,
@@ -208,6 +213,8 @@ Object.assign(window, {
   exportCsv,
   importData,
   createBackup,
+  downloadLatestAutoBackup,
+  restoreLatestAutoBackup,
   setSort,
   setTab,
   onSearch,
@@ -310,11 +317,17 @@ applyStaticTranslations(getLang());
 setUiCallbacks({
   render,
   syncSettings,
-  onSettingsChanged: () => initDateSelects(true),
+  getAutoBackupMeta,
+  onSettingsChanged: () => {
+    initDateSelects(true);
+    refreshSessionIdleTimer();
+    refreshAutoBackupSettingsUI();
+  },
   onLanguageApplied: () => {
     initDateSelects(true);
     refreshSyncStatusText();
     refreshAuthModeUI();
+    refreshAutoBackupSettingsUI();
     updateUserUI(state.currentUser);
     const langSel = document.getElementById('settingsLanguage');
     if (langSel) langSel.value = getLang();

@@ -770,7 +770,7 @@ export function openPartnersHub() {
 export function copyPartnerStatement(index) {
   const entry = (window._partnersHubSnapshot || [])[index];
   if (!entry) return;
-  copyTextWithFallback(buildPartnerSummaryText(entry), t('toastPartnerStmtCopied', { name: escapeHTML(entry.name) }));
+  copyTextWithFallback(buildPartnerSummaryText(entry), t('toastPartnerStmtCopied', { name: entry.name }));
 }
 
 export function sharePartnerWhatsApp(index) {

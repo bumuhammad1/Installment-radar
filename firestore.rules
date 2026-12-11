@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users_data/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['my_list', 'settings', 'activity_log'])
+        && (!('my_list' in request.resource.data) || request.resource.data.my_list is list)
+        && (!('settings' in request.resource.data) || request.resource.data.settings is map)
+        && (!('activity_log' in request.resource.data) || (
+          request.resource.data.activity_log is list
+          && request.resource.data.activity_log.size() <= 50
+        ));
+
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

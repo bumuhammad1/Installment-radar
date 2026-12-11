@@ -31,7 +31,10 @@ const ALLOWED_DIR_PREFIXES = ['css/', 'lang/', 'js/'];
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'strict-origin-when-cross-origin'
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  'Content-Security-Policy': "object-src 'none'; base-uri 'self'; form-action 'self';"
 };
 
 function isAllowedPublicPath(relPath) {
